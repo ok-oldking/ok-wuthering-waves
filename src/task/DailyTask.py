@@ -99,6 +99,11 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
         additional_tasks = self.config.get(ADDITIONAL_TASKS) or []
         farm_all_nests = AUTO_FARM_NIGHTMARE_NEST in additional_tasks
         cultivation_task = self.get_task_by_class(CultivationTask) if target == CULTIVATION_TARGET else None
+        if target == CULTIVATION_TARGET and cultivation_task is None:
+            # CultivationTask is only registered for zh_CN (supported_languages).
+            self.log_info(self.tr('Cultivation Target requires Simplified Chinese; farming Tacet Suppression instead.'),
+                          notify=True)
+            target = self.support_tasks[0]
         farm_daily_echo = (
             self.config.get('Farm Nightmare Nest for Daily Echo')
             and not daily_reward_ready

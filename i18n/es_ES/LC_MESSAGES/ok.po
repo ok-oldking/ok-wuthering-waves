@@ -2144,3 +2144,7 @@ msgstr ""
 msgid "Could not return to the open world after the Echo box step: {error}"
 msgstr ""
 "No se pudo volver al mundo abierto tras el paso de la caja de Eco: {error}"
+
+#: src/task/DailyTask.py
+msgid "Cultivation Target requires Simplified Chinese; farming Tacet Suppression instead."
+msgstr "El Objetivo de mejora requiere chino simplificado; se usará Supresión Tácita en su lugar."

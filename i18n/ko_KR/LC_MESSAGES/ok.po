@@ -2175,3 +2175,7 @@ msgstr "에코 상자로 일일 활동을 보충하지 못했습니다. 일일 �
 #: src/task/DailyTask.py
 msgid "Could not return to the open world after the Echo box step: {error}"
 msgstr "에코 상자 단계 후 오픈 월드로 돌아가지 못했습니다: {error}"
+
+#: src/task/DailyTask.py
+msgid "Cultivation Target requires Simplified Chinese; farming Tacet Suppression instead."
+msgstr "육성 목표는 중국어 간체에서만 지원됩니다. 대신 무음 구역을 파밍합니다."

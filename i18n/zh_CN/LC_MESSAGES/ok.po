@@ -2223,3 +2223,7 @@ msgstr "声骸箱子日常补足失败，继续每日任务：{error}"
 #: src/task/DailyTask.py
 msgid "Could not return to the open world after the Echo box step: {error}"
 msgstr "声骸箱子流程结束后返回大世界失败：{error}"
+
+#: src/task/DailyTask.py
+msgid "Cultivation Target requires Simplified Chinese; farming Tacet Suppression instead."
+msgstr "培养目标仅支持简体中文，改为刷无音区。"
