@@ -568,6 +568,11 @@ class BaseCombatTask(CombatCheck):
             while self.in_combat():
                 logger.debug(f'combat_once loop {self.chars}')
                 self.get_current_char().perform()
+            revive_popup = 'revive_confirm_hcenter_vcenter'
+            if self.find_one(revive_popup, threshold=0.8) and not self.in_team()[0]:
+                self.next_frame()
+                if self.find_one(revive_popup, threshold=0.8) and not self.in_team()[0]:
+                    self.raise_not_in_combat('combat_once ended with revive popup')
         except CharDeadException as e:
             raise e
         except NotInCombatException as e:
