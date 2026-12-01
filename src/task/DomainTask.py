@@ -1,5 +1,5 @@
 from ok import Logger
-from ok.task.exceptions import WaitFailedException
+from ok.task.exceptions import CannotFindException, WaitFailedException
 from src.task.BaseCombatTask import BaseCombatTask, NotInCombatException, CharDeadException
 from src.task.BaseWWTask import RECHALLENGE_TEXT
 from src.task.WWOneTimeTask import WWOneTimeTask
@@ -93,8 +93,7 @@ class DomainTask(WWOneTimeTask, BaseCombatTask):
             try:
                 self.combat_once()
                 self.sleep(3)
-                self.walk_to_treasure()
-                self.pick_f(handle_claim=False)
+                self.claim_domain_reward()
             except (NotInCombatException, CharDeadException):
                 self.log_info(self.tr('farm_in_domain: death recovered, exiting domain'))
                 self.make_sure_in_world()
@@ -116,6 +115,37 @@ class DomainTask(WWOneTimeTask, BaseCombatTask):
         self.click(0.42, 0.84, after_sleep=2)  # back to world
         self.make_sure_in_world()
         return True, must_use
+
+    def claim_domain_reward(self, time_out=3):
+        """走向宝箱并打开领取奖励弹窗。
+
+        - 弹窗已在战斗中或上一轮操作中打开时直接跳过走向宝箱（#1901）；
+        - 交互列表同时有「静静聆听」等选项时，按 F 的默认选中项不是
+          「领取奖励」，此时点选领取条目并确认弹窗真的出现（#1898）。
+        """
+        if self.wait_until(self.has_claim_stamina, time_out=1.5, raise_if_not_found=False):
+            logger.info('claim dialog already open, skip walking to treasure')
+            return
+        try:
+            self.walk_to_treasure(send_f=False)
+        except Exception:
+            if self.has_claim_stamina():
+                logger.info('claim dialog opened while walking to treasure')
+                return
+            raise
+        if self.has_claim_stamina():
+            logger.info('claim dialog opened while walking to treasure')
+            return
+        if not self.pick_f(handle_claim=False):
+            if self.wait_until(self.has_claim_stamina, time_out=time_out, raise_if_not_found=False):
+                return
+            raise CannotFindException(self.tr('Claim dialog did not open. Stopped. Check the reward chest.'))
+        if self.wait_until(self.has_claim_stamina, time_out=time_out, raise_if_not_found=False):
+            return
+        if self.click_claim_interaction() and \
+                self.wait_until(self.has_claim_stamina, time_out=time_out, raise_if_not_found=False):
+            return
+        raise CannotFindException(self.tr('Claim dialog did not open. Stopped. Check the reward chest.'))
 
     def rechallenge_domain(self):
         buttons = self.wait_ocr(0.54, 0.79, 0.82, 0.92, match=RECHALLENGE_TEXT,

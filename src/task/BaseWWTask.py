@@ -219,18 +219,20 @@ class BaseWWTask(BaseTask):
         return None
 
     def walk_to_box(self, find_function, time_out=30, end_condition=None, y_offset=0.05, x_threshold=0.07,
-                    use_hook=False):
+                    use_hook=False, raise_if_not_found=True):
         start = time.time()
         while time.time() - start < time_out:
             if ended := self.do_walk_to_box(find_function, time_out=time_out - (time.time() - start),
                                             end_condition=end_condition, y_offset=y_offset,
-                                            x_threshold=x_threshold, use_hook=use_hook):
+                                            x_threshold=x_threshold, use_hook=use_hook,
+                                            raise_if_not_found=raise_if_not_found):
                 return ended
 
     def do_walk_to_box(self, find_function, time_out=30, end_condition=None, y_offset=0.05, x_threshold=0.07,
-                       use_hook=False):
+                       use_hook=False, raise_if_not_found=True):
         if find_function:
-            self.wait_until(lambda: (not end_condition or end_condition()) or find_function(), raise_if_not_found=True,
+            self.wait_until(lambda: (not end_condition or end_condition()) or find_function(),
+                            raise_if_not_found=raise_if_not_found,
                             time_out=time_out)
         last_direction = None
         start = time.time()
@@ -616,12 +618,31 @@ class BaseWWTask(BaseTask):
 
     def walk_to_treasure(self, send_f=True, raise_if_not_found=True):
         self.log_info(self.tr('start walk_to_treasure'))
-        if not self.walk_to_box(self.find_treasure_icon, end_condition=self.find_f_with_claim_text):
-            if not self.walk_to_box(self.find_treasure_icon, end_condition=self.find_f_with_text):
+        if not self.walk_to_box(self.find_treasure_icon, end_condition=self.find_f_with_claim_text,
+                                raise_if_not_found=False):
+            if not self.walk_to_box(self.find_treasure_icon, end_condition=self.find_f_with_text,
+                                    raise_if_not_found=False):
                 raise Exception(self.tr('can not walk to treasure!'))
         if send_f:
             self.walk_until_f(time_out=2, backward_time=0, raise_if_not_found=raise_if_not_found)
         self.sleep(1)
+
+    def click_claim_interaction(self):
+        """点选 F 交互列表中含「领取」的条目，返回是否点击成功。"""
+        f = self.find_one(Labels.pick_up_f_hcenter_vcenter, box=self.f_search_box, threshold=0.8)
+        if not f:
+            return False
+        text_box = f.copy(x_offset=f.width * 5.2, width_offset=f.width * 6,
+                          height_offset=4.5 * f.height, y_offset=-0.8 * f.height,
+                          name='claim_text_box')
+        claim_texts = self.ocr(box=text_box, match=re.compile('领取|領取|Claim', re.IGNORECASE))
+        if not claim_texts:
+            return False
+        self.draw_boxes('claim_interaction', claim_texts)
+        target = claim_texts[-1]
+        logger.info(f'click claim interaction {target.name}')
+        self.click(target, after_sleep=1)
+        return True
 
     def yolo_find_echo(self, use_color=False, turn=True, update_function=None, time_out=8, threshold=0.5):
         max_echo_count = 0
