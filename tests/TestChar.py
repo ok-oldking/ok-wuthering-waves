@@ -64,6 +64,7 @@ class TestChar(TaskTestCase):
         combat.load_chars = lambda: events.append('load_chars')
         combat.switch_healer = lambda: events.append('switch_healer')
         combat.in_combat = lambda: False
+        combat.find_one = lambda *args, **kwargs: None
         combat.combat_end = lambda: events.append('combat_end')
         combat.wait_in_team_and_world = lambda **kwargs: events.append('wait_in_team')
 
@@ -86,6 +87,7 @@ class TestChar(TaskTestCase):
         combat.load_chars = lambda: events.append('load_chars')
         combat.switch_healer = lambda: events.append('switch_healer')
         combat.in_combat = lambda: False
+        combat.find_one = lambda *args, **kwargs: None
         combat.combat_end = lambda: events.append('combat_end')
         combat.wait_in_team_and_world = lambda **kwargs: events.append('wait_in_team')
 
