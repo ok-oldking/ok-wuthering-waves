@@ -2,6 +2,13 @@
 
 Release history starts at v3.0.0.
 
+## v3.8.19 (2026-12-01)
+- Open-world Echo farming now resumes after the party revives. Auto Dialog leaves the revival prompt available for recovery.
+- Daily Task recognizes activity scores above 100. When Cultivation Target is selected, the task uses Tacet Suppression if the app is set to a language other than Simplified Chinese.
+- Multi-account setup opens the account panel from the game’s title screen.
+- Fixed the in-game mail screen being mistaken for the monthly card prompt.
+- Updated ok-script to 3.0.17. Fixed an issue where the overlay could fail to appear, prevented nested Windows child sessions, and kept the window size set by `--resize` throughout the run.
+
 ## v3.8.18 (2026-11-27)
 - Daily Task: added an optional "Use Echo Box for Daily Echo" setting (off by default) to use one Echo box from the Bag when daily activity is still below 100 and then claim daily rewards (Simplified Chinese, Traditional Chinese, and English game UI).
 - Auto Combat: fixed Lily's Slumberland hand-off stalls, post-combat switches back to a sleeping Lily, alternate heavy-attack handling, and mid-switch Concerto spike / stale combat-check edge cases.
