@@ -160,10 +160,13 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
         self.wait_feature('esc_setting')
         self.click_relative(0.04, 0.96, after_sleep=1)
         self.click_confirm(timeout=10)
+        self._wait_for_login_screen()
+        self.log_info(self.tr('Back at login screen'))
+
+    def _wait_for_login_screen(self):
         # 登录框显示的账号没有 **** 时（非邮箱/手机号账号）OCR 等不到下拉框，原生 ComboBox 也算回到登录界面
         self.wait_until(lambda: self._login_combo() or self.do_find_account_drop_down(),
                         time_out=60, settle_time=2, raise_if_not_found=True)
-        self.log_info(self.tr('Back at login screen'))
 
     def _login_combo(self):
         return find_login_combo(self.hwnd.hwnd if self.hwnd else 0)

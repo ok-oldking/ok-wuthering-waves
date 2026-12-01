@@ -1,3 +1,5 @@
+import re
+
 import win32api
 
 from ok import PostMessageInteraction
@@ -120,14 +122,38 @@ class MultiAccountConfigTask(MultiAccountDailyTask):
             return True
         return False
 
-    def do_find_account_drop_down(self):
-        texts = self.ocr()
+    def do_find_account_drop_down(self, texts=None):
+        if texts is None:
+            texts = self.ocr()
         target = getattr(self, '_target_account_key', None)
-        accounts = [box for box in texts if '*' in box.name or '@' in box.name
+        # Masking stars are inside account IDs. On the title screen the build string ends with a star.
+        accounts = [box for box in texts if re.search(r'\w\*+\w', box.name) or '@' in box.name
                     or (target and account_key_from_ocr(box.name) == target)]
         if len(accounts) == 1 and self.find_boxes(texts, LOGIN_TEXTS):
             return accounts[0]
         return None
+
+    def _wait_for_login_screen(self):
+        opened_panel = False
+
+        def login_screen_ready():
+            nonlocal opened_panel
+            if combo := self._login_combo():
+                return combo
+            texts = self.ocr()
+            if account := self.do_find_account_drop_down(texts):
+                return account
+            if not opened_panel:
+                # The title screen uses a side button to open the centered account panel.
+                panel = self.box_of_screen(0.3, 0.25, 0.7, 0.8)
+                if not self.find_boxes(texts, [*LOGIN_TEXTS, 'KURO GAMES'], boundary=panel):
+                    sidebar = self.box_of_screen(0.88, 0.30, 1.0, 0.60)
+                    if login := self.find_boxes(texts, LOGIN_TEXTS, boundary=sidebar):
+                        opened_panel = True
+                        self.click(login[0], after_sleep=1)
+            return None
+
+        self.wait_until(login_screen_ready, time_out=60, settle_time=2, raise_if_not_found=True)
 
     def _detect_current_account_from_login(self):
         if not getattr(self, '_ocr_account_selection', False):
