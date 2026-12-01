@@ -6,6 +6,7 @@ from ok.task.exceptions import WaitFailedException
 from src.task.BaseCombatTask import BaseCombatTask, CharRevivedException
 from src.task.DomainTask import DomainTask
 from src.task.FarmEchoTask import FarmEchoTask
+from src.task.SkipDialogTask import AutoDialogTask
 from src.task.TacetTask import TacetTask
 
 
@@ -289,6 +290,18 @@ class TestReviveAtHealPoint(unittest.TestCase):
                 self.assertTrue(task.revive_action())
 
                 self.assertEqual(teleports, len(task.teleports))
+
+    def test_quest_dialog_trigger_leaves_revive_prompt_alone(self):
+        task = AutoDialogTask.__new__(AutoDialogTask)
+        task.scene = Mock()
+        task.scene.in_team.return_value = False
+        task.find_one = Mock(return_value=object())
+        task.check_skip = Mock()
+
+        task.run()
+
+        task.find_one.assert_called_once_with('revive_confirm_hcenter_vcenter', threshold=0.8)
+        task.check_skip.assert_not_called()
 
 
 if __name__ == '__main__':
