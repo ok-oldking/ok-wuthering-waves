@@ -5,7 +5,7 @@ import time
 import numpy as np
 
 from ok import Logger, TaskDisabledException, color_range_to_bound
-from src.task.BaseCombatTask import BaseCombatTask, CharRevivedException, white_color
+from src.task.BaseCombatTask import BaseCombatTask, CharDeadException, CharRevivedException, white_color
 from src.task.WWOneTimeTask import WWOneTimeTask
 from ok import find_boxes_by_name
 from src.task.task_icons import task_icon
@@ -105,13 +105,20 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
             if not self.teleport_to_boss_enabled():
                 return False
             return super().revive_action()
-        self.teleport_to_heal()
-        self.run_until(lambda: False, 's', 1, running=True)
-        self.teleport_to_nearest_boss()
-        self.sleep(0.5)
-        self.run_until(lambda: self.in_combat() or self.find_treasure_icon(), 'w', time_out=12, running=True,
-                       target=True)
-        self.execute_treasure_hunt()
+        try:
+            self.close_revive_popup()
+            self.teleport_to_heal()
+            self.run_until(lambda: False, 's', 1, running=True)
+            self.teleport_to_nearest_boss()
+            self.sleep(0.5)
+            self.run_until(lambda: self.in_combat() or self.find_treasure_icon(), 'w', time_out=12, running=True,
+                           target=True)
+            self.execute_treasure_hunt()
+        except TaskDisabledException:
+            raise
+        except Exception as error:
+            logger.error('Open-world boss recovery failed', error)
+            return False
         self.is_revived = True
         return True
 
@@ -192,8 +199,6 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
                 self.check_boss_name()
 
                 self.combat_once(wait_combat_time=5, raise_if_not_found=False)
-                if self.is_revived:
-                    continue
 
                 if self.pick_echo():
                     logger.info(f'farm echo on the face')
@@ -217,22 +222,23 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
                         self.wait_until(self.in_combat, raise_if_not_found=False, time_out=5)
                     else:
                         self.wait_until(self.in_combat, raise_if_not_found=False, time_out=1)
-            except TaskDisabledException:
-                raise
             except CharRevivedException:
-                if not self.teleport_to_boss_enabled():
+                if not self.is_revived and not self.teleport_to_boss_enabled():
                     raise
                 recovery_retries += 1
                 if recovery_retries >= max_recovery_retries:
                     self.log_info(self.tr('farm 4c: exceeded recovery retries ({max_recovery_retries}), stop farming').format(max_recovery_retries=max_recovery_retries),
                                   notify=True)
                     return
-                self.log_info(self.tr('farm 4c: death recovered, teleport to boss again'))
                 count = round_start_count  # 死亡那一轮不计入刷取次数
-                self.is_revived = False
+                if self.is_revived:
+                    continue
+                self.log_info(self.tr('farm 4c: death recovered, teleport to boss again'))
                 self.realm_entry_at_heal_point = True  # 恢复后站在信标上; 走大世界进本时会被重置
                 self.teleport_to_configured_boss_and_prepare()
                 continue
+            except (TaskDisabledException, CharDeadException):
+                raise
             except Exception as e:
                 if self.should_reteleport_after_farm_exception():
                     self.log_error(self.tr('Farm failed after walking into boss combat, teleporting again'), e)

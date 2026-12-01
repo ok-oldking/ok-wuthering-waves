@@ -1,9 +1,9 @@
 import unittest
 from unittest.mock import Mock, patch
 
-from ok.task.exceptions import WaitFailedException
+from ok.task.exceptions import TaskDisabledException, WaitFailedException
 
-from src.task.BaseCombatTask import BaseCombatTask, CharRevivedException
+from src.task.BaseCombatTask import BaseCombatTask, CharDeadException, CharRevivedException
 from src.task.DomainTask import DomainTask
 from src.task.FarmEchoTask import FarmEchoTask
 from src.task.SkipDialogTask import AutoDialogTask
@@ -160,6 +160,58 @@ class TestFarmEchoDeathReentry(unittest.TestCase):
             task.teleport_to_boss_enabled = lambda: True
             self.assertTrue(task.revive_action())
             base_revive.assert_called_once()
+
+    def test_world_revive_resumes_at_boss_and_counts_only_completed_rounds(self):
+        for teleport_enabled in (False, True):
+            for deaths, attempts, pickups in ((1, 3, 2), (3, 3, 0)):
+                with self.subTest(teleport_enabled=teleport_enabled, deaths=deaths):
+                    task = self.make_task(deaths, teleport_enabled)
+                    task.in_realm = lambda: False
+                    task.pick_echo = Mock(return_value=True)
+                    task.manage_boss_interactions = Mock()
+                    fight = task.combat_once
+
+                    def combat_once(**kwargs):
+                        try:
+                            return fight(**kwargs)
+                        except CharRevivedException:
+                            task.is_revived = True  # Open-world recovery already returned to the boss.
+                            raise
+
+                    task.combat_once = combat_once
+                    task.do_run()
+                    self.assertEqual(attempts, len(task.combat_calls))
+                    self.assertEqual(pickups, task.pick_echo.call_count)
+                    self.assertEqual(int(teleport_enabled), len(task.teleports))
+                    self.assertEqual(max(1, pickups), task.manage_boss_interactions.call_count)
+
+    def test_world_recovery_closes_popup_before_healing_and_preserves_cancellation(self):
+        task = self.make_task(deaths=0)
+        task._in_realm = task.is_revived = False
+        actions = Mock()
+        task.close_revive_popup = actions.close
+        task.teleport_to_heal = actions.heal
+        task.run_until = Mock()
+        task.teleport_to_nearest_boss = actions.return_to_boss
+        task.execute_treasure_hunt = Mock()
+        actions.heal.side_effect = [RuntimeError('no waypoint'), TaskDisabledException(), None]
+        self.assertFalse(task.revive_action())
+        self.assertFalse(task.is_revived)
+        with self.assertRaises(TaskDisabledException):
+            task.revive_action()
+        actions.return_to_boss.assert_not_called()
+        self.assertTrue(task.revive_action())
+        self.assertTrue(task.is_revived)
+        self.assertEqual(['close', 'heal'] * 3 + ['return_to_boss'],
+                         [call[0] for call in actions.mock_calls])
+
+    def test_failed_recovery_after_walking_to_boss_stops(self):
+        task = self.make_task(deaths=0)
+        task._teleport_walk_result = 'combat'
+        task.combat_once = Mock(side_effect=CharDeadException)
+        with self.assertRaises(CharDeadException):
+            task.do_run()
+        self.assertEqual(1, len(task.teleports))
 
     def test_teleport_again_and_do_not_count_death_round(self):
         task = self.make_task(deaths=1, repeat=2)
