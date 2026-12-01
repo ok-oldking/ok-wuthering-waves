@@ -320,9 +320,7 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
         boxes = self.ocr(0.175, 0.82, 0.285, 0.885,
                          match=re.compile(r'^\s*[0-9]{1,3}\s*$'), threshold=0.8)
         if len(boxes) == 1 and re.fullmatch(r'\s*[0-9]{1,3}\s*', boxes[0].name):
-            points = int(boxes[0].name.strip())
-            if 0 <= points <= 100:
-                return points
+            return int(boxes[0].name.strip())
         return None
 
     def _wait_for_daily_points(self):
