@@ -261,6 +261,48 @@ class TestCombatCheck(TaskTestCase):
         self.assertTrue(task.target_visible())
 
 
+"""PR A 的新增测试，追加到 tests/TestCombatCheck.py（`if __name__` 之前）。"""
+
+
+class TestRetargetFrameOrder(unittest.TestCase):
+    """PC 重锁：必须先点击、等锁定生效、刷新帧，再判定。"""
+
+    def _task(self, targets, click_result=True):
+        task = AutoCombatTask.__new__(AutoCombatTask)
+        task.is_browser = lambda: False
+        task.check_health_bar = lambda: False
+        remaining = list(targets)
+        task.has_target = lambda: remaining.pop(0) if remaining else False
+        order = []
+
+        def middle_click(interval=-1, **kwargs):
+            order.append(('click', interval))
+            return click_result
+
+        task.middle_click = middle_click
+        task.sleep = lambda seconds, *args, **kwargs: order.append(('sleep', seconds))
+        task.next_frame = lambda: order.append('next_frame')
+        return task, order
+
+    def test_judges_on_a_fresh_frame_after_the_click(self):
+        task, order = self._task([False, True])
+
+        self.assertTrue(task.target_enemy(wait=True, time_out=1))
+        self.assertEqual(order, [('click', 0.45), ('sleep', 0.2), 'next_frame'])
+
+    def test_skips_the_settle_when_the_click_is_throttled(self):
+        task, order = self._task([False, True], click_result=False)
+
+        self.assertTrue(task.target_enemy(wait=True, time_out=1))
+        self.assertEqual(order, [('click', 0.45), 'next_frame'])
+
+    def test_browser_keeps_the_stream_interval(self):
+        task, order = self._task([False, True])
+        task.is_browser = lambda: True
+
+        self.assertTrue(task.target_enemy(wait=True, time_out=1))
+        self.assertEqual(order, [('click', 0.8), ('sleep', 0.8), 'next_frame'])
+
 if __name__ == '__main__':
     unittest.main()
 
