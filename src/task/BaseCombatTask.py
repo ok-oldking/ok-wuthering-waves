@@ -49,6 +49,11 @@ class BaseCombatTask(CombatCheck):
     owns_switch_healer_config = False
     """基础战斗任务类，封装了游戏"鸣潮"中角色自动化操作的通用逻辑。"""
     CD_OCR_REFERENCE_ASPECT_RATIO = 16 / 9
+    CD_OCR_SLOTS = (
+        ('resonance', 0.82, 0.86),
+        ('echo', 0.86, 0.91),
+        ('liberation', 0.91, 0.97),
+    )
     hot_key_verified = False  # 热键是否已验证
     freeze_durations = []  # 记录冻结/卡肉的持续时间
 
@@ -166,14 +171,31 @@ class BaseCombatTask(CombatCheck):
         cd_x = self._cd_ocr_relative_x
         texts = self.ocr(cd_x(0.82), 0.86, cd_x(0.97), 0.93,
                          frame_processor=isolate_white_text_to_black, match=cd_regex)
+        resonance_boundary = self.width_of_screen(cd_x(0.86))
+        liberation_boundary = self.width_of_screen(cd_x(0.91))
+        crossed_slots = set()
         for text in texts:
+            left = text.x
+            right = left + max(0, getattr(text, 'width', 0))
+            if left < resonance_boundary < right or left < liberation_boundary < right:
+                for slot_name, slot_x1, slot_x2 in self.CD_OCR_SLOTS:
+                    if left < self.width_of_screen(cd_x(slot_x2)) and right > self.width_of_screen(cd_x(slot_x1)):
+                        crossed_slots.add(slot_name)
+                continue
             cd = convert_cd(text)
-            if text.x < self.width_of_screen(cd_x(0.86)):
+            if left < resonance_boundary:
                 cds['resonance'] = cd
-            elif text.x > self.width_of_screen(cd_x(0.91)):
+            elif left > liberation_boundary:
                 cds['liberation'] = cd
             else:
                 cds['echo'] = cd
+        for slot_name, slot_x1, slot_x2 in self.CD_OCR_SLOTS:
+            if slot_name not in crossed_slots:
+                continue
+            slot_texts = self.ocr(cd_x(slot_x1), 0.86, cd_x(slot_x2), 0.93,
+                                  frame_processor=isolate_white_text_to_black, match=cd_regex)
+            if slot_texts:
+                cds[slot_name] = convert_cd(slot_texts[0])
         self.scene.cd_refreshed = True
         self.log_debug(f'cd refreshed: {cds} {time.time() - cds["time"]}')
 
