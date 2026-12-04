@@ -2,6 +2,10 @@
 
 El historial comienza en v3.0.0.
 
+## v3.8.20 (2026-12-04)
+- Se actualizó ok-script a 3.0.18. Las sesiones secundarias de Windows ahora admiten inicio de sesión sin contraseña, usan entrada Pynput y mantienen la ventana del juego en primer plano.
+- Se mejoraron los diálogos de descripción de tareas con un mejor diseño, desplazamiento para textos largos y formato de texto enriquecido y enlaces adaptados al tema.
+
 ## v3.8.19 (2026-12-01)
 - El farmeo de Ecos en el mundo abierto se reanuda cuando revive el equipo. El diálogo automático deja abierto el aviso de reanimación para que la tarea pueda gestionarlo.
 - La Tarea Diaria reconoce valores de actividad superiores a 100. Si seleccionas Objetivo de mejora y la aplicación está en un idioma distinto del chino simplificado, se usará Supresión Tácita.

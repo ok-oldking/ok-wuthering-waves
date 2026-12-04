@@ -2,6 +2,10 @@
 
 Release history starts at v3.0.0.
 
+## v3.8.20 (2026-12-04)
+- Updated ok-script to 3.0.18. Windows child sessions now support passwordless sign-in, use Pynput input, and keep the game window on top.
+- Improved task description dialogs with better layout, scrolling for long text, and theme-aware rich-text and link display.
+
 ## v3.8.19 (2026-12-01)
 - Open-world Echo farming now resumes after the party revives. Auto Dialog leaves the revival prompt available for recovery.
 - Daily Task recognizes activity scores above 100. When Cultivation Target is selected, the task uses Tacet Suppression if the app is set to a language other than Simplified Chinese.
