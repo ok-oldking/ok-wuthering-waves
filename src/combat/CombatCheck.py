@@ -22,6 +22,11 @@ CLOUD_LOCK_SEARCH_BOX = (0.62, 0.85, 0.84, 0.95)
 CLOUD_LOCK_GOLD_RATIO = 0.02
 # 云游戏画面有串流延迟, 中键锁定后要等更久才能看到金圈, 点得太快会把刚锁定的目标又切掉
 CLOUD_RETARGET_INTERVAL = 0.8
+# PC 重锁: 中键是锁定/解锁切换键。点完如果立刻用点击前的旧帧判定, 就会以为还没锁上
+# 而再点一次, 而锁定状态下再按中键会解除锁定, 于是形成"锁上-解除"的高频振荡
+# (日志里每 0.6s 一条 target lost)。所以点完先等锁定生效、刷新帧, 再判定。
+RETARGET_SETTLE = 0.2
+RETARGET_CLICK_INTERVAL = 0.45
 # 串流血条的渐变/压缩会让同一条血条仅约 60% 像素落在颜色范围内。
 CLOUD_HEALTH_BAR_FILL = 0.6
 
@@ -369,11 +374,18 @@ class CombatCheck(BaseWWTask):
                 logger.info(f'target lost try retarget {timeout}')
                 start = time.time()
                 health_lost_start = None
+                if self.is_browser():
+                    interval, settle = CLOUD_RETARGET_INTERVAL, CLOUD_RETARGET_INTERVAL
+                else:
+                    interval, settle = RETARGET_CLICK_INTERVAL, RETARGET_SETTLE
                 while time.time() - start < timeout:
-                    self.middle_click(interval=CLOUD_RETARGET_INTERVAL if self.is_browser() else 0.2)
+                    # 点锁定键 -> 等游戏应用锁定 -> 刷新帧 -> 再判定。
+                    # 不能用点击前的旧帧判定后马上补点: 已锁定时再按中键会解除锁定。
+                    if self.middle_click(interval=interval):
+                        self.sleep(settle)
+                    self.next_frame()
                     if self.target_visible():
                         return True
-                    self.next_frame()
                     if check_health:
                         if not self.check_health_bar():
                             if health_lost_start is None:
