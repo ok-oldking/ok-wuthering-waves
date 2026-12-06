@@ -22,6 +22,7 @@ CLOUD_LOCK_SEARCH_BOX = (0.62, 0.85, 0.84, 0.95)
 CLOUD_LOCK_GOLD_RATIO = 0.02
 # 云游戏画面有串流延迟, 中键锁定后要等更久才能看到金圈, 点得太快会把刚锁定的目标又切掉
 CLOUD_RETARGET_INTERVAL = 0.8
+CLOUD_RETARGET_SETTLE = 0.4
 # PC 重锁: 中键是锁定/解锁切换键。点完如果立刻用点击前的旧帧判定, 就会以为还没锁上
 # 而再点一次, 而锁定状态下再按中键会解除锁定, 于是形成"锁上-解除"的高频振荡
 # (日志里每 0.6s 一条 target lost)。所以点完先等锁定生效、刷新帧, 再判定。
@@ -366,36 +367,40 @@ class CombatCheck(BaseWWTask):
     def target_enemy(self, wait=True, time_out=None, check_health=False):
         if not wait:
             self.middle_click()
+            return
+        if self.target_visible():
+            return True
+        timeout = self.target_enemy_time_out if time_out is None else time_out
+        logger.info(f'target lost try retarget {timeout}')
+        start = time.time()
+        health_lost_start = None
+        is_browser = self.is_browser()
+        if is_browser:
+            interval, settle = CLOUD_RETARGET_INTERVAL, CLOUD_RETARGET_SETTLE
         else:
+            interval, settle = RETARGET_CLICK_INTERVAL, RETARGET_SETTLE
+        while time.time() - start < timeout:
+            # 点锁定键 -> 等游戏应用锁定 -> 刷新帧 -> 再判定。
+            # 不能用点击前的旧帧判定后马上补点: 已锁定时再按中键会解除锁定。
+            # 使用 BaseTask.sleep 避免经由 BaseWWTask.sleep -> check_for_monthly_card 重入 in_combat。
+            if self.middle_click(interval=interval):
+                remaining = timeout - (time.time() - start)
+                if remaining > 0:
+                    super(BaseWWTask, self).sleep(min(settle, remaining))
+            self.next_frame()
             if self.target_visible():
                 return True
-            else:
-                timeout = self.target_enemy_time_out if time_out is None else time_out
-                logger.info(f'target lost try retarget {timeout}')
-                start = time.time()
-                health_lost_start = None
-                if self.is_browser():
-                    interval, settle = CLOUD_RETARGET_INTERVAL, CLOUD_RETARGET_INTERVAL
+            if check_health:
+                # 云游戏分支的 target_visible() 已在当前帧检查过 check_health_bar()，避免重复识图
+                if is_browser or not self.check_health_bar():
+                    if health_lost_start is None:
+                        health_lost_start = time.time()
+                    elif time.time() - health_lost_start > 1.2:
+                        logger.info('health bar disappeared during retarget')
+                        return False
                 else:
-                    interval, settle = RETARGET_CLICK_INTERVAL, RETARGET_SETTLE
-                while time.time() - start < timeout:
-                    # 点锁定键 -> 等游戏应用锁定 -> 刷新帧 -> 再判定。
-                    # 不能用点击前的旧帧判定后马上补点: 已锁定时再按中键会解除锁定。
-                    if self.middle_click(interval=interval):
-                        self.sleep(settle)
-                    self.next_frame()
-                    if self.target_visible():
-                        return True
-                    if check_health:
-                        if not self.check_health_bar():
-                            if health_lost_start is None:
-                                health_lost_start = time.time()
-                            elif time.time() - health_lost_start > 1.2:
-                                logger.info('health bar disappeared during retarget')
-                                return False
-                        else:
-                            health_lost_start = None
-                return False
+                    health_lost_start = None
+        return False
 
     def has_health_bar(self):
         if self._in_combat:

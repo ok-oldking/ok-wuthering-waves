@@ -369,7 +369,7 @@ class BaseWWTask(BaseTask):
                              key=key)
 
     def check_for_monthly_card(self):
-        if self.should_check_monthly_card():
+        if not getattr(self, 'in_sleep_check', False) and self.should_check_monthly_card():
             start = time.time()
             logger.info(f'check_for_monthly_card start check')
             if self.in_combat():
