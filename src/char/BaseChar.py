@@ -645,7 +645,7 @@ class BaseChar:
                     self.logger.debug(f'not in_team successfully casted liberation')
                 else:
                     self.task.in_liberation = False
-                    self.logger.error(f'clicked liberation but no effect')
+                    self.logger.warning(f'clicked liberation but no effect')
                     return False
             else:
                 start = time.time()

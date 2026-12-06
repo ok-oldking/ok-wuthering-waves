@@ -182,7 +182,7 @@ class CombatCheck(BaseWWTask):
                 return self.scene.set_in_combat()
             if self.should_check_monthly_card() and self.handle_monthly_card():
                 return self.scene.set_in_combat()
-            logger.error('target_enemy failed, try recheck break out of combat')
+            logger.info('target_enemy failed, try recheck break out of combat')
             return self.reset_to_false(reason='target enemy failed')
         else:
             from src.task.AutoCombatTask import AutoCombatTask
