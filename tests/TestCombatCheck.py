@@ -1,5 +1,6 @@
 import time
 import unittest
+from unittest.mock import MagicMock, patch
 from config import config
 from ok.test.TaskTestCase import TaskTestCase
 from src.char.BaseChar import BaseChar
@@ -260,6 +261,100 @@ class TestCombatCheck(TaskTestCase):
         task.check_health_bar = lambda: self.fail('PC uses the lock icon')
         self.assertTrue(task.target_visible())
 
+
+class TestRetargetFrameOrder(unittest.TestCase):
+    """重锁：必须先点击、等锁定生效、刷新帧，再判定，且不能经由月卡检查重入 in_combat。"""
+
+    def _task(self, targets, click_result=True):
+        task = AutoCombatTask.__new__(AutoCombatTask)
+        task.is_browser = lambda: False
+        task.check_health_bar = lambda: False
+        remaining = list(targets)
+        task.has_target = lambda: remaining.pop(0) if remaining else False
+        order = []
+
+        def middle_click(interval=-1, **kwargs):
+            order.append(('click', interval))
+            return click_result
+
+        ex = MagicMock()
+        ex.sleep = lambda seconds: order.append(('sleep', seconds))
+        task._executor = ex
+        task.middle_click = middle_click
+        task.next_frame = lambda: order.append('next_frame')
+        return task, order
+
+    def test_judges_on_a_fresh_frame_after_the_click(self):
+        task, order = self._task([False, True])
+
+        self.assertTrue(task.target_enemy(wait=True, time_out=1))
+        self.assertEqual(order, [('click', 0.45), ('sleep', 0.2), 'next_frame'])
+
+    def test_skips_the_settle_when_the_click_is_throttled(self):
+        task, order = self._task([False, True], click_result=False)
+
+        self.assertTrue(task.target_enemy(wait=True, time_out=1))
+        self.assertEqual(order, [('click', 0.45), 'next_frame'])
+
+    def test_browser_keeps_the_stream_interval_with_shorter_settle(self):
+        task, order = self._task([False, True])
+        task.is_browser = lambda: True
+
+        self.assertTrue(task.target_enemy(wait=True, time_out=1))
+        self.assertEqual(order, [('click', 0.8), ('sleep', 0.4), 'next_frame'])
+
+    def test_retarget_does_not_recurse_during_monthly_card_window(self):
+        from src.scene.WWScene import WWScene
+
+        task = AutoCombatTask.__new__(AutoCombatTask)
+        task._in_combat = True
+        task._abyss_force_combat_until = 0
+        task.in_liberation = False
+        task.in_sleep_check = False
+        task.target_enemy_time_out = 3
+        task.combat_end_condition = None
+        task.scene = WWScene()
+        task.last_click_time = 0
+        ex = MagicMock()
+        ex.reset_scene = lambda check_enabled=True: task.scene.reset()
+        ex.sleep = lambda t: None
+        ex.interaction = MagicMock()
+        task._executor = ex
+        task.width_of_screen = lambda x: int(1920 * x)
+        task.height_of_screen = lambda y: int(1080 * y)
+        task.is_browser = lambda: False
+        task.check_f_break = lambda: None
+        task.get_current_char = lambda: None
+        task.on_combat_check = lambda: True
+        task.has_target = lambda: False
+        task.check_health_bar = lambda: False
+        task.in_team_and_world = lambda: False
+        task.handle_monthly_card = MagicMock(return_value=True)
+        task.reset_to_false = lambda reason='': False
+
+        now = [1000.0]
+        task.next_monthly_card_start = 990.0
+        depth = [0]
+        max_depth = [0]
+        orig_target_enemy = task.target_enemy
+
+        def wrapped_target_enemy(*args, **kwargs):
+            depth[0] += 1
+            max_depth[0] = max(max_depth[0], depth[0])
+            try:
+                return orig_target_enemy(*args, **kwargs)
+            finally:
+                depth[0] -= 1
+
+        task.target_enemy = wrapped_target_enemy
+        task.next_frame = lambda: now.__setitem__(0, now[0] + 0.5)
+
+        with patch('time.time', side_effect=lambda: now[0]):
+            self.assertTrue(task.in_combat())
+
+        self.assertEqual(max_depth[0], 1)
+        task.handle_monthly_card.assert_called_once()
+        self.assertAlmostEqual(now[0] - 1000.0, 3.0)
 
 if __name__ == '__main__':
     unittest.main()
