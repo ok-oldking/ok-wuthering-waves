@@ -2,6 +2,11 @@
 
 Release history starts at v3.0.0.
 
+## v3.8.21 (2026-12-07)
+- Updated ok-script to 3.0.19. Exported logs are now limited to the past 1 day and 20 MB, and log output runs off calling threads.
+- Fixed enemy retargeting to wait briefly after pressing lock-on and check a fresh frame before retrying, avoiding repeated lock/unlock toggling and monthly-card check recursion.
+- Fixed skill cooldown OCR misattributing values when recognized text spans across the Resonance Skill, Echo, and Resonance Liberation slot boundaries.
+
 ## v3.8.20 (2026-12-04)
 - Updated ok-script to 3.0.18. Windows child sessions now support passwordless sign-in, use Pynput input, and keep the game window on top.
 - Improved task description dialogs with better layout, scrolling for long text, and theme-aware rich-text and link display.

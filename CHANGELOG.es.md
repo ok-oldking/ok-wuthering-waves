@@ -2,6 +2,11 @@
 
 El historial comienza en v3.0.0.
 
+## v3.8.21 (2026-12-07)
+- Se actualizó ok-script a 3.0.19. Los registros exportados ahora se limitan al último día y a 20 MB, y la escritura de registros se ejecuta fuera de los hilos que la invocan.
+- Se corrigió el reenfoque de enemigos para esperar brevemente tras pulsar el bloqueo y comprobar un fotograma nuevo antes de reintentar, evitando alternar repetidamente entre bloquear y desbloquear y la recursión de comprobación del pase mensual.
+- Se corrigió el OCR del tiempo de reutilización de habilidades cuando el texto detectado cruza los límites entre las ranuras de Habilidad de Resonancia, Eco y Liberación de Resonancia.
+
 ## v3.8.20 (2026-12-04)
 - Se actualizó ok-script a 3.0.18. Las sesiones secundarias de Windows ahora admiten inicio de sesión sin contraseña, usan entrada Pynput y mantienen la ventana del juego en primer plano.
 - Se mejoraron los diálogos de descripción de tareas con un mejor diseño, desplazamiento para textos largos y formato de texto enriquecido y enlaces adaptados al tema.
