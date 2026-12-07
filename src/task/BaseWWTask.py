@@ -1328,6 +1328,10 @@ def calculate_angle_clockwise(box1, box2):
 
 lower_white = np.array([244, 244, 244], dtype=np.uint8)
 lower_white_none_inclusive = np.array([240, 240, 240], dtype=np.uint8)
+# 技能图标冷却时整体压暗, CD 数字从纯白降到约 137 灰度(半透明白)。
+# 近白阈值(240)会把它们和背景一起抹掉, 于是 CD 读成 0、技能被误判为可用而空按。
+# 120 既能取到这种灰白数字, 实测又不会把普通暗背景误判成文字。
+lower_dim_text = np.array([120, 120, 120], dtype=np.uint8)
 upper_white = np.array([255, 255, 255], dtype=np.uint8)
 black = np.array([0, 0, 0], dtype=np.uint8)
 
@@ -1342,6 +1346,19 @@ def isolate_white_text_to_black(cv_image):
         Black and white image (NumPy array), where matches are black.
     """
     match_mask = cv2.inRange(cv_image, black, lower_white_none_inclusive)
+    output_image = cv2.cvtColor(match_mask, cv2.COLOR_GRAY2BGR)
+
+    return output_image
+
+
+def isolate_dim_text_to_black(cv_image):
+    """CD 数字处于"冷却暗态"时的前处理。
+
+    技能图标冷却时会被整体压暗, 数字化成约 137 灰度的半透明白;
+    近白阈值(240)会把它们和背景一起抹掉, 于是 CD 读成 0、技能被误判为可用。
+    这里把 >120 的像素当文字, 只用于近白阈值一个数字都读不到的情况。
+    """
+    match_mask = cv2.inRange(cv_image, black, lower_dim_text)
     output_image = cv2.cvtColor(match_mask, cv2.COLOR_GRAY2BGR)
 
     return output_image
