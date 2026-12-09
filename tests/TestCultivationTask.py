@@ -267,6 +267,40 @@ class TestCultivationTask(unittest.TestCase):
 
         self.task.read_item_detail.assert_not_called()
 
+    def test_read_goals_skips_absent_skill_material_row_when_other_rows_visible(self):
+        rows = {
+            '共鸣者突破材料': MaterialRow(
+                '共鸣者突破材料', 0.27, [(Box(1460, 310, 56, 24), (29, 46))]),
+            '技能升级材料': None,
+        }
+        self.task.read_target_row = Mock(side_effect=lambda material_type: rows[material_type])
+        self.task.ocr = Mock(return_value=[
+            SimpleNamespace(name='共鸣者突破材料'),
+            SimpleNamespace(name='武器与技能素材'),
+        ])
+        self.task.read_item_detail = Mock(return_value=('突破甲', 29))
+
+        goals = self.task.read_goals()
+
+        self.assertEqual([('突破甲', 29, 46)], [(g.name, g.owned, g.required) for g in goals])
+
+    def test_read_goals_allows_missing_weekly_count_when_skill_materials_already_met(self):
+        rows = {
+            '共鸣者突破材料': MaterialRow(
+                '共鸣者突破材料', 0.32, [(Box(1460, 369, 56, 24), (3, 46))]),
+            '技能升级材料': MaterialRow(
+                '技能升级材料', 0.58, [(Box(1464, 669, 47, 21), (26, 26))], None),
+        }
+        self.task.read_target_row = Mock(side_effect=lambda material_type: rows[material_type])
+        self.task.read_item_detail = Mock(side_effect=lambda types: {
+            '共鸣者突破材料': ('突破甲', 3),
+            '技能升级材料': ('技能乙', 26),
+        }[types[0]])
+
+        goals = self.task.read_goals()
+
+        self.assertEqual([('突破甲', 43), ('技能乙', 0)], [(g.name, g.missing) for g in goals])
+
     def test_read_reward_inventory_rejects_other_material(self):
         self.task.goals = [MaterialGoal('甲', 0, 5, '共鸣者突破材料')]
         self.task.ocr = Mock(return_value=[
