@@ -98,6 +98,37 @@ class TestFarmEchoTeleport(unittest.TestCase):
 
         self.assertEqual(2, task.do_run.call_count)
 
+    def test_fenrico_in_realm_skips_open_world_boss_teleport(self):
+        task = make_task({'Boss': 'Fenrico'}, is_team=True)
+        task._in_realm = True
+        task.boss_list = ['Other', 'Fenrico']
+        task.in_combat = Mock(return_value=False)
+        task.find_f_with_text = Mock(return_value=False)
+        task.teleport_to_nearest_boss = Mock()
+        task.wait_until = Mock()
+
+        task.manage_boss_interactions()
+
+        task.teleport_to_nearest_boss.assert_not_called()
+        task.wait_until.assert_not_called()
+
+    def test_fenrico_in_open_world_teleports_to_nearest_boss(self):
+        task = make_task({'Boss': 'Fenrico'}, is_team=False)
+        task._in_realm = False
+        task.boss_list = ['Other', 'Fenrico']
+        task.in_combat = Mock(return_value=False)
+        task.find_f_with_text = Mock(return_value=False)
+        task.teleport_to_nearest_boss = Mock()
+        task.run_until = Mock()
+        task.execute_treasure_hunt = Mock()
+        task.wait_until = Mock()
+
+        task.manage_boss_interactions()
+
+        task.teleport_to_nearest_boss.assert_called_once_with()
+        task.execute_treasure_hunt.assert_called_once_with()
+        task.wait_until.assert_called_once_with(task.in_combat, raise_if_not_found=False, time_out=300)
+
 
 if __name__ == '__main__':
     unittest.main()
