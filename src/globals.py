@@ -18,16 +18,19 @@ class Globals:
     def yolo_model(self):
         if self._yolo_model is None:
             weights = get_path_relative_to_exe(os.path.join("assets", "echo_model", "echo.onnx"))
-            if og.config.get("ocr").get("params").get("use_openvino"):
+            if not og.config.get("ocr").get("params").get("use_openvino"):
+                try:
+                    from src.OnnxYolo8Detect import OnnxYolo8Detect
+                except ImportError as e:
+                    # onnxruntime is not in requirements.txt; fall back to OpenVINO.
+                    logger.warning(f"yolo_model onnxruntime unavailable ({e}), using OpenVINO")
+                else:
+                    logger.info("yolo_model Using OnnxYolo8Detect")
+                    self._yolo_model = OnnxYolo8Detect(weights=weights)
+            if self._yolo_model is None:
                 logger.info("yolo_model Using OpenVinoYolo8Detect")
                 from src.OpenVinoYolo8Detect import OpenVinoYolo8Detect
-                self._yolo_model = OpenVinoYolo8Detect(
-                    weights=weights)
-            else:
-                logger.info("yolo_model Using OnnxYolo8Detect")
-                from src.OnnxYolo8Detect import OnnxYolo8Detect
-                self._yolo_model = OnnxYolo8Detect(
-                    weights=weights)
+                self._yolo_model = OpenVinoYolo8Detect(weights=weights)
         return self._yolo_model
 
     def yolo_detect(self, image, threshold=0.6, label=-1):
