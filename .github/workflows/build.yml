@@ -212,7 +212,7 @@ jobs:
       # When signing, this builds only the launcher exe; "Build installers" packages the signed one.
       - name: Build setups and update packages
         id: build_executable
-        uses: ok-oldking/pyappify-action@b8df4645200de0d18f98caf0aebe5bd0e62c1e4b
+        uses: ok-oldking/pyappify-action@4e13bc711c069890e776a507e4c6a52cbb36820f
         if: env.BUILD_EXE == 'true'
         with:
           version: v1.2.9
@@ -296,7 +296,7 @@ jobs:
 
       - name: Build installers
         id: build_installers
-        uses: ok-oldking/pyappify-action@b8df4645200de0d18f98caf0aebe5bd0e62c1e4b
+        uses: ok-oldking/pyappify-action@4e13bc711c069890e776a507e4c6a52cbb36820f
         if: env.BUILD_EXE == 'true' && env.SIGN_BUILD == 'true'
         with:
           version: v1.2.9
