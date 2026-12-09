@@ -2,6 +2,12 @@
 
 Release history starts at v3.0.0.
 
+## v3.8.24 (2026-12-09)
+- 3.8 GalGame: retry entering the journey up to 3 times until leaving the activity lobby, avoiding repeated reward-page clicks and false return-to-lobby errors when a click does not register.
+- 4C Echo farming: skip open-world boss teleportation for Fenrico when farming inside a domain so continuous domain restarts proceed normally.
+- Cultivation Target: skip absent or already-met Skill Materials rows instead of stopping when the row or weekly claims count is not shown.
+- Echo YOLO detection: fall back to OpenVINO with a warning when `onnxruntime` is unavailable with `use_openvino` turned off, and configure DirectML session options and float32 preprocessing in `OnnxYolo8Detect`.
+
 ## v3.8.21 (2026-12-07)
 - Updated ok-script to 3.0.19. Exported logs are now limited to the past 1 day and 20 MB, and log output runs off calling threads.
 - Fixed enemy retargeting to wait briefly after pressing lock-on and check a fresh frame before retrying, avoiding repeated lock/unlock toggling and monthly-card check recursion.

@@ -2,6 +2,12 @@
 
 El historial comienza en v3.0.0.
 
+## v3.8.24 (2026-12-09)
+- 3.8 GalGame: reintenta entrar en el viaje hasta 3 veces hasta salir del vestíbulo del evento, evitando clics repetidos en las páginas de recompensas y falsos errores de regreso al vestíbulo cuando un clic no se registra.
+- Farmeo de Ecos 4C: omite la teletransportación al jefe de mundo abierto para Fenrico al farmear dentro de un dominio para que los reinicios continuos funcionen normalmente.
+- Objetivo de cultivo: omite las filas ausentes o ya completadas de Materiales de habilidad en lugar de detenerse cuando la fila o los intentos semanales no aparecen.
+- Detección YOLO de Ecos: recurre a OpenVINO con una advertencia cuando `onnxruntime` no está disponible con `use_openvino` desactivado, y ajusta las opciones de sesión de DirectML y el preprocesamiento float32 en `OnnxYolo8Detect`.
+
 ## v3.8.21 (2026-12-07)
 - Se actualizó ok-script a 3.0.19. Los registros exportados ahora se limitan al último día y a 20 MB, y la escritura de registros se ejecuta fuera de los hilos que la invocan.
 - Se corrigió el reenfoque de enemigos para esperar brevemente tras pulsar el bloqueo y comprobar un fotograma nuevo antes de reintentar, evitando alternar repetidamente entre bloquear y desbloquear y la recursión de comprobación del pase mensual.
