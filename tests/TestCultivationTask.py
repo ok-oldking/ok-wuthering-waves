@@ -420,8 +420,9 @@ class TestDailyCultivationTarget(unittest.TestCase):
         lookup = {CultivationTask: cultivation}
         daily.get_task_by_class = Mock(side_effect=lambda cls: lookup.get(cls) or (
             tacet if cls.__name__ == 'TacetTask' else nightmare))
-        for name in ('ensure_main', 'sleep', 'claim_daily', 'claim_mail', 'claim_battle_pass',
-                     'run_additional_tasks', 'log_info', 'log_debug', 'log_error', 'screenshot', 'run_task_by_class'):
+        for name in ('ensure_main', 'leave_realm_after_login', 'sleep', 'claim_daily', 'claim_mail',
+                     'claim_battle_pass', 'run_additional_tasks', 'log_info', 'log_debug', 'log_error',
+                     'screenshot', 'run_task_by_class'):
             setattr(daily, name, Mock())
         daily.open_daily = Mock(return_value=(used, ready))
         return daily, cultivation, tacet, nightmare
