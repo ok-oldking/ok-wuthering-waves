@@ -11,6 +11,32 @@ from pathlib import Path
 from typing import Sequence
 
 WARNING_TEXT = "**使用本工具存在封号风险。如果你不清楚自己在做什么，请不要使用。**"
+# Matches the assets build.yml uploads: setups (git + pip) and full zips (package_update).
+DOWNLOADS_SECTION = (
+    "### 下载哪个文件\n\n"
+    "| 文件 | 说明 |\n"
+    "| --- | --- |\n"
+    "| `ok-ww-win32-China-setup-*.exe` | **国内用户推荐。** 安装程序，正式版已签名。安装时用 git 下载代码、"
+    "从国内镜像 pip 安装依赖；之后在软件内用 git 更新，只下载改动的代码。 |\n"
+    "| `ok-ww-win32-Global-setup-*.exe` | 同上，代码和依赖从海外源下载。 |\n"
+    "| `ok-ww-win32-online-setup-*.exe` | 在线安装程序，体积小，安装时选择线路再下载。 |\n"
+    "| `ok-ww-win32-China-full-*.zip` | 免安装完整包，解压后运行 `ok-ww.cmd`，不需要 git 和 pip。"
+    "在软件内更新时只下载改动的文件（Mirror酱 CDK 或 GitHub）。Mirror酱 和 ok-manager 分发的就是这个包。 |\n"
+    "| `ok-ww-win32-Global-full-*.zip` | 同上，从 GitHub 更新。 |\n"
+    "| `ok-ww-win32-*-update.json` | 软件检查更新时读取，无需下载。 |\n\n"
+    "### Which file to download\n\n"
+    "| File | What it is |\n"
+    "| --- | --- |\n"
+    "| `ok-ww-win32-Global-setup-*.exe` | **Recommended outside China.** Installer. It downloads the code with git "
+    "and installs dependencies with pip; later updates use git and download only changed code. |\n"
+    "| `ok-ww-win32-China-setup-*.exe` | The same, downloading from servers in China; signed on stable releases. |\n"
+    "| `ok-ww-win32-online-setup-*.exe` | Small online installer: pick the region while installing. |\n"
+    "| `ok-ww-win32-Global-full-*.zip` | Portable full package: unzip and run `ok-ww.cmd`, no git or pip needed. "
+    "Updates in the app download only the changed files from GitHub. |\n"
+    "| `ok-ww-win32-China-full-*.zip` | The same for China; updates from MirrorChyan (with a CDK) or GitHub. "
+    "MirrorChyan and ok-manager distribute this package. |\n"
+    "| `ok-ww-win32-*-update.json` | Read by the app when it checks for updates; no need to download. |"
+)
 DOWNLOAD_MIRRORS_SECTION = (
     "### 其他下载源 / Other download sources\n\n"
     "* [百度网盘](https://pan.baidu.com/s/102Mh1djq2B1T-cIJhct9Gg?pwd=okww) 免费下载\n"
@@ -177,6 +203,7 @@ def build_release_notes(
     if contributors_section:
         sections.append(contributors_section)
 
+    sections.append(DOWNLOADS_SECTION)
     sections.append(DOWNLOAD_MIRRORS_SECTION)
     sections.append(INSTALL_FROM_SOURCE_SECTION)
     return "\n\n".join(sections) + "\n"

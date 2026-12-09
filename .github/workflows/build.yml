@@ -166,11 +166,12 @@ jobs:
           show_author: true
 
   package:
-    name: 3 · Build portable packages
+    name: 3 · Build, sign and package
     needs: synchronize
     runs-on: windows-latest
     env:
-      SIGN_BUILD: 'false'
+      # Stable releases sign the launcher exe and the China setup; prereleases skip signing.
+      SIGN_BUILD: ${{ needs.synchronize.outputs.is_release }}
 
     steps:
       - name: Configure runner
@@ -206,17 +207,19 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: python -m ok.update.inline_ok_requirements --tag "$env:RELEASE_TAG"
 
-      - name: Build portable packages
+      # Setups install with git and pip, and update with git. The full zip (package_update) is the
+      # portable package for MirrorChyan and ok-manager: it updates by downloading changed files.
+      # When signing, this builds only the launcher exe; "Build installers" packages the signed one.
+      - name: Build setups and update packages
         id: build_executable
-        uses: ok-oldking/pyappify-action@a987e9ade9d7517f97b38636c0e07b44fd5ef379
+        uses: ok-oldking/pyappify-action@b8df4645200de0d18f98caf0aebe5bd0e62c1e4b
         if: env.BUILD_EXE == 'true'
         with:
-          version: v1.2.8
-          build_setup: false
+          version: v1.2.9
+          build_setup: true
           build_exe_only: ${{ env.SIGN_BUILD == 'true' }}
           add_version_name: true
-          package_zip: true
-          package_zip_format: 7z
+          package_update: true
 
       - name: Upload portable executable for signing
         id: upload_executable
@@ -293,14 +296,13 @@ jobs:
 
       - name: Build installers
         id: build_installers
-        uses: ok-oldking/pyappify-action@a987e9ade9d7517f97b38636c0e07b44fd5ef379
+        uses: ok-oldking/pyappify-action@b8df4645200de0d18f98caf0aebe5bd0e62c1e4b
         if: env.BUILD_EXE == 'true' && env.SIGN_BUILD == 'true'
         with:
-          version: v1.2.8
-          build_setup: false
+          version: v1.2.9
+          build_setup: true
           add_version_name: true
-          package_zip: true
-          package_zip_format: 7z
+          package_update: true
 
       - name: Upload China installer for signing
         id: upload_china_installer

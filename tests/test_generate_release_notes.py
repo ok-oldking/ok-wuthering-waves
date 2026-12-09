@@ -37,6 +37,10 @@ class TestGenerateReleaseNotes(unittest.TestCase):
         self.assertIn("Restored cloud browser play at 1080p", notes)
         self.assertIn("### 更新日志 (中文)", notes)
         self.assertIn("恢复 1080p 网页云游戏支持", notes)
+        self.assertIn("### 下载哪个文件", notes)
+        self.assertIn("`ok-ww-win32-China-full-*.zip`", notes)
+        self.assertIn("### Which file to download", notes)
+        self.assertLess(notes.index("### Which file to download"), notes.index("### 其他下载源"))
         self.assertIn("### Install from source", notes)
 
     def test_build_release_notes_falls_back_when_missing(self):

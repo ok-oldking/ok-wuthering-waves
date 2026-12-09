@@ -276,6 +276,7 @@ config = {
 """,
     'screenshots_folder': "screenshots",
     'gui_title': 'OK-WW',  # Optional
+    'mirrorchyan_rid': 'okww',  # MirrorChyan resource: the full zip's About page takes a CDK for MirrorChyan updates
     'game_name': 'Wuthering Waves',
     # 'coco_feature_folder': get_path(__file__, 'assets/coco_feature'),  # required if using feature detection
     'log_file': 'logs/ok-ww.log',  # Optional, auto rotating every day
