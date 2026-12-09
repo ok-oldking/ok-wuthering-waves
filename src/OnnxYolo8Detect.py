@@ -44,6 +44,9 @@ class OnnxYolo8Detect:  # Renamed class
         if og.use_dml and 'DmlExecutionProvider' in available_providers:
             logger.info("Attempting to use DirectML Execution Provider.")
             providers.append(('DmlExecutionProvider', {'device_id': 0}))
+            # DirectML does not support memory patterns or parallel execution.
+            options.enable_mem_pattern = False
+            options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
         elif 'CUDAExecutionProvider' in available_providers:
             logger.info("Attempting to use CUDA Execution Provider.")
             providers.append(('CUDAExecutionProvider', {'device_id': 0}))
@@ -112,9 +115,9 @@ class OnnxYolo8Detect:  # Renamed class
         # Use preprocess_target_h and preprocess_target_w for letterboxing
         img_letterboxed, pad = self.letterbox(img_rgb, (self.preprocess_target_h, self.preprocess_target_w))
 
-        image_data = np.array(img_letterboxed) / 255.0
+        image_data = np.asarray(img_letterboxed, dtype=np.float32) / 255.0
         image_data = np.transpose(image_data, (2, 0, 1))  # Channel first HWC to CHW
-        image_data = np.expand_dims(image_data, axis=0).astype(np.float32)
+        image_data = np.expand_dims(image_data, axis=0)
 
         return image_data, pad
 
