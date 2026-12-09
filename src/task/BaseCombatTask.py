@@ -188,11 +188,16 @@ class BaseCombatTask(CombatCheck):
                 cds['liberation'] = cd
             else:
                 cds['echo'] = cd
+        slot_processor = (
+            isolate_dim_text_to_black
+            if getattr(self, '_cd_dim_text', False)
+            else isolate_white_text_to_black
+        )
         for slot_name, slot_x1, slot_x2 in self.CD_OCR_SLOTS:
             if slot_name not in crossed_slots:
                 continue
             slot_texts = self.ocr(cd_x(slot_x1), 0.86, cd_x(slot_x2), 0.93,
-                                  frame_processor=isolate_white_text_to_black, match=cd_regex)
+                                  frame_processor=slot_processor, match=cd_regex)
             if slot_texts:
                 cds[slot_name] = convert_cd(slot_texts[0])
         self.scene.cd_refreshed = True
@@ -212,6 +217,8 @@ class BaseCombatTask(CombatCheck):
             if texts:
                 return texts
             self._cd_dim_text = False
+            return self.ocr(x1, y1, x2, y2,
+                            frame_processor=isolate_white_text_to_black, match=cd_regex)
         texts = self.ocr(x1, y1, x2, y2,
                          frame_processor=isolate_white_text_to_black, match=cd_regex)
         if texts:

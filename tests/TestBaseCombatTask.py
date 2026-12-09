@@ -257,9 +257,6 @@ class TestRefreshCd(unittest.TestCase):
         self.assertEqual(3, task.ocr.call_count)
 
 
-"""PR C 的新增测试（基于含 #1903 的 master），追加到 tests/TestBaseCombatTask.py。"""
-
-
 class TestRefreshCdDimFallback(unittest.TestCase):
     """CD 数字在暗态（约 137 灰度）时用降级阈值补读；亮态仍只走近白阈值。"""
 
@@ -326,12 +323,48 @@ class TestRefreshCdDimFallback(unittest.TestCase):
         self.assertEqual('3.0', texts[0].name)
         self.assertFalse(task._cd_dim_text)
 
+    def test_helper_in_dim_mode_empty_does_not_repeat_dim_ocr(self):
+        task, calls = self._make_task([[]], [[]])
+        task._cd_dim_text = True
+
+        texts = task._cd_ocr_text(0.82, 0.86, 0.97, 0.93)
+
+        self.assertEqual(['isolate_dim_text_to_black', 'isolate_white_text_to_black'], calls)
+        self.assertEqual([], texts)
+        self.assertFalse(task._cd_dim_text)
+
     def test_refresh_cd_falls_back_on_a_dim_frame(self):
         task, _ = self._make_task([[]], [[FakeBox('10.0', x=1604)]])
 
         task.refresh_cd()
 
         self.assertEqual(10.0, task.cds[0]['resonance'])
+        self.assertTrue(task._cd_dim_text)
+
+    def test_refresh_cd_cross_boundary_dim_frame_re_ocrs_with_dim_processor(self):
+        task, calls = self._make_task(
+            [[]],
+            [
+                [FakeBox('10.0 12.0', x=1600, width=100)],
+                [FakeBox('10.0', x=1604, width=30)],
+                [FakeBox('12.0', x=1670, width=30)],
+            ],
+        )
+
+        task.refresh_cd()
+
+        self.assertEqual(
+            [
+                'isolate_white_text_to_black',
+                'isolate_dim_text_to_black',
+                'isolate_dim_text_to_black',
+                'isolate_dim_text_to_black',
+            ],
+            calls,
+        )
+        self.assertEqual(10.0, task.cds[0]['resonance'])
+        self.assertEqual(12.0, task.cds[0]['echo'])
+        self.assertEqual(0, task.cds[0]['liberation'])
         self.assertTrue(task._cd_dim_text)
 
     def test_refresh_cd_stays_single_pass_on_a_bright_frame(self):
