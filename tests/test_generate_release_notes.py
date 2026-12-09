@@ -38,10 +38,33 @@ class TestGenerateReleaseNotes(unittest.TestCase):
         self.assertIn("### 更新日志 (中文)", notes)
         self.assertIn("恢复 1080p 网页云游戏支持", notes)
         self.assertIn("### 下载哪个文件", notes)
-        self.assertIn("`ok-ww-win32-China-full-*.zip`", notes)
+        self.assertIn(
+            "[`ok-ww-win32-China-full-v3.8.4.zip`]"
+            "(https://github.com/ok-oldking/ok-wuthering-waves/releases/download/v3.8.4/ok-ww-win32-China-full-v3.8.4.zip)",
+            notes,
+        )
         self.assertIn("### Which file to download", notes)
         self.assertLess(notes.index("### Which file to download"), notes.index("### 其他下载源"))
         self.assertIn("### Install from source", notes)
+
+    def test_downloads_section_links_each_file_of_the_tag(self):
+        section = mod.build_downloads_section("v3.8.24-beta.1", "owner/repo")
+        base = "https://github.com/owner/repo/releases/download/v3.8.24-beta.1/"
+        # Setups drop the tag's v; full zips keep the tag, as pyappify-action names them.
+        for name in (
+            "ok-ww-win32-China-setup-3.8.24-beta.1.exe",
+            "ok-ww-win32-Global-setup-3.8.24-beta.1.exe",
+            "ok-ww-win32-online-setup-3.8.24-beta.1.exe",
+            "ok-ww-win32-China-full-v3.8.24-beta.1.zip",
+            "ok-ww-win32-Global-full-v3.8.24-beta.1.zip",
+        ):
+            self.assertEqual(section.count(f"[`{name}`]({base}{name})"), 2, name)
+        self.assertIn("| `ok-ww-win32-*-update.json` |", section)
+
+    def test_downloads_section_without_a_tag_shows_file_patterns(self):
+        section = mod.build_downloads_section("")
+        self.assertIn("| `ok-ww-win32-China-full-*.zip` |", section)
+        self.assertNotIn("](https://", section)
 
     def test_build_release_notes_falls_back_when_missing(self):
         with tempfile.TemporaryDirectory() as tmp:
