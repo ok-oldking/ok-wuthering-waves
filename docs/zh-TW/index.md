@@ -50,7 +50,7 @@
 也可以在 [Releases](https://github.com/ok-oldking/ok-wuthering-waves/releases/latest) 頁面直接下載 ok-ww 的安裝檔或免安裝包，每個檔案的用途見發布頁的「Which file to download」。
 
 ## ✨ 主要功能
-<img width="1774" height="1182" alt="QQ_1762960844719" src="https://github.com/user-attachments/assets/c5eb0145-0d45-44f9-85b3-184de0ef20bf" />
+<img width="1217" height="945" alt="ok-ww 介面示範" src="https://raw.githubusercontent.com/ok-oldking/ok-wuthering-waves/master/readme/demo.webp" />
 
 *   **高解析度支援**: 流暢執行於 4K 及以下所有 16:9 解析度（最低 1280x720）。部分功能相容 21:9 等超寬螢幕。
 *   **背景模式**: 支援遊戲視窗最小化或被遮擋時在背景執行，不影響您使用電腦。
