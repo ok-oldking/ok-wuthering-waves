@@ -39,6 +39,16 @@ Please note, according to Kuro Games' official Fair Play Declaration for Wutheri
 
 **By using this software, you acknowledge that you have read, understood, and agreed to the above statement, and you voluntarily assume all potential risks.**
 
+## 📥 Download and Install
+
+**We recommend [OK-Manager](https://github.com/ok-oldking/ok-manager) for downloading and managing ok-ww.** It installs and updates ok-ww in one click, and queues it with daily scripts for your other games, such as BetterGI (Genshin Impact), March7thAssistant (Honkai: Star Rail), ZenlessZoneZero-OneDragon (Zenless Zone Zero) and MAA (Arknights), so they run one after another.
+
+1. Download the OK-Manager installer (the file ending in `-setup.exe`) from [GitHub](https://github.com/ok-oldking/ok-manager/releases/latest) and install it.
+2. In OK-Manager, add OK-WW (Wuthering Waves) from the built-in projects.
+3. Choose GitHub as the source, and OK-Manager downloads and installs ok-ww.
+
+You can also download an ok-ww installer or portable package directly from the [Releases](https://github.com/ok-oldking/ok-wuthering-waves/releases/latest) page; "Which file to download" there explains each file.
+
 ## ✨ Main Features
 <img width="1778" height="1186" alt="QQ_1762961412161" src="https://github.com/user-attachments/assets/0109c68e-d714-4c34-b016-b4b45f9861fd" />
 

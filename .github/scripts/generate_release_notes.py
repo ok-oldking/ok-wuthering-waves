@@ -41,6 +41,20 @@ DOWNLOAD_ROWS = (
 )
 
 
+OK_MANAGER_SECTION = (
+    "### 推荐：用 OK-Manager 安装和更新 / Recommended: install and update with OK-Manager\n\n"
+    "推荐使用 [OK脚本管家（OK-Manager）](https://github.com/ok-oldking/ok-manager/releases/latest) "
+    "下载和管理 ok-ww：一键安装、自动更新，并和其他游戏的日常脚本（如原神的 BetterGI、崩坏：星穹铁道的三月七小助手、绝区零的绝区零一条龙、明日方舟的 MAA）排队依次执行。"
+    "安装后在「项目管理」页点击「添加项目」→「内置项目…」，选择 OK-WW 即可。"
+    "国内用户也可以从 [Mirror酱](https://mirrorchyan.com/zh/projects?rid=ok-manager) 下载 OK-Manager。\n\n"
+    "We recommend [OK-Manager](https://github.com/ok-oldking/ok-manager/releases/latest) for downloading "
+    "and managing ok-ww: it installs and updates ok-ww in one click, and queues it with daily scripts "
+    "for your other games, such as BetterGI (Genshin Impact), March7thAssistant "
+    "(Honkai: Star Rail), ZenlessZoneZero-OneDragon (Zenless Zone Zero) and MAA (Arknights). After installing it, add OK-WW from its built-in projects. "
+    "To download ok-ww directly instead, pick a file from the table below."
+)
+
+
 def _download_cell(pattern: str, tag: str, repository: str) -> str:
     """The file name linked to its release download, or a wildcard name without a tag."""
     if not tag or "*" in pattern:
@@ -227,6 +241,7 @@ def build_release_notes(
     if contributors_section:
         sections.append(contributors_section)
 
+    sections.append(OK_MANAGER_SECTION)
     sections.append(build_downloads_section(tag, repository))
     sections.append(DOWNLOAD_MIRRORS_SECTION)
     sections.append(INSTALL_FROM_SOURCE_SECTION)

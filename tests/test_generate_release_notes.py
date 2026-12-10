@@ -37,6 +37,9 @@ class TestGenerateReleaseNotes(unittest.TestCase):
         self.assertIn("Restored cloud browser play at 1080p", notes)
         self.assertIn("### 更新日志 (中文)", notes)
         self.assertIn("恢复 1080p 网页云游戏支持", notes)
+        self.assertIn("https://github.com/ok-oldking/ok-manager/releases/latest", notes)
+        self.assertLess(notes.index("Recommended: install and update with OK-Manager"),
+                        notes.index("### 下载哪个文件"))
         self.assertIn("### 下载哪个文件", notes)
         self.assertIn(
             "[`ok-ww-win32-China-full-v3.8.4.zip`]"

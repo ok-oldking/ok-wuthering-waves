@@ -39,6 +39,16 @@
 
 **使用本軟體即表示您已閱讀、理解並同意以上聲明，並自願承擔一切潛在風險。**
 
+## 📥 下載與安裝
+
+**推薦使用 [OK腳本管家（OK-Manager）](https://github.com/ok-oldking/ok-manager) 下載和管理 ok-ww。** 它可以一鍵安裝、自動更新 ok-ww，並把鳴潮和其他遊戲的日常腳本（如原神的 BetterGI、崩壞：星穹鐵道的三月七小助手、絕區零的絕區零一條龍、明日方舟的 MAA）排進佇列依序執行。
+
+1. 從 [GitHub](https://github.com/ok-oldking/ok-manager/releases/latest) 或 [Mirror醬](https://mirrorchyan.com/zh/projects?rid=ok-manager) 下載 OK-Manager 安裝檔（檔名以 `-setup.exe` 結尾）並安裝。
+2. 在軟體中新增內建項目 OK-WW（鳴潮）。
+3. 選擇 GitHub 或 Mirror醬 自動下載並安裝 ok-ww。
+
+也可以在 [Releases](https://github.com/ok-oldking/ok-wuthering-waves/releases/latest) 頁面直接下載 ok-ww 的安裝檔或免安裝包，每個檔案的用途見發布頁的「Which file to download」。
+
 ## ✨ 主要功能
 <img width="1774" height="1182" alt="QQ_1762960844719" src="https://github.com/user-attachments/assets/c5eb0145-0d45-44f9-85b3-184de0ef20bf" />
 
