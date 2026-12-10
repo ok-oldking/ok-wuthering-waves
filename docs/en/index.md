@@ -50,7 +50,7 @@ Please note, according to Kuro Games' official Fair Play Declaration for Wutheri
 You can also download an ok-ww installer or portable package directly from the [Releases](https://github.com/ok-oldking/ok-wuthering-waves/releases/latest) page; "Which file to download" there explains each file.
 
 ## ✨ Main Features
-<img width="1217" height="945" alt="ok-ww UI demo" src="https://raw.githubusercontent.com/ok-oldking/ok-wuthering-waves/master/readme/demo.webp" />
+<img width="1217" height="945" alt="ok-ww UI demo" src="https://raw.githubusercontent.com/ok-oldking/ok-wuthering-waves/master/readme/demo_en.webp" />
 
 *   **High-Resolution Support**: Runs smoothly on all 16:9 resolutions up to 4K (minimum 1280x720). Some features are also compatible with ultrawide resolutions like 21:9.
 *   **Background Mode**: Supports running in the background while the game window is minimized or obscured, allowing you to use your computer for other tasks.

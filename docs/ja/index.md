@@ -50,7 +50,7 @@
 [Releases](https://github.com/ok-oldking/ok-wuthering-waves/releases/latest) ページから ok-ww のインストーラーやポータブル版を直接ダウンロードすることもできます。各ファイルの用途はリリースページの「Which file to download」を参照してください。
 
 ## ✨ 主な機能
-<img width="1217" height="945" alt="ok-ww UI デモ" src="https://raw.githubusercontent.com/ok-oldking/ok-wuthering-waves/master/readme/demo.webp" />
+<img width="1217" height="945" alt="ok-ww UI デモ" src="https://raw.githubusercontent.com/ok-oldking/ok-wuthering-waves/master/readme/demo_en.webp" />
 
 *   **高解像度対応**: 4K までのすべての 16:9 解像度（最低 1280x720）でスムーズに動作します。一部の機能は 21:9 などのウルトラワイド解像度にも対応しています。
 *   **バックグラウンドモード**: ゲームウィンドウが最小化されていたり、他のウィンドウに隠れていたりしてもバックグラウンドで動作するため、PC を他の作業に使えます。
