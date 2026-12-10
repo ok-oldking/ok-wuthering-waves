@@ -2,6 +2,11 @@
 
 Release history starts at v3.0.0.
 
+## v3.8.25 (2026-12-10)
+- Updated ok-script to 3.0.24. GPU driver post-processing checks now skip RDP sessions and run asynchronously, and a WGC capture fallback race when switching window classes is fixed.
+- Daily Task: leaves a realm cleanly after relogging before opening the daily page, avoiding failures when a relog starts inside a realm.
+- Skill cooldown OCR: falls back to a dim-text threshold when cooldown digits are unreadable, and fixes crossed-slot re-OCR during dim fallback.
+
 ## v3.8.24 (2026-12-09)
 - 3.8 GalGame: retry entering the journey up to 3 times until leaving the activity lobby, avoiding repeated reward-page clicks and false return-to-lobby errors when a click does not register.
 - 4C Echo farming: skip open-world boss teleportation for Fenrico when farming inside a domain so continuous domain restarts proceed normally.

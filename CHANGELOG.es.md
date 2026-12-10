@@ -2,6 +2,11 @@
 
 El historial comienza en v3.0.0.
 
+## v3.8.25 (2026-12-10)
+- Se actualizó ok-script a 3.0.24. Las comprobaciones de posprocesamiento del controlador de GPU ahora omiten las sesiones RDP y se ejecutan de forma asíncrona, y se corrigió una condición de carrera en el respaldo de captura WGC al cambiar de clase de ventana.
+- Tareas diarias: sale correctamente de un dominio tras volver a iniciar sesión antes de abrir la página diaria, evitando fallos cuando el reinicio de sesión deja al personaje dentro de un dominio.
+- OCR de tiempo de reutilización de habilidades: recurre a un umbral para texto tenue cuando los dígitos de reutilización no se pueden leer, y corrige la relectura cruzada entre ranuras durante ese respaldo.
+
 ## v3.8.24 (2026-12-09)
 - 3.8 GalGame: reintenta entrar en el viaje hasta 3 veces hasta salir del vestíbulo del evento, evitando clics repetidos en las páginas de recompensas y falsos errores de regreso al vestíbulo cuando un clic no se registra.
 - Farmeo de Ecos 4C: omite la teletransportación al jefe de mundo abierto para Fenrico al farmear dentro de un dominio para que los reinicios continuos funcionen normalmente.
