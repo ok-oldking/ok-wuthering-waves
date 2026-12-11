@@ -51,6 +51,11 @@ jobs:
         run: |
           pip install -r requirements.txt
 
+      - name: Diagnose OpenVINO CPU
+        run: |
+          python -c "import openvino as ov; c=ov.Core(); print('OVDIAG', ov.get_version(), c.get_property('CPU','FULL_DEVICE_NAME'), c.get_property('CPU','OPTIMIZATION_CAPABILITIES'))"
+          python -u run_test.py tests/TestCD.py
+
       - name: Run tests
         timeout-minutes: 20
         env:
