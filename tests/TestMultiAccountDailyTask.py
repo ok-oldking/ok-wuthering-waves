@@ -342,247 +342,88 @@ class TestForegroundLoginClick(unittest.TestCase):
 
 
 class TestKeyboardFallback(unittest.TestCase):
-    """测试键盘 fallback 的索引计算和选择逻辑"""
+    accounts = ('aa****01@example.com', 'bb****02@example.com', 'cc****03@example.com.hk')
+
+    def make_task(self, visible, done):
+        task = SimpleNamespace(
+            done_set={normalize_account_name(name) for name in done},
+            all_accounts=set(),
+            ocr=Mock(return_value=[SimpleNamespace(name=name) for name in visible]),
+            send_key=Mock(),
+            log_info=Mock(),
+            tr=lambda message: message,
+        )
+        task._is_done = MultiAccountDailyTask._is_done.__get__(task)
+        return task
 
     def test_keyboard_selects_first_non_done_account(self):
-        class AccountBox:
-            def __init__(self, name):
-                self.name = name
+        first, second, _ = self.accounts
+        task = self.make_task(self.accounts, done=[first])
 
-        class FakeTask:
-            def __init__(self):
-                self.done_set = {
-                    normalize_account_name("aa****01@example.com"),
-                }
-                self.all_accounts = set()
-                self.keys_sent = []
-
-            _is_done = MultiAccountDailyTask._is_done
-
-            def ocr(self, match=None):
-                return [
-                    AccountBox("aa****01@example.com"),
-                    AccountBox("bb****02@example.com"),
-                    AccountBox("cc****03@example.com.hk"),
-                ]
-
-            def info_set(self, *args):
-                pass
-
-            def send_key(self, key, after_sleep=0):
-                self.keys_sent.append(key)
-
-            def log_info(self, *args):
-                pass
-
-            def tr(self, message):
-                return message
-
-        task = FakeTask()
-        selected = MultiAccountDailyTask._select_account_by_keyboard(task)
-
-        self.assertEqual(selected, "bb****02@example.com")
-        # bb 在索引 1（aa=0 已完成，跳过），所以按 1 次 down + enter
-        self.assertEqual(task.keys_sent, ["down", "enter"])
+        self.assertEqual(MultiAccountDailyTask._select_account_by_keyboard(task), second)
+        self.assertEqual([entry.args[0] for entry in task.send_key.call_args_list], ['down', 'enter'])
 
     def test_keyboard_returns_none_when_all_done(self):
-        class AccountBox:
-            def __init__(self, name):
-                self.name = name
+        task = self.make_task(self.accounts, done=self.accounts)
 
-        class FakeTask:
-            def __init__(self):
-                self.done_set = {
-                    normalize_account_name("aa****01@example.com"),
-                    normalize_account_name("bb****02@example.com"),
-                    normalize_account_name("cc****03@example.com.hk"),
-                }
-                self.all_accounts = set()
-                self.keys_sent = []
-
-            _is_done = MultiAccountDailyTask._is_done
-
-            def ocr(self, match=None):
-                return [
-                    AccountBox("aa****01@example.com"),
-                    AccountBox("bb****02@example.com"),
-                    AccountBox("cc****03@example.com.hk"),
-                ]
-
-            def info_set(self, *args):
-                pass
-
-            def send_key(self, key, after_sleep=0):
-                self.keys_sent.append(key)
-
-            def log_info(self, *args):
-                pass
-
-            def tr(self, message):
-                return message
-
-        task = FakeTask()
-        selected = MultiAccountDailyTask._select_account_by_keyboard(task)
-
-        self.assertIsNone(selected)
-        self.assertEqual(task.keys_sent, [])
+        self.assertIsNone(MultiAccountDailyTask._select_account_by_keyboard(task))
+        task.send_key.assert_not_called()
 
     def test_keyboard_handles_duplicate_entries_and_selects_first_non_done(self):
-        class AccountBox:
-            def __init__(self, name):
-                self.name = name
+        first, second, _ = self.accounts
+        task = self.make_task((first, *self.accounts), done=[first])
 
-        class FakeTask:
-            def __init__(self):
-                self.done_set = {
-                    normalize_account_name("aa****01@example.com"),
-                }
-                self.all_accounts = set()
-                self.keys_sent = []
-
-            _is_done = MultiAccountDailyTask._is_done
-
-            def ocr(self, match=None):
-                return [
-                    AccountBox("aa****01@example.com"),
-                    AccountBox("aa****01@example.com"),
-                    AccountBox("bb****02@example.com"),
-                    AccountBox("cc****03@example.com.hk"),
-                ]
-
-            def info_set(self, *args):
-                pass
-
-            def send_key(self, key, after_sleep=0):
-                self.keys_sent.append(key)
-
-            def log_info(self, *args):
-                pass
-
-            def tr(self, message):
-                return message
-
-        task = FakeTask()
-        selected = MultiAccountDailyTask._select_account_by_keyboard(task)
-
-        self.assertEqual(selected, "bb****02@example.com")
-        self.assertEqual(task.keys_sent, ["down", "down", "enter"])
+        self.assertEqual(MultiAccountDailyTask._select_account_by_keyboard(task), second)
+        self.assertEqual([entry.args[0] for entry in task.send_key.call_args_list], ['down', 'down', 'enter'])
 
 
 class TestAdaptiveInteraction(unittest.TestCase):
-    """测试前后台自适应交互切换"""
+    def setUp(self):
+        self.task = SimpleNamespace(
+            hwnd=SimpleNamespace(is_foreground=Mock(return_value=True)),
+            executor=SimpleNamespace(device_manager=SimpleNamespace(config={'windows': {
+                'interaction': 'PostMessage',
+                'capture_method': ['WGC', 'BitBlt_RenderFull'],
+                'hwnd_class': 'UnrealWindow',
+            }})),
+            _account_selection_interaction=None,
+            _original_windows_config=None,
+            update_capture=Mock(),
+            log_info=Mock(),
+            tr=lambda message: message,
+        )
+        self.task._is_game_foreground = MultiAccountDailyTask._is_game_foreground.__get__(self.task)
+        self.task._ensure_account_selection_interaction = (
+            MultiAccountDailyTask._ensure_account_selection_interaction.__get__(self.task)
+        )
 
     def test_sync_foreground_switches_to_pydirect_once(self):
-        """前台时切换到 PyDirect，连续调用不重复"""
-        class FakeHwnd:
-            def is_foreground(self):
-                return True
+        MultiAccountDailyTask._sync_account_selection_interaction(self.task)
+        self.assertEqual(self.task._account_selection_interaction, 'PyDirect')
 
-        class FakeTask:
-            def __init__(self):
-                self.hwnd = FakeHwnd()
-                self._account_selection_interaction = None
-                self._original_windows_config = None
-                self.capture_updates = []
-
-            _ensure_account_selection_interaction = MultiAccountDailyTask._ensure_account_selection_interaction
-            _sync_account_selection_interaction = MultiAccountDailyTask._sync_account_selection_interaction
-            _is_game_foreground = MultiAccountDailyTask._is_game_foreground
-
-            def update_capture(self, config):
-                mode = config.get('windows', {}).get('interaction', 'unknown')
-                self.capture_updates.append(mode)
-
-            def log_info(self, *args):
-                pass
-
-            def tr(self, message):
-                return message
-
-        task = FakeTask()
-
-        # 第一次调用：应切换到 PyDirect
-        task._sync_account_selection_interaction()
-        self.assertEqual(task.capture_updates, ['PyDirect'])
-        self.assertEqual(task._account_selection_interaction, 'PyDirect')
-
-        # 第二次调用：不应再切换（幂等）
-        task._sync_account_selection_interaction()
-        self.assertEqual(task.capture_updates, ['PyDirect'])  # 仍是 1 次
+        MultiAccountDailyTask._sync_account_selection_interaction(self.task)
+        self.task.update_capture.assert_called_once_with({
+            'windows': {'interaction': 'PyDirect', 'capture_method': 'ForegroundBitBlt'},
+        })
 
     def test_sync_background_switches_to_postmessage_once(self):
-        """后台时切到 PostMessage，连续调用不重复"""
-        class FakeHwnd:
-            def is_foreground(self):
-                return False
+        self.task.hwnd.is_foreground.return_value = False
 
-        class FakeTask:
-            def __init__(self):
-                self.hwnd = FakeHwnd()
-                self._account_selection_interaction = None
-                self._original_windows_config = None
-                self.capture_updates = []
+        MultiAccountDailyTask._sync_account_selection_interaction(self.task)
+        self.assertEqual(self.task._account_selection_interaction, 'PostMessage')
 
-            _ensure_account_selection_interaction = MultiAccountDailyTask._ensure_account_selection_interaction
-            _sync_account_selection_interaction = MultiAccountDailyTask._sync_account_selection_interaction
-            _is_game_foreground = MultiAccountDailyTask._is_game_foreground
-
-            def update_capture(self, config):
-                mode = config.get('windows', {}).get('interaction', 'unknown')
-                self.capture_updates.append(mode)
-
-            def log_info(self, *args):
-                pass
-
-            def tr(self, message):
-                return message
-
-        task = FakeTask()
-
-        # 后台：从未切换过，默认就是 PostMessage，不应触发 update_capture
-        task._sync_account_selection_interaction()
-        self.assertEqual(task.capture_updates, [])
-        self.assertEqual(task._account_selection_interaction, 'PostMessage')
-
-        task._sync_account_selection_interaction()
-        self.assertEqual(task.capture_updates, [])  # 幂等，仍无调用
+        MultiAccountDailyTask._sync_account_selection_interaction(self.task)
+        self.task.update_capture.assert_not_called()
 
     def test_restore_default_clears_state(self):
-        """_restore_default_interaction 恢复 PostMessage 并清空标记"""
-        class FakeHwnd:
-            def is_foreground(self):
-                return True
+        original_windows_config = self.task.executor.device_manager.config['windows'].copy()
+        self.task._ensure_account_selection_interaction('PyDirect')
+        self.task.update_capture.reset_mock()
 
-        class FakeTask:
-            def __init__(self):
-                self.hwnd = FakeHwnd()
-                self._account_selection_interaction = None
-                self._original_windows_config = None
-                self.capture_updates = []
+        MultiAccountDailyTask._restore_default_interaction(self.task)
 
-            _ensure_account_selection_interaction = MultiAccountDailyTask._ensure_account_selection_interaction
-            _restore_default_interaction = MultiAccountDailyTask._restore_default_interaction
-
-            def update_capture(self, config):
-                mode = config.get('windows', {}).get('interaction', 'unknown')
-                self.capture_updates.append(mode)
-
-            def log_info(self, *args):
-                pass
-
-            def tr(self, message):
-                return message
-
-        task = FakeTask()
-
-        # 先切换到 PyDirect
-        task._ensure_account_selection_interaction('PyDirect')
-        self.assertEqual(task._account_selection_interaction, 'PyDirect')
-
-        # 恢复默认
-        task._restore_default_interaction()
-        self.assertEqual(task.capture_updates, ['PyDirect', 'PostMessage'])
-        self.assertIsNone(task._account_selection_interaction)
+        self.task.update_capture.assert_called_once_with({'windows': original_windows_config})
+        self.assertIsNone(self.task._account_selection_interaction)
 
 
 class TestAccountSweep(unittest.TestCase):
