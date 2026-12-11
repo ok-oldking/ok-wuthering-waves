@@ -2,7 +2,7 @@
 
 Release history starts at v3.0.0.
 
-## v3.8.27 (2026-12-12)
+## v3.8.28 (2026-12-12)
 - New task "4.0 Livestream Code Redemption" (listed second until the codes expire on 2026-12-14 00:00 UTC+8): redeems NEWFEDERATION, CHAPTEROFTHEYEAR and MECHREADY in Terminal > Settings > Other Settings > Account, then claims the mail rewards. Daily Task and the per-account Multi Account Daily Task run it once for each account (by UID) and remember it; running the task directly always redeems.
 - Updated ok-script to 3.0.27b1. Cloud game capture now drives Chrome or Edge over the DevTools Protocol, so Playwright and its Node.js runtime are no longer installed, and Chrome is preferred over Edge (#1905).
 - Smaller package: OpenCV and OpenVINO now use minimal builds with only the modules ok-ww needs.
