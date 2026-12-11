@@ -6,11 +6,19 @@ libs = os.path.join(os.path.dirname(openvino.__file__), "libs")
 pkg = os.path.dirname(openvino.__file__)
 
 def run(label, *cmd):
-    r = subprocess.run([sys.executable, *cmd], capture_output=True, text=True, encoding="utf-8", errors="replace")
-    out = r.stdout + r.stderr
-    status = "PASS" if r.returncode == 0 else "FAIL"
+    # Output goes to a file: a child process left behind by run_test.py would keep a pipe open forever.
+    log = tempfile.NamedTemporaryFile(delete=False, suffix=".log")
+    print(f"BISECT start {label}", flush=True)
+    try:
+        code = subprocess.run([sys.executable, *cmd], stdout=log, stderr=subprocess.STDOUT,
+                              stdin=subprocess.DEVNULL, timeout=300).returncode
+    except subprocess.TimeoutExpired:
+        code = "timeout"
+    log.close()
+    out = open(log.name, encoding="utf-8", errors="replace").read()
+    status = "PASS" if code == 0 else f"FAIL {code}"
     print(f"BISECT {label}: {status}" + (" (MaxPool)" if "MaxPool" in out else ""), flush=True)
-    return r.returncode == 0
+    return code == 0
 
 run("standalone model test", ".github/diag/ocr_model_test.py")
 run("standalone pipeline test", ".github/diag/ocr_pipeline_test.py")
