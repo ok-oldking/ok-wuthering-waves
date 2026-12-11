@@ -16,8 +16,10 @@ jobs:
       PYTHONIOENCODING: 'UTF-8'
 
     strategy:
+      fail-fast: false
       matrix:
         python-version: [ 3.12 ]
+        run: [ 1, 2, 3, 4, 5, 6 ]
 
     steps:
       - name: Configure git
@@ -56,7 +58,7 @@ jobs:
         run: |
           python -c "import openvino as ov; c=ov.Core(); print('OVDIAG', ov.get_version(), c.get_property('CPU','FULL_DEVICE_NAME'), c.get_property('CPU','OPTIMIZATION_CAPABILITIES'))"
           python -m pip install py-cpuinfo
-          python .github/diag/ov_file_bisect.py
+          python .github/diag/ov_import_order.py
 
       - name: Run tests
         timeout-minutes: 20
