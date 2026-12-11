@@ -2,6 +2,12 @@
 
 Release history starts at v3.0.0.
 
+## v3.8.27 (2026-12-12)
+- New task "4.0 Livestream Code Redemption" (listed second until the codes expire on 2026-12-14 00:00 UTC+8): redeems NEWFEDERATION, CHAPTEROFTHEYEAR and MECHREADY in Terminal > Settings > Other Settings > Account, then claims the mail rewards. Daily Task and the per-account Multi Account Daily Task run it once for each account (by UID) and remember it; running the task directly always redeems.
+- Updated ok-script to 3.0.27b1. Cloud game capture now drives Chrome or Edge over the DevTools Protocol, so Playwright and its Node.js runtime are no longer installed, and Chrome is preferred over Edge (#1905).
+- Smaller package: OpenCV and OpenVINO now use minimal builds with only the modules ok-ww needs.
+- Rahai Blocks: clicks the reward popup again (up to 4 times) while it is still shown, instead of failing after one click (#1893).
+
 ## v3.8.26 (2026-12-11)
 - Updated ok-script to 3.0.26. Closing ok-ww now signs out the Windows child session only if ok-ww started it, so it no longer ends a child session shared with OK-Manager and the game running in it. Tab labels that do not fit, such as the English task filter tabs, are now shortened with an ellipsis and show the full name on hover instead of being cut off.
 - README and docs: recommend OK-Manager for downloading and managing ok-ww, and show an animated tour of the current UI.

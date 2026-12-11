@@ -1034,6 +1034,22 @@ class BaseWWTask(BaseTask):
             return 'zh_TW'
         return 'unknown_lang'
 
+    def redeem_codes_once(self, claim_mail=False):
+        """Redeem the hard-coded livestream codes once per account (UID) while they are valid."""
+        from src.task.redeem_codes import codes_active
+        if not codes_active():
+            return False
+        from src.task.RedeemCodeTask import RedeemCodeTask
+        redeem_task = self.get_task_by_class(RedeemCodeTask)
+        return redeem_task.redeem_if_needed(claim_mail) if redeem_task else False
+
+    def claim_mail(self):
+        self.info_set('current task', 'claim mail')
+        self.back(after_sleep=1.5)
+        self.click(0.64, 0.95, after_sleep=1)
+        self.click(0.14, 0.9, after_sleep=1)
+        self.ensure_main(time_out=10)
+
     def open_esc_menu(self):
         self.send_key_down('alt')
         self.sleep(0.05)

@@ -2179,3 +2179,21 @@ msgstr "에코 상자 단계 후 오픈 월드로 돌아가지 못했습니다: 
 #: src/task/DailyTask.py
 msgid "Cultivation Target requires Simplified Chinese; farming Tacet Suppression instead."
 msgstr "육성 목표는 중국어 간체에서만 지원됩니다. 대신 무음 구역을 파밍합니다."
+
+msgid "🎁 4.0 Livestream Code Redemption"
+msgstr "🎁 4.0 방송 교환 코드"
+
+msgid "Redeem the 4.0 livestream codes NEWFEDERATION, CHAPTEROFTHEYEAR and MECHREADY and claim the mail rewards. The Daily Task also runs this once per account until the codes expire."
+msgstr "4.0 방송 교환 코드 NEWFEDERATION, CHAPTEROFTHEYEAR, MECHREADY를 교환하고 우편 보상을 수령합니다. 코드가 만료되기 전까지 일일 작업도 계정마다 한 번 실행합니다."
+
+msgid "Code redemption failed"
+msgstr "교환 코드 교환 실패"
+
+msgid "Redemption codes have expired"
+msgstr "교환 코드가 만료되었습니다"
+
+msgid "Redeem codes: {results}"
+msgstr "교환 결과: {results}"
+
+msgid "Redemption code dialog did not open"
+msgstr "교환 코드 창이 열리지 않았습니다"

@@ -420,6 +420,7 @@ class TestMultiAccountConfig(unittest.TestCase):
         runner.ensure_main = Mock()
         runner._switch_to_login = Mock()
         runner._login_target_account = Mock()
+        runner.redeem_codes_once = Mock()
         runner.get_task_by_class = executor.get_task_by_class
         runner.run_task_by_class = lambda cls: BaseTask.run_task_by_class(runner, cls)
         return runner

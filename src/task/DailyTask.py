@@ -94,6 +94,7 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
         self.logged_in = False
         self.ensure_main(time_out=180)
         self.leave_realm_after_login()
+        self.redeem_codes_once()
 
         used_stamina, daily_reward_ready = self.open_daily()
         need_stamina = not daily_reward_ready and used_stamina < 180
@@ -373,13 +374,6 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
             self.click(0.885, 0.250, after_sleep=2)
         self.log_info(self.tr('claim daily reward via  coordinate'))
         self.click(0.930, 0.882, after_sleep=1)
-        self.ensure_main(time_out=10)
-
-    def claim_mail(self):
-        self.info_set('current task', 'claim mail')
-        self.back(after_sleep=1.5)
-        self.click(0.64, 0.95, after_sleep=1)
-        self.click(0.14, 0.9, after_sleep=1)
         self.ensure_main(time_out=10)
 
 

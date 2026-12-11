@@ -2148,3 +2148,21 @@ msgstr ""
 #: src/task/DailyTask.py
 msgid "Cultivation Target requires Simplified Chinese; farming Tacet Suppression instead."
 msgstr "El Objetivo de mejora requiere chino simplificado; se usará Supresión Tácita en su lugar."
+
+msgid "🎁 4.0 Livestream Code Redemption"
+msgstr "🎁 Canje de códigos de la transmisión 4.0"
+
+msgid "Redeem the 4.0 livestream codes NEWFEDERATION, CHAPTEROFTHEYEAR and MECHREADY and claim the mail rewards. The Daily Task also runs this once per account until the codes expire."
+msgstr "Canjea los códigos de la transmisión 4.0 NEWFEDERATION, CHAPTEROFTHEYEAR y MECHREADY y recoge las recompensas del correo. Hasta que caduquen los códigos, la tarea diaria también la ejecuta una vez por cuenta."
+
+msgid "Code redemption failed"
+msgstr "Error al canjear los códigos"
+
+msgid "Redemption codes have expired"
+msgstr "Los códigos de canje han caducado"
+
+msgid "Redeem codes: {results}"
+msgstr "Canje de códigos: {results}"
+
+msgid "Redemption code dialog did not open"
+msgstr "No se abrió la ventana de canje de códigos"

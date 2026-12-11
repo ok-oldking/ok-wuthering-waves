@@ -62,6 +62,7 @@ class TestDailyStartInRealm(unittest.TestCase):
         order = Mock()
         task.ensure_main = order.ensure_main
         task.leave_realm_after_login = order.leave_realm_after_login
+        task.redeem_codes_once = order.redeem_codes_once
         task.open_daily = order.open_daily
         order.open_daily.side_effect = RuntimeError('stop here')
 
@@ -70,7 +71,8 @@ class TestDailyStartInRealm(unittest.TestCase):
                 task.run()
 
         self.assertEqual(order.mock_calls, [
-            call.ensure_main(time_out=180), call.leave_realm_after_login(), call.open_daily(),
+            call.ensure_main(time_out=180), call.leave_realm_after_login(), call.redeem_codes_once(),
+            call.open_daily(),
         ])
 
 
