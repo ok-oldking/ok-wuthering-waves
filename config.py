@@ -233,7 +233,9 @@ config = {
     'browser': {
         'url': 'https://mc.kurogames.com/cloud/#/',
         'resolution': (1920, 1080),
-        'channels': ['msedge', 'chrome', 'chromium'],
+        # Chrome first: Edge ships with every Windows install, so listing it first would never pick
+        # the Chrome a user installed on purpose. Edge stays as the fallback.
+        'channels': ['chrome', 'msedge', 'chromium'],
         'capture': 'webrtc',
         # Keep SDR video in the compositor; direct video overlays clip WGC colors on HDR displays.
         'args': ['--webrtc-ip-handling-policy=default', '--force-color-profile=srgb',

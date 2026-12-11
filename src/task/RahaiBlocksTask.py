@@ -137,10 +137,20 @@ class RahaiBlocksTask(BaseTask):
         except ChallengeFailed:
             self._leave_challenge()
             raise
-        self.click(.5, .88, after_sleep=.6)
-        if not self.wait_until(self._stage_details, time_out=5):
-            raise RuntimeError("领取奖励后无法识别关卡详情。")
+        self._close_reward()
         self.log_info(f"已通关：{title.name} · {difficulty}")
+
+    def _close_reward(self):
+        """Close the 获得 popup; a click can land before it accepts input, so retry while it shows."""
+        for _ in range(4):
+            self.click(.5, .88, after_sleep=.6)
+            if self.wait_until(self._stage_details, time_out=3):
+                return
+            self.next_frame()
+            if not self._reward():
+                break
+        if not self.wait_until(self._stage_details, time_out=3):
+            raise RuntimeError("领取奖励后无法识别关卡详情。")
 
     def run(self):
         self.next_frame()
