@@ -2,6 +2,10 @@
 
 Release history starts at v3.0.0.
 
+## v3.8.26 (2026-12-11)
+- Updated ok-script to 3.0.26. Closing ok-ww now signs out the Windows child session only if ok-ww started it, so it no longer ends a child session shared with OK-Manager and the game running in it. Tab labels that do not fit, such as the English task filter tabs, are now shortened with an ellipsis and show the full name on hover instead of being cut off.
+- README and docs: recommend OK-Manager for downloading and managing ok-ww, and show an animated tour of the current UI.
+
 ## v3.8.25 (2026-12-10)
 - Updated ok-script to 3.0.24. GPU driver post-processing checks now skip RDP sessions and run asynchronously, and a WGC capture fallback race when switching window classes is fixed.
 - Daily Task: leaves a realm cleanly after relogging before opening the daily page, avoiding failures when a relog starts inside a realm.

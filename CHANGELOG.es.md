@@ -2,6 +2,10 @@
 
 El historial comienza en v3.0.0.
 
+## v3.8.26 (2026-12-11)
+- Se actualizó ok-script a 3.0.26. Al cerrar ok-ww, ahora solo se cierra la sesión secundaria de Windows si la inició ok-ww, por lo que ya no termina una sesión secundaria compartida con OK-Manager ni el juego que se ejecuta en ella. Las etiquetas de pestañas que no caben, como las pestañas de filtro de tareas en inglés, ahora se acortan con puntos suspensivos y muestran el nombre completo al pasar el ratón, en lugar de cortarse.
+- README y documentación: se recomienda OK-Manager para descargar y gestionar ok-ww, y se muestra un recorrido animado de la interfaz actual.
+
 ## v3.8.25 (2026-12-10)
 - Se actualizó ok-script a 3.0.24. Las comprobaciones de posprocesamiento del controlador de GPU ahora omiten las sesiones RDP y se ejecutan de forma asíncrona, y se corrigió una condición de carrera en el respaldo de captura WGC al cambiar de clase de ventana.
 - Tareas diarias: sale correctamente de un dominio tras volver a iniciar sesión antes de abrir la página diaria, evitando fallos cuando el reinicio de sesión deja al personaje dentro de un dominio.
