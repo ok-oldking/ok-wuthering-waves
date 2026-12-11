@@ -12,9 +12,9 @@ dependencies = [
     "ok-script[ocr,qt]==3.0.26",
     "ok-pyside-minimal==6.12.0.post2",
     "onnxocr-ppocrv6>=0.0.1",
+    "ok-opencv-minimal==5.1.0.95",
     "OpenCC==1.2.0",
     "openvino",
-    "opencv-python",
     "playwright",
     "pyappify[standalone]>=1.0.28"
 ]

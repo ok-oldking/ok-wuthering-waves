@@ -61,9 +61,11 @@ mouse==0.7.1
     # via ok-script
 numpy==2.5.2
     # via
-    #   opencv-python
+    #   ok-opencv-minimal
     #   openvino
     #   shapely
+ok-opencv-minimal==5.1.0.95
+    # via ok-ww (pyproject.toml)
 ok-pyside-minimal==6.12.0.post2
     # via
     #   ok-script
@@ -75,8 +77,6 @@ onnxocr-ppocrv6==0.0.1
     #   ok-script
     #   ok-ww (pyproject.toml)
 opencc==1.2.0
-    # via ok-ww (pyproject.toml)
-opencv-python==5.0.0.93
     # via ok-ww (pyproject.toml)
 opentelemetry-api==1.45.2
     # via mcp
