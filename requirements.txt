@@ -62,7 +62,7 @@ mouse==0.7.1
 numpy==2.5.2
     # via
     #   ok-opencv-minimal
-    #   openvino
+    #   openvino-minimal
     #   shapely
 ok-opencv-minimal==5.1.0.95
     # via ok-ww (pyproject.toml)
@@ -80,10 +80,10 @@ opencc==1.2.0
     # via ok-ww (pyproject.toml)
 opentelemetry-api==1.45.2
     # via mcp
-openvino==2026.3.0
+openvino-minimal==2026.5.1
     # via ok-ww (pyproject.toml)
 openvino-telemetry==2025.2.0
-    # via openvino
+    # via openvino-minimal
 pillow==12.3.0
     # via onnxocr-ppocrv6
 playwright==1.65.2

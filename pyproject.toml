@@ -14,7 +14,7 @@ dependencies = [
     "onnxocr-ppocrv6>=0.0.1",
     "ok-opencv-minimal==5.1.0.95",
     "OpenCC==1.2.0",
-    "openvino",
+    "openvino-minimal==2026.5.1",
     "playwright",
     "pyappify[standalone]>=1.0.28"
 ]
