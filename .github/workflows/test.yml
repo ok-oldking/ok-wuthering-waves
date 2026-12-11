@@ -54,7 +54,8 @@ jobs:
       - name: Diagnose OpenVINO CPU
         run: |
           python -c "import openvino as ov; c=ov.Core(); print('OVDIAG', ov.get_version(), c.get_property('CPU','FULL_DEVICE_NAME'), c.get_property('CPU','OPTIMIZATION_CAPABILITIES'))"
-          python -u run_test.py tests/TestCD.py
+          python -m pip install py-cpuinfo
+          python .github/diag/bisect.py
 
       - name: Run tests
         timeout-minutes: 20
