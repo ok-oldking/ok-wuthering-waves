@@ -32,8 +32,6 @@ dulwich==1.2.21
     # via
     #   ok-ww (pyproject.toml)
     #   pyappify
-greenlet==3.5.6
-    # via playwright
 h11==0.16.0
     # via
     #   httpcore2
@@ -70,7 +68,7 @@ ok-pyside-minimal==6.12.0.post2
     # via
     #   ok-script
     #   ok-ww (pyproject.toml)
-ok-script[ocr,qt]==3.0.26
+ok-script[ocr,qt]==3.0.27b1
     # via ok-ww (pyproject.toml)
 onnxocr-ppocrv6==0.0.1
     # via
@@ -86,8 +84,6 @@ openvino-telemetry==2025.2.0
     # via openvino-minimal
 pillow==12.3.0
     # via onnxocr-ppocrv6
-playwright==1.65.2
-    # via ok-ww (pyproject.toml)
 psutil==7.2.2
     # via
     #   ok-script
@@ -169,3 +165,5 @@ urllib3==2.7.0
     #   requests
 uvicorn==0.54.0
     # via mcp
+websockets==17.4
+    # via ok-script
