@@ -2,6 +2,9 @@
 
 Release history starts at v3.0.0.
 
+## v3.8.30 (2026-12-13)
+- Updated ok-script to 3.0.27b2. In a Windows child session the game is no longer pulled to the front every half second; it comes forward only when a task clicks or presses a key, so you can use OK-WW's own window while it waits for triggers or watches the screen.
+
 ## v3.8.29 (2026-12-13)
 - Weekly boss and Forgery Challenge selection: after the first scroll of the Guidebook list, the target row is now confirmed before clicking, so a row further down (such as row five) is no longer picked by mistake (#1894, #1895).
 - Livestream Code Redemption: waits 3 seconds between codes, so the second and third codes are not sent back to back (#1929).
