@@ -16,8 +16,10 @@ SPEC.loader.exec_module(extract_issue_log)
 
 class ExtractIssueLogTest(unittest.TestCase):
     def test_accepts_expected_github_attachment_url(self):
-        url = "https://github.com/user-attachments/files/30814966/OK-WW-log.zip"
-        self.assertEqual(url, extract_issue_log.validate_attachment_url(url))
+        for filename in ("OK-WW-log.zip", "OK-WW-log-20261209-084036.zip"):
+            with self.subTest(filename=filename):
+                url = f"https://github.com/user-attachments/files/30814966/{filename}"
+                self.assertEqual(url, extract_issue_log.validate_attachment_url(url))
 
     def test_rejects_non_github_and_lookalike_urls(self):
         invalid_urls = [
@@ -26,6 +28,9 @@ class ExtractIssueLogTest(unittest.TestCase):
             "https://github.com.evil.test/user-attachments/files/30814966/OK-WW-log.zip",
             "https://github.com/user-attachments/files/not-an-id/OK-WW-log.zip",
             "https://github.com/user-attachments/files/30814966/other.zip",
+            "https://github.com/user-attachments/files/30814966/OK-WW-log-20261209.zip",
+            "https://github.com/user-attachments/files/30814966/OK-WW-log-20261209-084036-copy.zip",
+            "https://github.com/user-attachments/files/30814966/OK-WW-log-20261209-084036.zip?download=1",
         ]
         for url in invalid_urls:
             with self.subTest(url=url), self.assertRaises(extract_issue_log.UnsafeArchiveError):

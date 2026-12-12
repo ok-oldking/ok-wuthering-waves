@@ -1,0 +1,85 @@
+name: 问题反馈 / Bug report
+description: 报告 OK-WW 错误并上传导出的日志 ZIP。Report an OK-WW bug and attach the exported log ZIP.
+title: "[BUG] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **请先导出日志 / Export your logs first**
+
+        1. 问题发生后，尽快在 OK-WW 中打开 **日志 → 导出日志**。
+           In OK-WW, open **Log → Export Logs** as soon as possible after the problem occurs.
+        2. 在「下载」文件夹中找到自动选中的 `OK-WW-log-YYYYMMDD-HHMMSS.zip`，旧版文件名为 `OK-WW-log.zip`。
+           Find `OK-WW-log-YYYYMMDD-HHMMSS.zip` in **Downloads**. Older versions save it as `OK-WW-log.zip`.
+        3. 请先检查日志和截图是否含有隐私信息。确认可以公开后，将原始 ZIP 拖入下方上传框，等待上传完成。请勿改名、解压后重新打包或上传网盘链接。
+           Check the logs and screenshots for private information. If safe to share publicly, drop the original ZIP below and wait for the upload to finish. Keep the original filename and contents.
+
+        如程序无法启动、导出或上传失败，请到[讨论区](https://github.com/ok-oldking/ok-wuthering-waves/discussions)说明卡在哪一步。
+        If you can't start OK-WW, export logs or upload the ZIP, describe the problem in [Discussions](https://github.com/ok-oldking/ok-wuthering-waves/discussions).
+
+  - type: upload
+    id: logs
+    attributes:
+      label: 导出的日志 ZIP / Exported log ZIP
+      description: 拖入文件或点击选择。Drag the ZIP here or click to choose it.
+    validations:
+      required: true
+      accept: ".zip"
+
+  - type: input
+    id: version
+    attributes:
+      label: OK-WW 版本 / OK-WW version
+      description: 如知道上个正常版本，请一并填写。Include the last working version if known.
+      placeholder: v3.8.28
+    validations:
+      required: true
+
+  - type: input
+    id: task
+    attributes:
+      label: 相关任务或功能 / Task or feature
+      placeholder: 自动战斗 / Auto Combat
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述 / What happened
+      description: 说明实际情况、预期结果、发生时间和报错内容。Describe the actual and expected behavior, when it happened, and any error message.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤和频率 / Steps and frequency
+      description: 问题发生前做了什么？每次都会发生吗？What did you do before the problem occurred? How often does it happen?
+      placeholder: |
+        1.
+        2.
+        3.
+
+  - type: textarea
+    id: settings
+    attributes:
+      label: 队伍和设置 / Team and settings
+      description: |
+        请提供队伍顺序、任务设置、分辨率、显示模式、帧率及相关键位、手柄、滤镜、覆盖层或多屏设置。
+        自动战斗问题请确认每位角色都装备了主声骸，且声骸技能图标可见。
+        Include team order, task settings, resolution, display mode, FPS and relevant key bindings, controller, filters, overlays or monitors.
+        For Auto Combat, check that every character has a Main Echo equipped and its skill icon is visible.
+
+  - type: input
+    id: os
+    attributes:
+      label: 系统版本 / Windows version
+      placeholder: Windows 11 24H2
+
+  - type: markdown
+    attributes:
+      value: |
+        提交前请[搜索已有问题](https://github.com/ok-oldking/ok-wuthering-waves/issues)并查看[疑难解答](https://github.com/ok-oldking/ok-wuthering-waves#-疑难解答-troubleshooting)。
+        Before submitting, [search existing issues](https://github.com/ok-oldking/ok-wuthering-waves/issues) and check [Troubleshooting](https://ok-oldking.github.io/ok-wuthering-waves/en/#troubleshooting).
