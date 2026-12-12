@@ -1,0 +1,104 @@
+import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import cv2
+import numpy as np
+
+from ok import Box
+from ok.feature.FeatureSet import FeatureSet
+from src.task.BaseWWTask import BaseWWTask
+
+
+class TestBookScroll(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # Four real handbook rows. Repeat the first three below the fold so
+        # the fourth title stays unique as the viewport moves.
+        image = cv2.imread('ok_templates/5.png')
+        cls.list_image = np.vstack((image[:955], image[358:806]))
+
+    def make_task(self, size, offsets):
+        width, height = size
+        offsets = iter(offsets)
+
+        def viewport(offset):
+            frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+            frame[206:955] = self.list_image[206 + offset:955 + offset]
+            return cv2.resize(frame, size)
+
+        task = BaseWWTask.__new__(BaseWWTask)
+        task._executor = SimpleNamespace(frame=viewport(0), feature_set=FeatureSet(
+            False, None, 0.002, 0.002, template_folder='assets/templates'))
+        task._find_book_scroll_top = lambda: 0.196
+        task.box_of_screen = lambda x, y, x2, y2: Box(
+            round(x * width), round(y * height), round((x2 - x) * width), round((y2 - y) * height))
+        task.sleep = Mock()
+        task.draw_boxes = Mock()
+        task.wait_feature = Mock(return_value=SimpleNamespace(name='team_start_challenge'))
+        task.tr = lambda message: message
+        task.selected = []
+
+        def click(target, y=None, **kwargs):
+            if y is not None:
+                task.executor.frame = viewport(next(offsets))
+            else:
+                task.selected.append(round((target.y + target.height / 2) * 1080 / height))
+
+        task.click = Mock(side_effect=click)
+        return task
+
+    def test_forgery_fifth_retries_when_fourth_is_still_last(self):
+        task = self.make_task((2560, 1440), [20, 150])
+        self.assertTrue(task.click_on_book_target(5, 20, [5] * 4))
+        self.assertEqual(task.click.call_count, 3)
+        self.assertAlmostEqual(task.selected[0], 881, delta=3)
+
+    def test_weekly_sixth_retries_then_skips_extra_visible_row(self):
+        task = self.make_task((1366, 768), [150, 447])
+        self.assertTrue(task.click_on_book_target(6, 9))
+        self.assertEqual(task.click.call_count, 3)
+        self.assertAlmostEqual(task.selected[0], 732, delta=3)
+
+    def test_no_scroll_progress_never_clicks_a_destination(self):
+        task = self.make_task((1920, 1080), [0, 0, 0])
+        with self.assertRaisesRegex(Exception, 'boss_proceed'):
+            task.click_on_book_target(5, 20, [5] * 4)
+        self.assertEqual(task.click.call_count, 3)
+        self.assertFalse(task.selected)
+        task.wait_feature.assert_not_called()
+
+    def test_ambiguous_title_never_falls_back_to_bottom_button(self):
+        # Two visually identical rows remain visible across the scroll.
+        self.list_image = self.list_image.copy()
+        self.list_image[814:948, 740:1310] = self.list_image[664:798, 740:1310]
+        task = self.make_task((1920, 1080), [150])
+        with self.assertRaisesRegex(Exception, 'boss_proceed'):
+            task.click_on_book_target(6, 9)
+        self.assertFalse(task.selected)
+        task.wait_feature.assert_not_called()
+
+    def test_missing_initial_button_prevents_numbering_the_wrong_row(self):
+        task = self.make_task((1920, 1080), [])
+        task.executor.frame[540:630, 1750:1840] = 0
+        with self.assertRaisesRegex(Exception, 'boss_proceed'):
+            task.click_on_book_target(5, 20, [5] * 4)
+        task.click.assert_not_called()
+
+    def test_invalid_number_does_not_click(self):
+        for number in (0, 10):
+            with self.subTest(number=number):
+                task = self.make_task((1920, 1080), [])
+                with self.assertRaises(IndexError):
+                    task.click_on_book_target(number, 9)
+                task.click.assert_not_called()
+
+    def test_first_page_needs_no_scroll(self):
+        task = self.make_task((1920, 1080), [])
+        self.assertTrue(task.click_on_book_target(4, 20, [5] * 4))
+        self.assertAlmostEqual(task.selected[0], 881, delta=3)
+
+    def test_header_between_rows_retains_calibrated_scroll(self):
+        task = self.make_task((1920, 1080), [150])
+        self.assertTrue(task.click_on_book_target(5, 21, [4, 5, 5, 7]))
+        self.assertAlmostEqual(task.selected[0], 881, delta=3)
