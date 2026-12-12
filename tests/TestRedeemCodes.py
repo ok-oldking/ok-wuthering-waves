@@ -32,6 +32,12 @@ class TestRedeemCodes(unittest.TestCase):
             self.assertTrue(redeem_codes.is_recorded('100000001', path))
             self.assertIn('OLDCODE', redeem_codes.load_records(path)['100000001'])
 
+    def test_cooldown_helper(self):
+        self.assertGreater(redeem_codes.REDEEM_COOLDOWN_SECONDS, 0)
+        self.assertFalse(redeem_codes.wait_before_code(0))  # first code: no wait
+        self.assertTrue(redeem_codes.wait_before_code(1))
+        self.assertTrue(redeem_codes.wait_before_code(2))
+
 
 if __name__ == '__main__':
     unittest.main()
