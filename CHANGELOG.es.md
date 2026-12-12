@@ -2,6 +2,11 @@
 
 El historial comienza en v3.0.0.
 
+## v3.8.29 (2026-12-13)
+- Selección de jefes semanales y Desafío de Forja: tras el primer desplazamiento de la lista de la Guía, se confirma la fila objetivo antes de pulsar, por lo que ya no se elige por error una fila más abajo (como la quinta) (#1894, #1895).
+- Canje de códigos de la transmisión: espera 3 segundos entre códigos, por lo que el segundo y el tercero ya no se envían seguidos (#1929).
+- Tarea diaria multicuenta: en una sesión secundaria de Windows ya no busca la ventana de inicio de sesión en tu propio escritorio y deja que el paso de inicio de sesión normal entre en la cuenta, por lo que ya no se detiene tras cambiar de cuenta. Si falla el clic en una cuenta de la lista, la selecciona con las teclas de flecha (#1921).
+
 ## v3.8.28 (2026-12-12)
 - Nueva tarea «Canje de códigos de la transmisión 4.0» (aparece en segundo lugar hasta que los códigos caducan el 2026-12-14 00:00 UTC+8): canjea NEWFEDERATION, CHAPTEROFTHEYEAR y MECHREADY en Terminal > Ajustes > Otros ajustes > Cuenta y recoge las recompensas del correo. La tarea diaria y la tarea diaria multicuenta con configuración por cuenta la ejecutan una vez por cuenta (según el UID) y lo recuerdan; al ejecutar la tarea directamente siempre se canjea.
 - Se actualizó ok-script a 3.0.27b1. El juego en la nube ahora controla Chrome o Edge mediante el protocolo DevTools, por lo que ya no se instalan Playwright ni su entorno Node.js, y se prefiere Chrome a Edge (#1905).
