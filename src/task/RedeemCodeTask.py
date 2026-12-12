@@ -5,7 +5,7 @@ from ok import Logger, TaskDisabledException
 from src.Labels import Labels
 from src.task.BaseWWTask import BaseWWTask
 from src.task.WWOneTimeTask import WWOneTimeTask
-from src.task.redeem_codes import CODES, codes_active, is_recorded, save_record
+from src.task.redeem_codes import CODES, REDEEM_COOLDOWN_SECONDS, codes_active, is_recorded, save_record, wait_before_code
 from src.task.task_icons import task_icon
 
 logger = Logger.get_logger(__name__)
@@ -70,7 +70,15 @@ class RedeemCodeTask(WWOneTimeTask, BaseWWTask):
             self.log_info(self.tr('Redemption codes have expired'), notify=True)
             return {}
         self.open_redeem_row()
-        results = {code: self.redeem(code) for code in CODES}
+        results = {}
+        for index, code in enumerate(CODES):
+            # The server rate-limits back-to-back redemption: without a pause only the
+            # first code is accepted. Cool down before every code after the first one.
+            if wait_before_code(index):
+                cooldown = getattr(self, 'redeem_cooldown', REDEEM_COOLDOWN_SECONDS)
+                self.log_info(f'waiting {cooldown:g}s before redeeming {code} (server cooldown)')
+                self.sleep(cooldown)
+            results[code] = self.redeem(code)
         self.log_info(self.tr('Redeem codes: {results}').format(
             results=', '.join(f'{code} {result}' for code, result in results.items())), notify=True)
         self.ensure_main(time_out=30)

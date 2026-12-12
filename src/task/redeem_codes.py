@@ -8,6 +8,15 @@ CODES = ['NEWFEDERATION', 'CHAPTEROFTHEYEAR', 'MECHREADY']
 EXPIRE_AT = datetime(2026, 12, 14, tzinfo=timezone(timedelta(hours=8)))
 RECORD_FILE = Path('configs') / 'redeem_code_record.json'
 
+# The game server rate-limits consecutive redemptions: firing the codes back-to-back
+# succeeds only for the first one and the rest are silently rejected. Wait between codes.
+REDEEM_COOLDOWN_SECONDS = 3.0
+
+
+def wait_before_code(index):
+    """True when a cooldown is needed before redeeming ``index`` (0-based)."""
+    return index > 0
+
 
 def codes_active(now=None):
     return (now or datetime.now(timezone.utc)) < EXPIRE_AT
