@@ -35,6 +35,15 @@ WIDE_MODE_UI_SCALE = 0.75
 TEAM_SCREEN_FEATURES = ('team_start_challenge', 'team_close')
 
 
+def _is_cloud_device(task):
+    """Defensive browser check; also works when tests call methods on a stub."""
+    checker = getattr(task, 'is_browser', None)
+    try:
+        return bool(callable(checker) and checker())
+    except Exception:
+        return False
+
+
 class BaseWWTask(BaseTask):
     map_zoomed = False
 
@@ -722,7 +731,48 @@ class BaseWWTask(BaseTask):
         self.click(cancel, after_sleep=2)
         return cancel
 
+    def back(self, *args, after_sleep=0, **kwargs):
+        """Cloud compat: rate-limit browser ESC presses triggered elsewhere.
+
+        ``ensure_main`` / ``is_main`` skip ESC entirely in compat mode; this
+        guard covers other callers that still use ``back()`` on the cloud
+        device, so a stuck screen cannot receive an endless ESC stream.
+        """
+        if _is_cloud_device(self):
+            compat = False
+            try:
+                from src import cloud_compat
+                compat = cloud_compat.compat_enabled()
+            except Exception:
+                pass
+            if compat:
+                brake = getattr(self, '_cloud_back_brake', None)
+                if brake is None:
+                    from src import cloud_compat
+                    brake = cloud_compat.BackBrake()
+                    self._cloud_back_brake = brake
+
+                def warn():
+                    self.log_warning(self.tr(
+                        'Cloud back pressed too often with no effect; ESC paused. '
+                        'Check the game screen or disable Compat Mode in Cloud Game settings.'))
+
+                if not brake.allow(warn=warn):
+                    return False
+        return super().back(*args, after_sleep=after_sleep, **kwargs)
+
     def ensure_main(self, esc=True, time_out=30):
+        # Cloud compat mode: on the browser device ESC is Playwright's Escape.
+        # When template boxes are offset by the WebRTC letterbox, is_main() can
+        # fail forever and press ESC every 2 s until the 600 s login timeout.
+        # Let the cloud recovery chain restart the browser instead.
+        if esc and _is_cloud_device(self):
+            try:
+                from src import cloud_compat
+                if cloud_compat.compat_enabled():
+                    esc = False
+            except Exception:
+                pass
         self.info_set('current task', f'wait main esc={esc}')
         if not self.logged_in:
             time_out = 600
@@ -744,6 +794,15 @@ class BaseWWTask(BaseTask):
         if self.handle_cloud_disconnect():
             return self.in_team_and_world()
         if esc:
+            # Main-screen watchdog must never auto-press ESC in compat mode;
+            # back() has its own brake for other callers.
+            if _is_cloud_device(self):
+                try:
+                    from src import cloud_compat
+                    if cloud_compat.compat_enabled():
+                        return False
+                except Exception:
+                    pass
             self.log_debug('main esc')
             self.back(after_sleep=2)
             return False

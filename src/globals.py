@@ -13,6 +13,21 @@ class Globals:
         self._yolo_model = None
         self.mini_map_arrow = None
         self.logged_in = False
+        # Cloud compat must be applied before the browser capture device is
+        # created: resolution is read once in BrowserCaptureMethod.__init__.
+        try:
+            self._apply_cloud_compat()
+        except Exception as e:
+            logger.warning(f'apply cloud compat failed: {e}')
+
+    @staticmethod
+    def _apply_cloud_compat():
+        try:
+            from src import cloud_compat
+            cloud_compat.apply_resolution()
+            cloud_compat.relax_resolution()
+        except Exception as e:
+            logger.warning(f'cloud compat setup failed: {e}')
 
     @property
     def yolo_model(self):

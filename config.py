@@ -156,6 +156,28 @@ monthly_card_config_option = ConfigOption('Monthly Card Config', {
     'Monthly Card Time': 'Your computer\'s local time when the monthly card will popup, hour in (1-24)'
 })
 
+cloud_config_option = ConfigOption('Cloud Game', {
+    'Compat Mode': False,
+    'Screen Resolution': '1600x900',
+}, description='Compatibility settings for the browser (Wuthering Waves Cloud) device', config_type={
+    'Screen Resolution': {
+        'type': 'drop_down',
+        'options': ['1600x900', '1920x1080', '1280x720'],
+    },
+}, config_description={
+    'Compat Mode': (
+        'When the main screen cannot be recognised, stop auto-pressing ESC and rely on the '
+        'cloud recovery chain instead. Also rate-limits back/ESC presses (max 5 in 10 s) and '
+        'relaxes the strict 16:9 resolution check. Fixes the "OCR works but ESC is pressed '
+        'forever" loop. Default off; restart ok-ww after changing.'
+    ),
+    'Screen Resolution': (
+        'Browser viewport / canvas size. Defaults to 1600x900 because a 1920x1080 WebRTC '
+        'viewport crashes Chromium on some Windows 10 builds; Windows 11 users may choose '
+        '1920x1080. Restart ok-ww after changing.'
+    ),
+})
+
 config = {
     'debug': False,  # Optional, default: False
     'custom_tasks': True,
@@ -178,7 +200,7 @@ config = {
     'config_folder': 'configs',
     'blur_area': blur_area,
     'gui_icon': 'icons/icon.png',
-    'global_configs': [basic_config_option, key_config_option, char_config_option, monthly_card_config_option],
+    'global_configs': [basic_config_option, key_config_option, char_config_option, monthly_card_config_option, cloud_config_option],
     'ocr': {
         'lib': 'onnxocr',
         'auto_simplify': True,
@@ -226,7 +248,10 @@ config = {
     },
     'browser': {
         'url': 'https://mc.kurogames.com/cloud/#/',
-        'resolution': (1920, 1080),
+        # A 1920x1080 WebRTC viewport crashes Chromium on some Win10 builds.
+        # 1600x900 is still a supported 16:9 size and can be overridden in the
+        # new Cloud Game settings (Win11 users may select 1080p).
+        'resolution': (1600, 900),
         'channels': ['msedge', 'chrome', 'chromium'],
         # Keep SDR video in the compositor; direct video overlays clip WGC colors on HDR displays.
         'args': ['--webrtc-ip-handling-policy=default', '--force-color-profile=srgb',
