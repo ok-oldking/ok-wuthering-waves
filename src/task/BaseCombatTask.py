@@ -12,7 +12,7 @@ from src.char import BaseChar
 from src.char.BaseChar import SwitchPriority, dot_color  # noqa
 from src.char.CharFactory import get_char_by_pos
 from src.combat.CombatCheck import CombatCheck
-from src.task.BaseWWTask import isolate_white_text_to_black, binarize_for_matching
+from src.task.BaseWWTask import isolate_white_text_to_black, isolate_dim_text_to_black, binarize_for_matching
 
 logger = Logger.get_logger(__name__)
 cd_regex = re.compile(r'\d{1,2}\.\d')
@@ -169,8 +169,7 @@ class BaseCombatTask(CombatCheck):
         cds['liberation'] = 0
         cds['echo'] = 0
         cd_x = self._cd_ocr_relative_x
-        texts = self.ocr(cd_x(0.82), 0.86, cd_x(0.97), 0.93,
-                         frame_processor=isolate_white_text_to_black, match=cd_regex)
+        texts = self._cd_ocr_text(cd_x(0.82), 0.86, cd_x(0.97), 0.93)
         resonance_boundary = self.width_of_screen(cd_x(0.86))
         liberation_boundary = self.width_of_screen(cd_x(0.91))
         crossed_slots = set()
@@ -189,15 +188,46 @@ class BaseCombatTask(CombatCheck):
                 cds['liberation'] = cd
             else:
                 cds['echo'] = cd
+        slot_processor = (
+            isolate_dim_text_to_black
+            if getattr(self, '_cd_dim_text', False)
+            else isolate_white_text_to_black
+        )
         for slot_name, slot_x1, slot_x2 in self.CD_OCR_SLOTS:
             if slot_name not in crossed_slots:
                 continue
             slot_texts = self.ocr(cd_x(slot_x1), 0.86, cd_x(slot_x2), 0.93,
-                                  frame_processor=isolate_white_text_to_black, match=cd_regex)
+                                  frame_processor=slot_processor, match=cd_regex)
             if slot_texts:
                 cds[slot_name] = convert_cd(slot_texts[0])
         self.scene.cd_refreshed = True
         self.log_debug(f'cd refreshed: {cds} {time.time() - cds["time"]}')
+
+    def _cd_ocr_text(self, x1, y1, x2, y2):
+        """读取 CD 数字: 先按近白阈值, 一个数字都没有时再按暗态阈值补读。
+
+        技能图标冷却时会被整体压暗, CD 数字从纯白降到约 137 灰度(半透明白);
+        近白阈值(240)会把它们和背景一起抹掉, 于是 CD 读成 0、技能被误判为可用
+        而空按。命中暗态后记住状态, 稳态下每帧仍然只做一次 OCR。
+        """
+        dim = getattr(self, '_cd_dim_text', False)
+        if dim:
+            texts = self.ocr(x1, y1, x2, y2,
+                             frame_processor=isolate_dim_text_to_black, match=cd_regex)
+            if texts:
+                return texts
+            self._cd_dim_text = False
+            return self.ocr(x1, y1, x2, y2,
+                            frame_processor=isolate_white_text_to_black, match=cd_regex)
+        texts = self.ocr(x1, y1, x2, y2,
+                         frame_processor=isolate_white_text_to_black, match=cd_regex)
+        if texts:
+            return texts
+        dim_texts = self.ocr(x1, y1, x2, y2,
+                             frame_processor=isolate_dim_text_to_black, match=cd_regex)
+        if dim_texts:
+            self._cd_dim_text = True
+        return dim_texts
 
     def _cd_ocr_relative_x(self, x):
         """Translate a 16:9 HUD x-coordinate to the current screen width.

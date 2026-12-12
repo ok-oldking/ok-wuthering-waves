@@ -441,7 +441,7 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
                 if self.walk_until_f(time_out=20, check_combat=True, running=True):
                     self.scroll_and_click_buttons()
                 self.wait_until(self.in_combat, raise_if_not_found=False, time_out=300)
-            if boss in ('Fenrico'):
+            if boss in ('Fenrico') and not self._in_realm:
                 while self.find_f_with_text():
                     self.sleep(1)
                     self.incr_drop(self.pick_echo())

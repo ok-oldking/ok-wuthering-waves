@@ -2176,3 +2176,21 @@ msgstr "音骸ボックスの操作後にフィールドへ戻れませんでし
 #: src/task/DailyTask.py
 msgid "Cultivation Target requires Simplified Chinese; farming Tacet Suppression instead."
 msgstr "育成目標は簡体字中国語のみ対応しています。代わりに無音区を周回します。"
+
+msgid "🎁 4.0 Livestream Code Redemption"
+msgstr "🎁 4.0 生放送 交換コード"
+
+msgid "Redeem the 4.0 livestream codes NEWFEDERATION, CHAPTEROFTHEYEAR and MECHREADY and claim the mail rewards. The Daily Task also runs this once per account until the codes expire."
+msgstr "4.0 生放送の交換コード NEWFEDERATION、CHAPTEROFTHEYEAR、MECHREADY を交換し、メールの報酬を受け取ります。コードの期限までは、デイリータスクもアカウントごとに 1 回実行します。"
+
+msgid "Code redemption failed"
+msgstr "交換コードの交換に失敗しました"
+
+msgid "Redemption codes have expired"
+msgstr "交換コードの期限が切れています"
+
+msgid "Redeem codes: {results}"
+msgstr "交換結果：{results}"
+
+msgid "Redemption code dialog did not open"
+msgstr "交換コードの画面が開きませんでした"

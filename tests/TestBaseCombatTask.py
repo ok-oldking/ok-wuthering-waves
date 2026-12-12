@@ -257,5 +257,125 @@ class TestRefreshCd(unittest.TestCase):
         self.assertEqual(3, task.ocr.call_count)
 
 
+class TestRefreshCdDimFallback(unittest.TestCase):
+    """CD 数字在暗态（约 137 灰度）时用降级阈值补读；亮态仍只走近白阈值。"""
+
+    def _make_task(self, bright_results, dim_results):
+        from src.task.BaseWWTask import isolate_white_text_to_black, isolate_dim_text_to_black
+
+        task = BaseCombatTask.__new__(BaseCombatTask)
+        task.scene = Mock(cd_refreshed=False)
+        task.cds = {}
+        task.get_current_char = Mock(return_value=Mock(index=0))
+        task.width_of_screen = Mock(side_effect=lambda x: x * 1920)
+        task.height_of_screen = Mock(side_effect=lambda y: y * 1080)
+        task.log_debug = Mock()
+        bright = list(bright_results)
+        dim = list(dim_results)
+        calls = []
+
+        def fake_ocr(*args, **kwargs):
+            processor = kwargs.get('frame_processor')
+            calls.append(processor.__name__)
+            if processor is isolate_white_text_to_black:
+                return list(bright.pop(0)) if bright else []
+            if processor is isolate_dim_text_to_black:
+                return list(dim.pop(0)) if dim else []
+            return []
+
+        task.ocr = fake_ocr
+        return task, calls
+
+    def test_helper_falls_back_to_dim_when_near_white_is_empty(self):
+        task, calls = self._make_task([[]], [[FakeBox('10.0', x=1604)]])
+
+        texts = task._cd_ocr_text(0.82, 0.86, 0.97, 0.93)
+
+        self.assertEqual(['isolate_white_text_to_black', 'isolate_dim_text_to_black'], calls)
+        self.assertEqual('10.0', texts[0].name)
+        self.assertTrue(task._cd_dim_text)
+
+    def test_helper_keeps_near_white_when_it_reads_a_digit(self):
+        task, calls = self._make_task([[FakeBox('1.7', x=1604)]], [])
+
+        texts = task._cd_ocr_text(0.82, 0.86, 0.97, 0.93)
+
+        self.assertEqual(['isolate_white_text_to_black'], calls)
+        self.assertEqual('1.7', texts[0].name)
+        self.assertFalse(getattr(task, '_cd_dim_text', False))
+
+    def test_helper_in_dim_mode_reads_once(self):
+        task, calls = self._make_task([[FakeBox('2.5', x=1604)]], [[FakeBox('9.0', x=1604)]])
+        task._cd_dim_text = True
+
+        texts = task._cd_ocr_text(0.82, 0.86, 0.97, 0.93)
+
+        self.assertEqual(['isolate_dim_text_to_black'], calls)
+        self.assertEqual('9.0', texts[0].name)
+
+    def test_helper_in_dim_mode_recovers_when_empty(self):
+        task, calls = self._make_task([[FakeBox('3.0', x=1604)]], [[]])
+        task._cd_dim_text = True
+
+        texts = task._cd_ocr_text(0.82, 0.86, 0.97, 0.93)
+
+        self.assertEqual(['isolate_dim_text_to_black', 'isolate_white_text_to_black'], calls)
+        self.assertEqual('3.0', texts[0].name)
+        self.assertFalse(task._cd_dim_text)
+
+    def test_helper_in_dim_mode_empty_does_not_repeat_dim_ocr(self):
+        task, calls = self._make_task([[]], [[]])
+        task._cd_dim_text = True
+
+        texts = task._cd_ocr_text(0.82, 0.86, 0.97, 0.93)
+
+        self.assertEqual(['isolate_dim_text_to_black', 'isolate_white_text_to_black'], calls)
+        self.assertEqual([], texts)
+        self.assertFalse(task._cd_dim_text)
+
+    def test_refresh_cd_falls_back_on_a_dim_frame(self):
+        task, _ = self._make_task([[]], [[FakeBox('10.0', x=1604)]])
+
+        task.refresh_cd()
+
+        self.assertEqual(10.0, task.cds[0]['resonance'])
+        self.assertTrue(task._cd_dim_text)
+
+    def test_refresh_cd_cross_boundary_dim_frame_re_ocrs_with_dim_processor(self):
+        task, calls = self._make_task(
+            [[]],
+            [
+                [FakeBox('10.0 12.0', x=1600, width=100)],
+                [FakeBox('10.0', x=1604, width=30)],
+                [FakeBox('12.0', x=1670, width=30)],
+            ],
+        )
+
+        task.refresh_cd()
+
+        self.assertEqual(
+            [
+                'isolate_white_text_to_black',
+                'isolate_dim_text_to_black',
+                'isolate_dim_text_to_black',
+                'isolate_dim_text_to_black',
+            ],
+            calls,
+        )
+        self.assertEqual(10.0, task.cds[0]['resonance'])
+        self.assertEqual(12.0, task.cds[0]['echo'])
+        self.assertEqual(0, task.cds[0]['liberation'])
+        self.assertTrue(task._cd_dim_text)
+
+    def test_refresh_cd_stays_single_pass_on_a_bright_frame(self):
+        task, calls = self._make_task([[FakeBox('1.7', x=1604)]], [])
+
+        task.refresh_cd()
+
+        self.assertEqual(['isolate_white_text_to_black'], calls)
+        self.assertEqual(1.7, task.cds[0]['resonance'])
+        self.assertFalse(getattr(task, '_cd_dim_text', False))
+
+
 if __name__ == "__main__":
     unittest.main()

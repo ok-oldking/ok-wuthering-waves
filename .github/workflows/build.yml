@@ -166,11 +166,14 @@ jobs:
           show_author: true
 
   package:
-    name: 3 · Build portable packages
+    name: 3 · Build, sign and package
     needs: synchronize
     runs-on: windows-latest
+    outputs:
+      asset_hashes: ${{ steps.asset_hashes.outputs.hashes }}
     env:
-      SIGN_BUILD: 'false'
+      # Stable releases sign the launcher exe and the China setup; prereleases skip signing.
+      SIGN_BUILD: ${{ needs.synchronize.outputs.is_release }}
 
     steps:
       - name: Configure runner
@@ -206,17 +209,19 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: python -m ok.update.inline_ok_requirements --tag "$env:RELEASE_TAG"
 
-      - name: Build portable packages
+      # Setups install with git and pip, and update with git. The full zip (package_update) is the
+      # portable package for MirrorChyan and ok-manager: it updates by downloading changed files.
+      # When signing, this builds only the launcher exe; "Build installers" packages the signed one.
+      - name: Build setups and update packages
         id: build_executable
-        uses: ok-oldking/pyappify-action@a987e9ade9d7517f97b38636c0e07b44fd5ef379
+        uses: ok-oldking/pyappify-action@4e13bc711c069890e776a507e4c6a52cbb36820f
         if: env.BUILD_EXE == 'true'
         with:
-          version: v1.2.8
-          build_setup: false
+          version: v1.2.9
+          build_setup: true
           build_exe_only: ${{ env.SIGN_BUILD == 'true' }}
           add_version_name: true
-          package_zip: true
-          package_zip_format: 7z
+          package_update: true
 
       - name: Upload portable executable for signing
         id: upload_executable
@@ -293,14 +298,13 @@ jobs:
 
       - name: Build installers
         id: build_installers
-        uses: ok-oldking/pyappify-action@a987e9ade9d7517f97b38636c0e07b44fd5ef379
+        uses: ok-oldking/pyappify-action@4e13bc711c069890e776a507e4c6a52cbb36820f
         if: env.BUILD_EXE == 'true' && env.SIGN_BUILD == 'true'
         with:
-          version: v1.2.8
-          build_setup: false
+          version: v1.2.9
+          build_setup: true
           add_version_name: true
-          package_zip: true
-          package_zip_format: 7z
+          package_update: true
 
       - name: Upload China installer for signing
         id: upload_china_installer
@@ -374,6 +378,19 @@ jobs:
           Invoke-WebRequest -Uri "$baseUrl/SignedArtifact" -Headers $headers -OutFile $archivePath
           Expand-Archive -LiteralPath $archivePath -DestinationPath $outputDirectory -Force
 
+      # Publish checks its download against these: an artifact download once stopped partway
+      # without an error, and v3.8.23 was published with 2 of 7 files and a truncated setup.
+      - name: Hash release assets
+        id: asset_hashes
+        if: env.BUILD_EXE == 'true'
+        shell: pwsh
+        run: |
+          $hashes = Get-ChildItem pyappify_dist -File | Sort-Object Name | ForEach-Object {
+            "$($_.Name)=$((Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLowerInvariant())"
+          }
+          $hashes | Write-Host
+          "hashes=$($hashes -join ' ')" >> $env:GITHUB_OUTPUT
+
       - name: Stage release assets
         uses: actions/upload-artifact@v4
         if: env.BUILD_EXE == 'true'
@@ -399,6 +416,28 @@ jobs:
         with:
           name: release-assets
           path: pyappify_dist
+
+      # If this fails, re-run only this job: the artifact is kept for 7 days.
+      - name: Check release assets
+        shell: bash
+        env:
+          EXPECTED: ${{ needs.package.outputs.asset_hashes }}
+        run: |
+          [ -n "$EXPECTED" ] || { echo "::error::The package job recorded no asset hashes."; exit 1; }
+          failed=0
+          for entry in $EXPECTED; do
+            name="${entry%=*}"
+            expected="${entry##*=}"
+            actual=$(sha256sum "pyappify_dist/$name" 2>/dev/null | cut -d' ' -f1 || true)
+            if [ "$actual" != "$expected" ]; then
+              echo "::error::$name is ${actual:-missing}, expected $expected"
+              failed=1
+            fi
+          done
+          extra=$(ls pyappify_dist | wc -l)
+          [ "$extra" -eq "$(wc -w <<< "$EXPECTED")" ] || { echo "::error::pyappify_dist holds $extra files"; failed=1; }
+          [ "$failed" -eq 0 ] && echo "All $(wc -w <<< "$EXPECTED") release assets downloaded intact."
+          exit "$failed"
 
       - name: Get app version
         id: app_version

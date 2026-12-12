@@ -2,6 +2,7 @@ import re
 
 
 from ok import Logger, TaskDisabledException
+from src.Labels import Labels
 from src.task.CultivationTask import CultivationTask
 from src.task.FarmEchoTask import FarmEchoTask
 from src.task.ForgeryTask import ForgeryTask
@@ -92,6 +93,8 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
         WWOneTimeTask.run(self)
         self.logged_in = False
         self.ensure_main(time_out=180)
+        self.leave_realm_after_login()
+        self.redeem_codes_once()
 
         used_stamina, daily_reward_ready = self.open_daily()
         need_stamina = not daily_reward_ready and used_stamina < 180
@@ -229,6 +232,28 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
                 )
         return True
 
+    def leave_realm_after_login(self, time_out=20):
+        """Leave a realm the game logged back into, so the daily starts in the open world.
+
+        ensure_main() sends Esc while the game loads. In a realm that opens the "Leave now?" dialog,
+        and right after a login the team HUD is still drawn behind it, so is_main() returns True
+        while in_realm() cannot see the realm. The guidebook does not open there (#1802).
+        """
+
+        def in_open_world():
+            if self.in_world():
+                return True
+            if self.in_realm():
+                self.log_info('Daily Task started inside a realm, leaving it first')
+                self.esc_world_confirm()
+            elif self.find_one([Labels.confirm_btn_hcenter_vcenter, Labels.confirm_btn_highlight_hcenter_vcenter]):
+                self.log_info('a dialog covers the HUD after login, closing it')
+                self.back(after_sleep=2)
+            return False
+
+        if not self.wait_until(in_open_world, time_out=time_out, raise_if_not_found=False) and not self.in_world():
+            self.log_info('world icon not found after login, continuing')
+
     def run_additional_tasks(self):
         additional_tasks = self.config.get(ADDITIONAL_TASKS) or []
         if CHECK_WEEKLY_GARDEN in additional_tasks:
@@ -349,13 +374,6 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
             self.click(0.885, 0.250, after_sleep=2)
         self.log_info(self.tr('claim daily reward via  coordinate'))
         self.click(0.930, 0.882, after_sleep=1)
-        self.ensure_main(time_out=10)
-
-    def claim_mail(self):
-        self.info_set('current task', 'claim mail')
-        self.back(after_sleep=1.5)
-        self.click(0.64, 0.95, after_sleep=1)
-        self.click(0.14, 0.9, after_sleep=1)
         self.ensure_main(time_out=10)
 
 

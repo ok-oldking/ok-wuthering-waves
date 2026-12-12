@@ -2227,3 +2227,21 @@ msgstr "声骸箱子流程结束后返回大世界失败：{error}"
 #: src/task/DailyTask.py
 msgid "Cultivation Target requires Simplified Chinese; farming Tacet Suppression instead."
 msgstr "培养目标仅支持简体中文，改为刷无音区。"
+
+msgid "🎁 4.0 Livestream Code Redemption"
+msgstr "🎁 4.0前瞻兑换码"
+
+msgid "Redeem the 4.0 livestream codes NEWFEDERATION, CHAPTEROFTHEYEAR and MECHREADY and claim the mail rewards. The Daily Task also runs this once per account until the codes expire."
+msgstr "兑换4.0前瞻兑换码 NEWFEDERATION、CHAPTEROFTHEYEAR、MECHREADY 并领取邮件奖励。兑换码过期前，日常一条龙也会为每个账号执行一次。"
+
+msgid "Code redemption failed"
+msgstr "兑换码兑换失败"
+
+msgid "Redemption codes have expired"
+msgstr "兑换码已过期"
+
+msgid "Redeem codes: {results}"
+msgstr "兑换结果：{results}"
+
+msgid "Redemption code dialog did not open"
+msgstr "兑换码窗口未打开"

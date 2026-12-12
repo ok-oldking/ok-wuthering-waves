@@ -11,6 +11,69 @@ from pathlib import Path
 from typing import Sequence
 
 WARNING_TEXT = "**使用本工具存在封号风险。如果你不清楚自己在做什么，请不要使用。**"
+DEFAULT_REPOSITORY = "ok-oldking/ok-wuthering-waves"
+# The assets build.yml uploads: setups (git + pip) and full zips (package_update), named as
+# pyappify-action names them. Each row: (file, Chinese description, English description).
+DOWNLOAD_ROWS = (
+    ("ok-ww-win32-China-setup-{version}.exe",
+     "**国内用户推荐。** 安装程序，正式版已签名。安装时用 git 下载代码、从国内镜像 pip 安装依赖；"
+     "之后在软件内用 git 更新，只下载改动的代码。",
+     "Installer for China, signed on stable releases. It downloads the code with git and installs "
+     "dependencies with pip from servers in China; later updates use git and download only changed code."),
+    ("ok-ww-win32-Global-setup-{version}.exe",
+     "同上，代码和依赖从海外源下载。",
+     "**Recommended outside China.** The same, downloading from GitHub and PyPI."),
+    ("ok-ww-win32-online-setup-{version}.exe",
+     "在线安装程序，体积小，安装时选择线路再下载。",
+     "Small online installer: pick the region while installing."),
+    ("ok-ww-win32-China-full-{tag}.zip",
+     "免安装完整包，解压后运行 `ok-ww.cmd`，不需要 git 和 pip。在软件内更新时只下载改动的文件"
+     "（Mirror酱 CDK 或 GitHub）。Mirror酱 和 ok-manager 分发的就是这个包。",
+     "Portable full package for China: unzip and run `ok-ww.cmd`, no git or pip needed. Updates in the "
+     "app download only the changed files, from MirrorChyan (with a CDK) or GitHub. MirrorChyan and "
+     "ok-manager distribute this package."),
+    ("ok-ww-win32-Global-full-{tag}.zip",
+     "同上，从 GitHub 更新。",
+     "The same for outside China; updates from GitHub."),
+    ("ok-ww-win32-*-update.json",
+     "软件检查更新时读取，无需下载。",
+     "Read by the app when it checks for updates; no need to download."),
+)
+
+
+OK_MANAGER_SECTION = (
+    "### 推荐：用 OK-Manager 安装和更新 / Recommended: install and update with OK-Manager\n\n"
+    "推荐使用 [OK脚本管家（OK-Manager）](https://github.com/ok-oldking/ok-manager/releases/latest) "
+    "下载和管理 ok-ww：一键安装、自动更新，并和其他游戏的日常脚本（如原神的 BetterGI、崩坏：星穹铁道的三月七小助手、绝区零的绝区零一条龙、明日方舟的 MAA）排队依次执行。"
+    "安装后在「项目管理」页点击「添加项目」→「内置项目…」，选择 OK-WW 即可。"
+    "国内用户也可以从 [Mirror酱](https://mirrorchyan.com/zh/projects?rid=ok-manager) 下载 OK-Manager。\n\n"
+    "We recommend [OK-Manager](https://github.com/ok-oldking/ok-manager/releases/latest) for downloading "
+    "and managing ok-ww: it installs and updates ok-ww in one click, and queues it with daily scripts "
+    "for your other games, such as BetterGI (Genshin Impact), March7thAssistant "
+    "(Honkai: Star Rail), ZenlessZoneZero-OneDragon (Zenless Zone Zero) and MAA (Arknights). After installing it, add OK-WW from its built-in projects. "
+    "To download ok-ww directly instead, pick a file from the table below."
+)
+
+
+def _download_cell(pattern: str, tag: str, repository: str) -> str:
+    """The file name linked to its release download, or a wildcard name without a tag."""
+    if not tag or "*" in pattern:
+        return "`" + pattern.replace("{version}", "*").replace("{tag}", "*") + "`"
+    name = pattern.format(tag=tag, version=_normalize_version_token(tag))
+    return f"[`{name}`](https://github.com/{repository}/releases/download/{tag}/{name})"
+
+
+def build_downloads_section(tag: str, repository: str = DEFAULT_REPOSITORY) -> str:
+    """Tables, in Chinese and English, of the release's files and what each is for."""
+    zh = ["### 下载哪个文件", "", "| 文件 | 说明 |", "| --- | --- |"]
+    en = ["### Which file to download", "", "| File | What it is |", "| --- | --- |"]
+    for pattern, zh_text, en_text in DOWNLOAD_ROWS:
+        cell = _download_cell(pattern, tag, repository)
+        zh.append(f"| {cell} | {zh_text} |")
+        en.append(f"| {cell} | {en_text} |")
+    return "\n".join(zh) + "\n\n" + "\n".join(en)
+
+
 DOWNLOAD_MIRRORS_SECTION = (
     "### 其他下载源 / Other download sources\n\n"
     "* [百度网盘](https://pan.baidu.com/s/102Mh1djq2B1T-cIJhct9Gg?pwd=okww) 免费下载\n"
@@ -155,6 +218,7 @@ def build_release_notes(
     start_tag: str = "",
     end_tag: str = "",
     contributors: Sequence[str] = (),
+    repository: str = DEFAULT_REPOSITORY,
 ) -> str:
     """Build GitHub release notes from English and Chinese changelogs."""
     sections: list[str] = [WARNING_TEXT]
@@ -177,6 +241,8 @@ def build_release_notes(
     if contributors_section:
         sections.append(contributors_section)
 
+    sections.append(OK_MANAGER_SECTION)
+    sections.append(build_downloads_section(tag, repository))
     sections.append(DOWNLOAD_MIRRORS_SECTION)
     sections.append(INSTALL_FROM_SOURCE_SECTION)
     return "\n\n".join(sections) + "\n"
@@ -207,6 +273,7 @@ def main(argv: list[str] | None = None) -> int:
         start_tag=start_tag,
         end_tag=end_tag,
         contributors=contributors,
+        repository=os.environ.get("GITHUB_REPOSITORY") or DEFAULT_REPOSITORY,
     )
     Path(args.output).write_text(content, encoding="utf-8")
     return 0

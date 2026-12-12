@@ -6,6 +6,7 @@ from ok import PostMessageInteraction
 from ok.task.exceptions import TaskDisabledException, WaitFailedException
 
 from src.task.BaseWWTask import LOGIN_TEXTS
+from src.task.DailyTask import DailyTask
 from src.task.MouseResetTask import MouseResetTask
 from src.task.MultiAccountDailyTask import (
     MultiAccountDailyTask, combo_items, combo_selected_item, select_combo_item,
@@ -87,6 +88,9 @@ class MultiAccountConfigTask(MultiAccountDailyTask):
                         self.info_set('当前账号', display_account(account['account_key']))
                         self.info_set('执行任务', self.tr(task.name) if task else '无')
                         self._login_target_account(account['account_key'])
+                        if not isinstance(task, DailyTask):
+                            # The Daily Task does this itself; other tasks skip it, so do it once here.
+                            self.redeem_codes_once(claim_mail=True)
                         if task is None:
                             self.log_info(self.tr('Login successful; task is set to None, skipping.'))
                         else:

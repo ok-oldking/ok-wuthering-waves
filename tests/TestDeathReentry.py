@@ -125,6 +125,7 @@ class TestFarmEchoDeathReentry(unittest.TestCase):
 
     def make_task(self, deaths, teleport_enabled=True, repeat=2):
         task = FarmEchoTask.__new__(FarmEchoTask)
+        task.tr = lambda message: message
         task.config = {'Repeat Farm Count': repeat}
         task.combat_wait_time = 0
         task.bypass_end_wait = True

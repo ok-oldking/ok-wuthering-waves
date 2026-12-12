@@ -39,8 +39,18 @@
 
 **本ソフトウェアを使用することにより、あなたは上記の声明を読み、理解し、同意したものとみなされ、起こりうるすべてのリスクを自らの意思で負うことになります。**
 
+## 📥 ダウンロードとインストール
+
+**ok-ww のダウンロードと管理には [OK-Manager](https://github.com/ok-oldking/ok-manager) をおすすめします。** ワンクリックで ok-ww をインストール・自動更新でき、ほかのゲームのデイリースクリプト（原神の BetterGI、崩壊：スターレイルの March7thAssistant、ゼンレスゾーンゼロの ZenlessZoneZero-OneDragon、アークナイツの MAA など）と一緒にキューに入れて順番に実行できます。
+
+1. [GitHub](https://github.com/ok-oldking/ok-manager/releases/latest) から OK-Manager のインストーラー（ファイル名が `-setup.exe` で終わるもの）をダウンロードしてインストールします。
+2. OK-Manager の組み込みプロジェクトから OK-WW（鳴潮）を追加します。
+3. ダウンロード元に GitHub を選ぶと、ok-ww が自動でダウンロード・インストールされます。
+
+[Releases](https://github.com/ok-oldking/ok-wuthering-waves/releases/latest) ページから ok-ww のインストーラーやポータブル版を直接ダウンロードすることもできます。各ファイルの用途はリリースページの「Which file to download」を参照してください。
+
 ## ✨ 主な機能
-<img width="1778" height="1186" alt="QQ_1762961412161" src="https://github.com/user-attachments/assets/0109c68e-d714-4c34-b016-b4b45f9861fd" />
+<img width="1217" height="945" alt="ok-ww UI デモ" src="https://raw.githubusercontent.com/ok-oldking/ok-wuthering-waves/master/readme/demo_en.webp" />
 
 *   **高解像度対応**: 4K までのすべての 16:9 解像度（最低 1280x720）でスムーズに動作します。一部の機能は 21:9 などのウルトラワイド解像度にも対応しています。
 *   **バックグラウンドモード**: ゲームウィンドウが最小化されていたり、他のウィンドウに隠れていたりしてもバックグラウンドで動作するため、PC を他の作業に使えます。

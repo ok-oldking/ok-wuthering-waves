@@ -1,0 +1,4 @@
+interface:
+  display_name: "Review OK-WW Issues and PRs"
+  short_description: "Rank open issues and PRs and draft localized replies"
+  default_prompt: "Use $review-issues-prs to rank open OK-WW issues and pull requests and save local drafts."
