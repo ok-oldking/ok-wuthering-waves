@@ -20,7 +20,14 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
-WORK = os.environ.get('OKWW_WORK', r'C:/Users/Jn/AppData/Local/ok-ww/data/apps/ok-ww/working')
+# Self-contained: prefer an explicit working dir (local green package), then a
+# local working dir if it exists, otherwise fall back to the repo root so CI
+# (which has no local ok-ww install) can import this test without chdir failing.
+_WORK = os.environ.get('OKWW_WORK')
+if not _WORK:
+    _local_work = Path(r'C:/Users/Jn/AppData/Local/ok-ww/data/apps/ok-ww/working')
+    _WORK = str(_local_work) if _local_work.is_dir() else str(ROOT)
+WORK = _WORK
 os.chdir(WORK)
 sys.path.insert(0, str(WORK))
 sys.path.insert(0, str(ROOT))
