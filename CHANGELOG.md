@@ -2,6 +2,14 @@
 
 Release history starts at v3.0.0.
 
+## v3.8.30 (2026-12-13)
+- Updated ok-script to 3.0.27b2. In a Windows child session the game is no longer pulled to the front every half second; it comes forward only when a task clicks or presses a key, so you can use OK-WW's own window while it waits for triggers or watches the screen.
+
+## v3.8.29 (2026-12-13)
+- Weekly boss and Forgery Challenge selection: after the first scroll of the Guidebook list, the target row is now confirmed before clicking, so a row further down (such as row five) is no longer picked by mistake (#1894, #1895).
+- Livestream Code Redemption: waits 3 seconds between codes, so the second and third codes are not sent back to back (#1929).
+- Multi Account Daily Task: in a Windows child session it no longer looks for the sign-in window on your own desktop and lets the normal login step sign in, so it no longer stops after switching accounts. If clicking an account in the list fails, it selects the account with the arrow keys instead (#1921).
+
 ## v3.8.28 (2026-12-12)
 - New task "4.0 Livestream Code Redemption" (listed second until the codes expire on 2026-12-14 00:00 UTC+8): redeems NEWFEDERATION, CHAPTEROFTHEYEAR and MECHREADY in Terminal > Settings > Other Settings > Account, then claims the mail rewards. Daily Task and the per-account Multi Account Daily Task run it once for each account (by UID) and remember it; running the task directly always redeems.
 - Updated ok-script to 3.0.27b1. Cloud game capture now drives Chrome or Edge over the DevTools Protocol, so Playwright and its Node.js runtime are no longer installed, and Chrome is preferred over Edge (#1905).
