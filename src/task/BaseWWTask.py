@@ -732,11 +732,13 @@ class BaseWWTask(BaseTask):
         return cancel
 
     def back(self, *args, after_sleep=0, **kwargs):
-        """Cloud compat: rate-limit browser ESC presses triggered elsewhere.
+        """Cloud compat: rate-limit browser ESC presses from any caller.
 
-        ``ensure_main`` / ``is_main`` skip ESC entirely in compat mode; this
-        guard covers other callers that still use ``back()`` on the cloud
-        device, so a stuck screen cannot receive an endless ESC stream.
+        The main-screen watchdog in ``is_main`` uses its own per-run
+        ``ESC_GRACE`` counter; this sliding-window brake covers all the other
+        callers on the cloud device. Upstream master has no cloud-recovery
+        fallback, so ESC is throttled, never disabled outright -- a real menu
+        or dialog can still be dismissed.
         """
         if _is_cloud_device(self):
             compat = False
@@ -762,15 +764,15 @@ class BaseWWTask(BaseTask):
         return super().back(*args, after_sleep=after_sleep, **kwargs)
 
     def ensure_main(self, esc=True, time_out=30):
-        # Cloud compat mode: on the browser device ESC is Playwright's Escape.
-        # When template boxes are offset by the WebRTC letterbox, is_main() can
-        # fail forever and press ESC every 2 s until the 600 s login timeout.
-        # Let the cloud recovery chain restart the browser instead.
+        # Cloud compat mode: keep ESC enabled (upstream has no recovery chain
+        # to fall back on) but arm a per-run budget. is_main() spends one press
+        # per failed check and stops after ESC_GRACE, so a genuine menu/dialog
+        # can still be dismissed while an offset-template ESC storm is capped.
         if esc and _is_cloud_device(self):
             try:
                 from src import cloud_compat
                 if cloud_compat.compat_enabled():
-                    esc = False
+                    self._cloud_esc_used = 0
             except Exception:
                 pass
         self.info_set('current task', f'wait main esc={esc}')
@@ -794,13 +796,18 @@ class BaseWWTask(BaseTask):
         if self.handle_cloud_disconnect():
             return self.in_team_and_world()
         if esc:
-            # Main-screen watchdog must never auto-press ESC in compat mode;
-            # back() has its own brake for other callers.
+            # Cloud compat: spend a limited ESC budget instead of pressing
+            # forever. Upstream has no cloud-recovery fallback, so ESC stays
+            # available for genuine menus/dialogs; after ESC_GRACE ineffective
+            # presses we stop and let the normal timeout handle it.
             if _is_cloud_device(self):
                 try:
                     from src import cloud_compat
                     if cloud_compat.compat_enabled():
-                        return False
+                        used = getattr(self, '_cloud_esc_used', 0)
+                        if used >= cloud_compat.ESC_GRACE:
+                            return False
+                        self._cloud_esc_used = used + 1
                 except Exception:
                     pass
             self.log_debug('main esc')

@@ -25,7 +25,9 @@ class Globals:
         try:
             from src import cloud_compat
             cloud_compat.apply_resolution()
-            cloud_compat.relax_resolution()
+            # Pass the device manager so the 16:9 contract is relaxed only on
+            # the browser/cloud device, never on a PC client.
+            cloud_compat.relax_resolution(getattr(og, 'device_manager', None))
         except Exception as e:
             logger.warning(f'cloud compat setup failed: {e}')
 

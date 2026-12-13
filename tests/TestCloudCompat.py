@@ -2,10 +2,12 @@
 """Regression tests for the opt-in cloud compatibility mode.
 
 Covers:
-  1. default-off behaviour, resolution mapping/writeback and contract relaxation;
+  1. default-off behaviour, resolution mapping/writeback and browser-only
+     contract relaxation;
   2. BackBrake sliding-window limit and single warning;
-  3. BaseWWTask.ensure_main / is_main skip or brake cloud ESC in compat mode;
-  4. config.py registers the new Cloud Game option and defaults to 1600x900.
+  3. BaseWWTask.ensure_main / is_main throttle cloud ESC to a small budget
+     (never disable it outright -- upstream has no recovery fallback);
+  4. config.py registers the Cloud Game option and keeps the upstream default.
 
 With the mode off, behaviour must be identical to before this patch.
 """
@@ -70,6 +72,8 @@ class CloudCompatSettingsTest(unittest.TestCase):
             self.assertFalse(cc.compat_enabled())
 
     def test_resolution_mapping(self):
+        self.assertIsNone(cc.RES_DEFAULT)
+        self.assertIsNone(cc.RESOLUTIONS['Keep upstream default'])
         self.assertEqual(cc.RESOLUTIONS['1600x900'], (1600, 900))
         self.assertEqual(cc.RESOLUTIONS['1920x1080'], (1920, 1080))
         self.assertEqual(cc.RESOLUTIONS['1280x720'], (1280, 720))
@@ -78,6 +82,9 @@ class CloudCompatSettingsTest(unittest.TestCase):
             self.assertEqual(cc.selected_resolution(), (1920, 1080))
         with patch.object(cc.og, 'global_config',
                           FakeGlobal({cc.RESOLUTION_KEY: 'garbage'}), create=True):
+            self.assertIsNone(cc.selected_resolution())
+        with patch.object(cc.og, 'global_config',
+                          FakeGlobal({cc.RESOLUTION_KEY: 'Keep upstream default'}), create=True):
             self.assertIsNone(cc.selected_resolution())
 
     def test_apply_resolution_writes_browser_config(self):
@@ -99,25 +106,39 @@ class CloudCompatSettingsTest(unittest.TestCase):
         self.assertIsNone(result)
         self.assertEqual(browser['resolution'], (1280, 720))
 
-    def test_relax_resolution_only_when_enabled(self):
+    def test_relax_resolution_only_on_browser_device(self):
         config = {'supported_resolution': {'ratio': '16:9', 'min_size': (1280, 720)}}
+        browser_dm = SimpleNamespace(get_preferred_device=lambda: {'device': 'browser'})
+        pc_dm = SimpleNamespace(get_preferred_device=lambda: {'device': 'windows'})
+
+        # compat off: never relax
         with patch.object(cc.og, 'global_config', FakeGlobal({}), create=True), \
              patch.object(cc.og, 'config', config, create=True):
-            self.assertFalse(cc.relax_resolution())
+            self.assertFalse(cc.relax_resolution(browser_dm))
         self.assertEqual(config['supported_resolution']['ratio'], '16:9')
 
+        # compat on but PC device: still never relax (review point 3)
         with patch.object(cc.og, 'global_config',
                           FakeGlobal({cc.COMPAT_ENABLE_KEY: True}), create=True), \
              patch.object(cc.og, 'config', config, create=True):
-            self.assertTrue(cc.relax_resolution())
+            self.assertFalse(cc.relax_resolution(pc_dm))
+        self.assertEqual(config['supported_resolution']['ratio'], '16:9')
+
+        # compat on + browser device: relax
+        with patch.object(cc.og, 'global_config',
+                          FakeGlobal({cc.COMPAT_ENABLE_KEY: True}), create=True), \
+             patch.object(cc.og, 'config', config, create=True):
+            self.assertTrue(cc.relax_resolution(browser_dm))
         self.assertIsNone(config['supported_resolution']['ratio'])
         self.assertIsNone(config['supported_resolution']['min_size'])
 
     def test_config_defaults_and_registration(self):
         text = (ROOT / 'config.py').read_text(encoding='utf-8')
-        self.assertIn("'resolution': (1600, 900)", text)
+        self.assertIn("'resolution': (1920, 1080)", text)
+        self.assertNotIn("'resolution': (1600, 900)", text)
         self.assertIn("cloud_config_option", text)
         self.assertIn("'Compat Mode': False", text)
+        self.assertIn("'Keep upstream default'", text)
 
 
 class BackBrakeTest(unittest.TestCase):
@@ -162,13 +183,16 @@ class EnsureMainEscTest(unittest.TestCase):
         task.is_main = Mock(return_value=True)
         return task
 
-    def test_ensure_main_disables_esc_in_compat_mode(self):
+    def test_ensure_main_keeps_esc_and_arms_budget_in_compat_mode(self):
         task = self.make_task()
         task.wait_until = lambda predicate, **kwargs: predicate()
         with patch.object(cc.og, 'global_config',
                           FakeGlobal({cc.COMPAT_ENABLE_KEY: True}), create=True):
             task.ensure_main(esc=True, time_out=1)
-        self.assertFalse(task.is_main.call_args[1]['esc'])
+        # ESC stays enabled (upstream has no recovery fallback); a per-run
+        # budget is armed instead of disabling ESC.
+        self.assertTrue(task.is_main.call_args[1]['esc'])
+        self.assertEqual(task._cloud_esc_used, 0)
 
     def test_ensure_main_keeps_esc_when_off(self):
         task = self.make_task()
@@ -196,10 +220,17 @@ class EnsureMainEscTest(unittest.TestCase):
         self.addCleanup(self.cfg_patch.stop)
         return task
 
-    def test_is_main_no_esc_in_compat_mode(self):
+    def test_is_main_throttles_esc_in_compat_mode(self):
         task = self.make_real_is_main_task(compat=True)
-        self.assertFalse(task.is_main(esc=True))
-        task.back.assert_not_called()
+        # Compat mode allows a small ESC budget so a genuine menu/dialog can
+        # still be dismissed, then stops -- it never disables ESC outright.
+        for _ in range(cc.ESC_GRACE):
+            self.assertFalse(task.is_main(esc=True))
+        self.assertEqual(task.back.call_count, cc.ESC_GRACE)
+        # Every press after the budget is spent does nothing.
+        for _ in range(5):
+            self.assertFalse(task.is_main(esc=True))
+        self.assertEqual(task.back.call_count, cc.ESC_GRACE)
 
     def make_back_task(self, compat):
         task = bwt.BaseWWTask.__new__(bwt.BaseWWTask)

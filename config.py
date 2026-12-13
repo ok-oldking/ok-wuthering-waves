@@ -158,23 +158,24 @@ monthly_card_config_option = ConfigOption('Monthly Card Config', {
 
 cloud_config_option = ConfigOption('Cloud Game', {
     'Compat Mode': False,
-    'Screen Resolution': '1600x900',
+    'Screen Resolution': 'Keep upstream default',
 }, description='Compatibility settings for the browser (Wuthering Waves Cloud) device', config_type={
     'Screen Resolution': {
         'type': 'drop_down',
-        'options': ['1600x900', '1920x1080', '1280x720'],
+        'options': ['Keep upstream default', '1600x900', '1920x1080', '1280x720'],
     },
 }, config_description={
     'Compat Mode': (
-        'When the main screen cannot be recognised, stop auto-pressing ESC and rely on the '
-        'cloud recovery chain instead. Also rate-limits back/ESC presses (max 5 in 10 s) and '
-        'relaxes the strict 16:9 resolution check. Fixes the "OCR works but ESC is pressed '
-        'forever" loop. Default off; restart ok-ww after changing.'
+        'Rate-limits back/ESC presses on the cloud device: the main-screen watchdog spends '
+        'at most 3 ESC presses per run, and back() is capped at 5 in 10 s. A genuine menu or '
+        'dialog can still be dismissed (upstream has no recovery fallback), while an offset-'
+        'template ESC storm is stopped. Also relaxes the strict 16:9 check on the browser '
+        'device only -- PC clients are unaffected. Default off.'
     ),
     'Screen Resolution': (
-        'Browser viewport / canvas size. Defaults to 1600x900 because a 1920x1080 WebRTC '
-        'viewport crashes Chromium on some Windows 10 builds; Windows 11 users may choose '
-        '1920x1080. Restart ok-ww after changing.'
+        'Browser viewport / canvas size. "Keep upstream default" changes nothing (1920x1080). '
+        'Only pick a smaller size if a WebRTC viewport crashes on your system, e.g. 1600x900 '
+        'on some Windows 10 builds. Restart ok-ww after changing.'
     ),
 })
 
@@ -248,10 +249,10 @@ config = {
     },
     'browser': {
         'url': 'https://mc.kurogames.com/cloud/#/',
-        # A 1920x1080 WebRTC viewport crashes Chromium on some Win10 builds.
-        # 1600x900 is still a supported 16:9 size and can be overridden in the
-        # new Cloud Game settings (Win11 users may select 1080p).
-        'resolution': (1600, 900),
+        # Keep the upstream default. Players who hit a WebRTC crash can pick a
+        # smaller viewport in the Cloud Game settings (e.g. 1600x900); nothing
+        # is forced globally.
+        'resolution': (1920, 1080),
         'channels': ['msedge', 'chrome', 'chromium'],
         # Keep SDR video in the compositor; direct video overlays clip WGC colors on HDR displays.
         'args': ['--webrtc-ip-handling-policy=default', '--force-color-profile=srgb',
