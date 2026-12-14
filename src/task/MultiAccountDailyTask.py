@@ -16,6 +16,12 @@ from src.task.MouseResetTask import MouseResetTask
 from src.task.task_icons import task_icon
 
 account_pattern = re.compile(r'\*\*\*\*')
+CONTINUE_PROMPT_PATTERN = re.compile(
+    r'点击(?:任意)?空白处(?:继续|关闭)|點擊(?:任意)?空白處(?:繼續|關閉)|'
+    r'(?:click|tap)\s+(?:anywhere|(?:the\s+)?blank\s+(?:area|space))\s+to\s+(?:continue|close)|'
+    r'(?:click|tap)\s+to\s+continue',
+    re.IGNORECASE,
+)
 PER_ACCOUNT_CONFIGURATION = 'Per-account Configuration'
 ACCOUNT_CONFIGURATION = 'Account Configuration'
 
@@ -154,12 +160,48 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
         rel_y = 0.5 + offset_y / h
         self.click_relative(rel_x, rel_y, after_sleep=after_sleep)
 
+    def _dismiss_continue_prompt(self):
+        prompt_box = self.box_of_screen(0.22, 0.82, 0.78, 0.96, hcenter=True, vcenter=True, name='continue_prompt')
+        matches = self.ocr(box=prompt_box, match=CONTINUE_PROMPT_PATTERN)
+        if not matches:
+            return False
+        self.log_info(self.tr('Dismissing continue prompt before switching account'))
+        self.click(matches[0], after_sleep=1)
+        return True
+
+    def _open_esc_menu(self):
+        max_attempts = 3
+        for attempt in range(max_attempts):
+            if self.find_one('esc_setting'):
+                return True
+            self.handle_monthly_card()
+            self.send_key('esc', after_sleep=1.5)
+            if self.wait_feature('esc_setting', time_out=10, raise_if_not_found=False):
+                return True
+            if attempt == max_attempts - 1:
+                break
+            if self.handle_monthly_card():
+                continue
+            if not self.in_team_and_world():
+                if self._login_combo() or self.do_find_account_drop_down():
+                    return False
+                if self._dismiss_continue_prompt():
+                    self.wait_in_team_and_world(time_out=10, raise_if_not_found=False)
+                    continue
+                self.wait_in_team_and_world(time_out=10, raise_if_not_found=False, esc=True)
+        raise WaitFailedException(self.tr('Failed to open ESC menu'))
+
     def _switch_to_login(self):
         self.log_info(self.tr('Switching back to login screen'))
-        self.send_key('esc', after_sleep=1.5)
-        self.wait_feature('esc_setting')
-        self.click_relative(0.04, 0.96, after_sleep=1)
-        self.click_confirm(timeout=10)
+        if self._open_esc_menu():
+            for attempt in range(2):
+                self.click_relative(0.04, 0.96, after_sleep=1)
+                if self.click_confirm(timeout=10):
+                    break
+                if not self.find_one('esc_setting'):
+                    break
+                if attempt == 1:
+                    raise WaitFailedException(self.tr('Failed to confirm logout'))
         self._wait_for_login_screen()
         self.log_info(self.tr('Back at login screen'))
 
