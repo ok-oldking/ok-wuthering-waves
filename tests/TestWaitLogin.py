@@ -31,6 +31,12 @@ class FakeLoginTask:
     def in_team_and_world(self):
         return False
 
+    def in_team(self):
+        # wait_login() now asks in_team() before acting on Labels.switch_account.
+        # These scripted frames never show the team bar, so the fake reports
+        # "not in team" and the existing login-screen assertions stay untouched.
+        return False, None
+
     def handle_monthly_card(self):
         return False
 
@@ -112,6 +118,23 @@ class TestWaitLogin(unittest.TestCase):
 
         self.assertFalse(result)
         self.assertEqual(task.clicked, [])
+
+    def test_switch_account_match_in_world_returns_without_clicking(self):
+        # A screen already in the world can still match Labels.switch_account on
+        # side UI. Without the in_team() guard wait_login clicks the bottom centre
+        # of the screen on every poll and never recognises the world again, so the
+        # caller times out on the login screen although the account is logged in.
+        task = FakeLoginTask(frames=[[TextBox("side ui")]])
+        task.find_one = lambda label, **kwargs: (
+            TextBox("switch account") if label == Labels.switch_account else None)
+        task.in_team = lambda: (True, -1, 2)
+        task.click_relative = Mock()
+
+        result = BaseWWTask.wait_login(task)
+
+        self.assertTrue(result)
+        self.assertTrue(task.logged_in)
+        task.click_relative.assert_not_called()
 
     def test_connect_screen_retries_without_pressing_escape(self):
         connect = TextBox('点击连接')

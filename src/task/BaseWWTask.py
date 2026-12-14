@@ -839,6 +839,17 @@ class BaseWWTask(BaseTask):
                     self.log_info(self.tr('Click Start Game! {start}').format(start=start))
                     return False
             if switch_login := self.find_one(Labels.switch_account, vertical_variance=0.1, threshold=0.7):
+                # A live world can also match Labels.switch_account on some side UI
+                # (observed 2026-11-21 at 3840x2160, confidence 1.00, fixed at 3592,1066).
+                # Without this guard wait_login clicks the bottom centre of the screen
+                # every LOGIN_CLICK_SETTLE_TIME forever and never returns to the world
+                # check, so ensure_main() ends in "Timed out on the game login screen".
+                # On a real login screen the team bar is absent, so checking in_team()
+                # first cannot mask a genuine switch-account prompt.
+                if self.in_team()[0]:
+                    self.logged_in = True
+                    self.log_info('switch_account matched but the team bar is visible; treat as in world')
+                    return True
                 if boxes := self.find_boxes(texts, boundary=self.box_of_screen(0.37, 0.63, 0.63, 0.99, hcenter=True,
                                                                                vcenter=True)):
                     self.login_screen_visible = bool(self.find_boxes(boxes, match=CONNECT_TEXT))
