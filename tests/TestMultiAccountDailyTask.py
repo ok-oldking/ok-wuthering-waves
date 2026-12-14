@@ -6,8 +6,9 @@ from ok import Box
 from ok.task.exceptions import WaitFailedException
 
 import src.task.MultiAccountDailyTask as multi_account_module
-from src.task.BaseWWTask import LOGIN_TEXTS
+from src.task.BaseWWTask import BaseWWTask, LOGIN_TEXTS
 from src.task.MultiAccountDailyTask import (
+    CONTINUE_PROMPT_PATTERN,
     MultiAccountDailyTask,
     account_pattern,
     normalize_account_name,
@@ -364,6 +365,173 @@ class TestLoginAfterSelection(unittest.TestCase):
         MultiAccountDailyTask._click_login_button(task)
         task.click.assert_not_called()
         task.click_relative.assert_called_once_with(0.5, 0.568, hcenter=True, vcenter=True, after_sleep=3)
+
+
+class TestSwitchToLogin(unittest.TestCase):
+    def make_task(self):
+        task = object.__new__(MultiAccountDailyTask)
+        task.tr = lambda message: message
+        task.log_info = Mock()
+        task.find_one = Mock(return_value=None)
+        task.handle_monthly_card = Mock(return_value=False)
+        task.send_key = Mock()
+        task.wait_feature = Mock(return_value=Box(1738, 998, 75, 47, name='esc_setting'))
+        task.in_team_and_world = Mock(return_value=True)
+        task._login_combo = Mock(return_value=None)
+        task.do_find_account_drop_down = Mock(return_value=None)
+        task.box_of_screen = Mock(return_value=Box(352, 738, 896, 126, name='continue_prompt'))
+        task.ocr = Mock(return_value=[])
+        task.click = Mock()
+        task.wait_in_team_and_world = Mock(return_value=True)
+        task.click_relative = Mock()
+        task.click_confirm = Mock(return_value=True)
+        task._wait_for_login_screen = Mock()
+        return task
+
+    def test_switch_to_login_skips_esc_when_menu_is_already_open(self):
+        task = self.make_task()
+        task.find_one.return_value = Box(1738, 998, 75, 47, name='esc_setting')
+
+        task._switch_to_login()
+
+        task.send_key.assert_not_called()
+        task.wait_feature.assert_not_called()
+        task.click_relative.assert_called_once_with(0.04, 0.96, after_sleep=1)
+        task.click_confirm.assert_called_once_with(timeout=10)
+        task._wait_for_login_screen.assert_called_once_with()
+
+    def test_switch_to_login_clears_late_monthly_card_and_retries_esc(self):
+        task = self.make_task()
+        # Monthly card appears right after the first ESC; cleared before retry.
+        task.handle_monthly_card.side_effect = [False, True, False]
+        task.wait_feature.side_effect = [None, Box(1738, 998, 75, 47, name='esc_setting')]
+
+        task._switch_to_login()
+
+        self.assertEqual(task.send_key.call_count, 2)
+        self.assertEqual(task.handle_monthly_card.call_count, 3)
+        task.click_relative.assert_called_once_with(0.04, 0.96, after_sleep=1)
+        task.click_confirm.assert_called_once_with(timeout=10)
+        task._wait_for_login_screen.assert_called_once_with()
+        task.wait_in_team_and_world.assert_not_called()
+
+    def test_switch_to_login_dismisses_continue_prompt_overlay_and_retries_esc(self):
+        task = self.make_task()
+        prompt = Box(720, 780, 160, 28, name='点击空白处继续')
+        task.wait_feature.side_effect = [None, Box(1738, 998, 75, 47, name='esc_setting')]
+        task.in_team_and_world.return_value = False
+        task.ocr.return_value = [prompt]
+
+        task._switch_to_login()
+
+        task.box_of_screen.assert_called_once_with(
+            0.22, 0.82, 0.78, 0.96, hcenter=True, vcenter=True, name='continue_prompt',
+        )
+        task.ocr.assert_called_once_with(
+            box=task.box_of_screen.return_value, match=CONTINUE_PROMPT_PATTERN,
+        )
+        task.click.assert_called_once_with(prompt, after_sleep=1)
+        task.wait_in_team_and_world.assert_called_once_with(time_out=10, raise_if_not_found=False)
+        self.assertEqual(task.send_key.call_count, 2)
+        task.click_relative.assert_called_once_with(0.04, 0.96, after_sleep=1)
+        task._wait_for_login_screen.assert_called_once_with()
+
+    def test_switch_to_login_retries_after_transient_ocr_miss_and_backs_out(self):
+        task = self.make_task()
+        prompt = Box(720, 780, 160, 28, name='点击空白处继续')
+        # First fallback misses OCR and wait_in_team_and_world returns False; second catches prompt.
+        task.wait_feature.side_effect = [None, None, Box(1738, 998, 75, 47, name='esc_setting')]
+        task.in_team_and_world.return_value = False
+        task.ocr.side_effect = [[], [prompt]]
+        task.wait_in_team_and_world.side_effect = [False, True]
+
+        task._switch_to_login()
+
+        self.assertEqual(task.send_key.call_count, 3)
+        task.wait_in_team_and_world.assert_any_call(time_out=10, raise_if_not_found=False, esc=True)
+        task.click.assert_called_once_with(prompt, after_sleep=1)
+        task.click_relative.assert_called_once_with(0.04, 0.96, after_sleep=1)
+
+    def test_switch_to_login_skips_logout_click_when_already_at_login_screen(self):
+        task = self.make_task()
+        task.wait_feature.return_value = None
+        task.in_team_and_world.return_value = False
+        task.do_find_account_drop_down.return_value = Box(400, 430, 200, 30, name='137****2649')
+
+        task._switch_to_login()
+
+        task.click_relative.assert_not_called()
+        task.click_confirm.assert_not_called()
+        task._wait_for_login_screen.assert_called_once_with()
+
+    def test_switch_to_login_retries_logout_click_when_confirm_misses_with_menu_open(self):
+        task = self.make_task()
+        esc_box = Box(1738, 998, 75, 47, name='esc_setting')
+        # Not open initially, still visible after first missed logout click.
+        task.find_one.side_effect = [None, esc_box]
+        task.click_confirm.side_effect = [False, True]
+
+        task._switch_to_login()
+
+        self.assertEqual(task.click_relative.call_count, 2)
+        self.assertEqual(task.click_confirm.call_count, 2)
+        task._wait_for_login_screen.assert_called_once_with()
+
+    def test_switch_to_login_fails_fast_when_confirm_keeps_failing_with_menu_open(self):
+        task = self.make_task()
+        esc_box = Box(1738, 998, 75, 47, name='esc_setting')
+        task.find_one.side_effect = [None, esc_box, esc_box]
+        task.click_confirm.return_value = False
+
+        with self.assertRaises(WaitFailedException):
+            task._switch_to_login()
+
+        self.assertEqual(task.click_relative.call_count, 2)
+        task._wait_for_login_screen.assert_not_called()
+
+    def test_switch_to_login_fails_without_blind_logout_click_when_esc_never_opens(self):
+        task = self.make_task()
+        task.wait_feature.return_value = None
+
+        with self.assertRaises(WaitFailedException):
+            task._switch_to_login()
+
+        self.assertEqual(task.send_key.call_count, 3)
+        task.click_relative.assert_not_called()
+        task.click_confirm.assert_not_called()
+        task._wait_for_login_screen.assert_not_called()
+
+    def test_continue_prompt_pattern_matches_localized_reward_prompts(self):
+        for text in ('点击空白处继续', '点击任意空白处继续', '点击空白处关闭',
+                     '點擊空白處繼續', '點擊任意空白處關閉',
+                     'Click anywhere to continue', 'Tap anywhere to continue',
+                     'Tap blank area to close', 'Click to Continue'):
+            with self.subTest(text=text):
+                self.assertRegex(text, CONTINUE_PROMPT_PATTERN)
+        for text in ('获得', 'x90', '登录', '点击连接'):
+            with self.subTest(text=text):
+                self.assertNotRegex(text, CONTINUE_PROMPT_PATTERN)
+
+    def test_click_confirm_forwards_timeout_argument(self):
+        task = Mock()
+        task.wait_click_feature.side_effect = [True, False]
+
+        self.assertTrue(BaseWWTask.click_confirm(task, timeout=10))
+        self.assertFalse(BaseWWTask.click_confirm(task))
+        task.wait_click_feature.assert_any_call(
+            ['confirm_btn_hcenter_vcenter', 'confirm_btn_highlight_hcenter_vcenter'],
+            relative_x=-1,
+            raise_if_not_found=False,
+            threshold=0.6,
+            time_out=10,
+        )
+        task.wait_click_feature.assert_any_call(
+            ['confirm_btn_hcenter_vcenter', 'confirm_btn_highlight_hcenter_vcenter'],
+            relative_x=-1,
+            raise_if_not_found=False,
+            threshold=0.6,
+            time_out=1,
+        )
 
 
 if __name__ == "__main__":
