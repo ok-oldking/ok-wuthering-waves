@@ -91,7 +91,7 @@ class Carlotta(BaseChar):
                 self.logger.debug('not in_team successfully casted liberation')
             else:
                 self.task.in_liberation = False
-                self.logger.error('clicked liberation but no effect')
+                self.logger.warning('clicked liberation but no effect')
                 return False
         else:
             return clicked

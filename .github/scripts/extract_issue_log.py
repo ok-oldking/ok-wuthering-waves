@@ -64,7 +64,7 @@ def validate_attachment_url(url: str) -> str:
         or len(parts) != 5
         or parts[:3] != ("/", "user-attachments", "files")
         or not parts[3].isdigit()
-        or path.name.casefold() != "ok-ww-log.zip"
+        or not re.fullmatch(r"ok-ww-log(?:-[0-9]{8}-[0-9]{6})?\.zip", path.name.casefold())
         or parsed.query
         or parsed.fragment
         or parsed.username
@@ -72,7 +72,7 @@ def validate_attachment_url(url: str) -> str:
         or parsed.port is not None
     ):
         raise UnsafeArchiveError(
-            "expected an https://github.com/user-attachments/files/<id>/OK-WW-log.zip URL"
+            "expected a GitHub attachment named OK-WW-log-YYYYMMDD-HHMMSS.zip or OK-WW-log.zip"
         )
     return url
 
@@ -323,7 +323,7 @@ def download_and_extract(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("url", help="GitHub OK-WW-log.zip issue attachment URL")
+    parser.add_argument("url", help="GitHub attachment URL for the original OK-WW log ZIP")
     args = parser.parse_args()
 
     try:

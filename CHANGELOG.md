@@ -2,6 +2,77 @@
 
 Release history starts at v3.0.0.
 
+## v3.8.30 (2026-12-13)
+- Updated ok-script to 3.0.27b2. In a Windows child session the game is no longer pulled to the front every half second; it comes forward only when a task clicks or presses a key, so you can use OK-WW's own window while it waits for triggers or watches the screen.
+
+## v3.8.29 (2026-12-13)
+- Weekly boss and Forgery Challenge selection: after the first scroll of the Guidebook list, the target row is now confirmed before clicking, so a row further down (such as row five) is no longer picked by mistake (#1894, #1895).
+- Livestream Code Redemption: waits 3 seconds between codes, so the second and third codes are not sent back to back (#1929).
+- Multi Account Daily Task: in a Windows child session it no longer looks for the sign-in window on your own desktop and lets the normal login step sign in, so it no longer stops after switching accounts. If clicking an account in the list fails, it selects the account with the arrow keys instead (#1921).
+
+## v3.8.28 (2026-12-12)
+- New task "4.0 Livestream Code Redemption" (listed second until the codes expire on 2026-12-14 00:00 UTC+8): redeems NEWFEDERATION, CHAPTEROFTHEYEAR and MECHREADY in Terminal > Settings > Other Settings > Account, then claims the mail rewards. Daily Task and the per-account Multi Account Daily Task run it once for each account (by UID) and remember it; running the task directly always redeems.
+- Updated ok-script to 3.0.27b1. Cloud game capture now drives Chrome or Edge over the DevTools Protocol, so Playwright and its Node.js runtime are no longer installed, and Chrome is preferred over Edge (#1905).
+- Smaller package: OpenCV and OpenVINO now use minimal builds with only the modules ok-ww needs.
+- Rahai Blocks: clicks the reward popup again (up to 4 times) while it is still shown, instead of failing after one click (#1893).
+
+## v3.8.26 (2026-12-11)
+- Updated ok-script to 3.0.26. Closing ok-ww now signs out the Windows child session only if ok-ww started it, so it no longer ends a child session shared with OK-Manager and the game running in it. Tab labels that do not fit, such as the English task filter tabs, are now shortened with an ellipsis and show the full name on hover instead of being cut off.
+- README and docs: recommend OK-Manager for downloading and managing ok-ww, and show an animated tour of the current UI.
+
+## v3.8.25 (2026-12-10)
+- Updated ok-script to 3.0.24. GPU driver post-processing checks now skip RDP sessions and run asynchronously, and a WGC capture fallback race when switching window classes is fixed.
+- Daily Task: leaves a realm cleanly after relogging before opening the daily page, avoiding failures when a relog starts inside a realm.
+- Skill cooldown OCR: falls back to a dim-text threshold when cooldown digits are unreadable, and fixes crossed-slot re-OCR during dim fallback.
+
+## v3.8.24 (2026-12-09)
+- 3.8 GalGame: retry entering the journey up to 3 times until leaving the activity lobby, avoiding repeated reward-page clicks and false return-to-lobby errors when a click does not register.
+- 4C Echo farming: skip open-world boss teleportation for Fenrico when farming inside a domain so continuous domain restarts proceed normally.
+- Cultivation Target: skip absent or already-met Skill Materials rows instead of stopping when the row or weekly claims count is not shown.
+- Echo YOLO detection: fall back to OpenVINO with a warning when `onnxruntime` is unavailable with `use_openvino` turned off, and configure DirectML session options and float32 preprocessing in `OnnxYolo8Detect`.
+
+## v3.8.21 (2026-12-07)
+- Updated ok-script to 3.0.19. Exported logs are now limited to the past 1 day and 20 MB, and log output runs off calling threads.
+- Fixed enemy retargeting to wait briefly after pressing lock-on and check a fresh frame before retrying, avoiding repeated lock/unlock toggling and monthly-card check recursion.
+- Fixed skill cooldown OCR misattributing values when recognized text spans across the Resonance Skill, Echo, and Resonance Liberation slot boundaries.
+
+## v3.8.20 (2026-12-04)
+- Updated ok-script to 3.0.18. Windows child sessions now support passwordless sign-in, use Pynput input, and keep the game window on top.
+- Improved task description dialogs with better layout, scrolling for long text, and theme-aware rich-text and link display.
+
+## v3.8.19 (2026-12-01)
+- Open-world Echo farming now resumes after the party revives. Auto Dialog leaves the revival prompt available for recovery.
+- Daily Task recognizes activity scores above 100. When Cultivation Target is selected, the task uses Tacet Suppression if the app is set to a language other than Simplified Chinese.
+- Multi-account setup opens the account panel from the game’s title screen.
+- Fixed the in-game mail screen being mistaken for the monthly card prompt.
+- Updated ok-script to 3.0.17. Fixed an issue where the overlay could fail to appear, prevented nested Windows child sessions, and kept the window size set by `--resize` throughout the run.
+
+## v3.8.18 (2026-11-27)
+- Daily Task: added an optional "Use Echo Box for Daily Echo" setting (off by default) to use one Echo box from the Bag when daily activity is still below 100 and then claim daily rewards (Simplified Chinese, Traditional Chinese, and English game UI).
+- Auto Combat: fixed Lily's Slumberland hand-off stalls, post-combat switches back to a sleeping Lily, alternate heavy-attack handling, and mid-switch Concerto spike / stale combat-check edge cases.
+- “3.8 拉海洛方块·逆转”: bounded move search on four-tray stages with a 3-second time limit so move planning no longer hangs.
+
+## v3.8.17 (2026-11-27)
+- Child session: fixed the game view covering pop-ups and tooltips, more reliable reconnects, and the game is muted while the window is in the background (ok-script 3.0.15b2).
+
+## v3.8.16 (2026-11-26)
+- New option: run the PC game in a Windows child session, so tasks never move your own mouse or keyboard (ok-script 3.0.15b1, beta).
+- Installers and portable archives are smaller.
+
+## v3.8.15 (2026-11-25)
+- Fixed repeated OCR errors and restored Simplified Chinese conversion when using the Traditional Chinese interface.
+- Scheduled runs now exit if game login times out, and revive recovery gives waypoint travel more time to finish.
+- Domain farming can re-enter from the Guidebook if Rechallenge fails to reach the next start prompt.
+- Auto Combat reads the Concerto gauge more accurately and spends less time on stalled skill attempts and support swaps. Fixed an extra switch after Suisui's Resonance Skill.
+- Auto Combat respects Lily's Slumberland timing when choosing who to switch in and preserves custom mouse button bindings during OCR hotkey detection.
+
+## v3.8.14 (2026-11-24)
+
+- Cloud game: frames are now read straight from the game's video stream instead of capturing the browser window, so capture keeps working while the browser is minimized (ok-script 3.0.13).
+- Cloud game: starting again after a failed browser launch now works without restarting ok-ww (ok-script 3.0.12).
+- When a task stops with an error, the screenshot is now saved even if the error came right after a wait, and goes to `screenshots/error/` named like `error_DailyTask_CannotFindException` (ok-script 3.0.11).
+- “3.8 拉海洛方块·逆转” no longer saves a screenshot every time a placement preview misses; it still retries and logs a warning.
+
 ## v3.8.13 (2026-11-23)
 
 - “3.8 拉海洛方块·逆转”: no longer crashes when a stage clears more blocks than predicted (explosive and faulty blocks).

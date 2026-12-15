@@ -6,6 +6,8 @@ import numpy as np
 
 from ok import Logger, Box, sort_boxes
 
+from src.nms import nms_boxes
+
 logger = Logger.get_logger(__name__)
 
 
@@ -115,16 +117,13 @@ class OpenVinoYolo8Detect:
         scores = filtered_scores.tolist()
         class_ids_list = filtered_class_ids.tolist()
 
-        indices = cv2.dnn.NMSBoxes(boxes, scores, confidence_threshold, self.iou_threshold)
-
         results = []
-        if len(indices) > 0:
-            for i in np.array(indices).flatten():
-                box = boxes[i]
-                box_obj = Box(box[0], box[1], box[2], box[3])
-                box_obj.name = self.dic_labels.get(int(class_ids_list[i]), 'unknown')
-                box_obj.confidence = scores[i]
-                results.append(box_obj)
+        for i in nms_boxes(boxes, scores, confidence_threshold, self.iou_threshold):
+            box = boxes[i]
+            box_obj = Box(box[0], box[1], box[2], box[3])
+            box_obj.name = self.dic_labels.get(int(class_ids_list[i]), 'unknown')
+            box_obj.confidence = scores[i]
+            results.append(box_obj)
 
         return results
 

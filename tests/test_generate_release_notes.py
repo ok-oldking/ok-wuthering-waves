@@ -37,7 +37,37 @@ class TestGenerateReleaseNotes(unittest.TestCase):
         self.assertIn("Restored cloud browser play at 1080p", notes)
         self.assertIn("### 更新日志 (中文)", notes)
         self.assertIn("恢复 1080p 网页云游戏支持", notes)
+        self.assertIn("https://github.com/ok-oldking/ok-manager/releases/latest", notes)
+        self.assertLess(notes.index("Recommended: install and update with OK-Manager"),
+                        notes.index("### 下载哪个文件"))
+        self.assertIn("### 下载哪个文件", notes)
+        self.assertIn(
+            "[`ok-ww-win32-China-full-v3.8.4.zip`]"
+            "(https://github.com/ok-oldking/ok-wuthering-waves/releases/download/v3.8.4/ok-ww-win32-China-full-v3.8.4.zip)",
+            notes,
+        )
+        self.assertIn("### Which file to download", notes)
+        self.assertLess(notes.index("### Which file to download"), notes.index("### 其他下载源"))
         self.assertIn("### Install from source", notes)
+
+    def test_downloads_section_links_each_file_of_the_tag(self):
+        section = mod.build_downloads_section("v3.8.24-beta.1", "owner/repo")
+        base = "https://github.com/owner/repo/releases/download/v3.8.24-beta.1/"
+        # Setups drop the tag's v; full zips keep the tag, as pyappify-action names them.
+        for name in (
+            "ok-ww-win32-China-setup-3.8.24-beta.1.exe",
+            "ok-ww-win32-Global-setup-3.8.24-beta.1.exe",
+            "ok-ww-win32-online-setup-3.8.24-beta.1.exe",
+            "ok-ww-win32-China-full-v3.8.24-beta.1.zip",
+            "ok-ww-win32-Global-full-v3.8.24-beta.1.zip",
+        ):
+            self.assertEqual(section.count(f"[`{name}`]({base}{name})"), 2, name)
+        self.assertIn("| `ok-ww-win32-*-update.json` |", section)
+
+    def test_downloads_section_without_a_tag_shows_file_patterns(self):
+        section = mod.build_downloads_section("")
+        self.assertIn("| `ok-ww-win32-China-full-*.zip` |", section)
+        self.assertNotIn("](https://", section)
 
     def test_build_release_notes_falls_back_when_missing(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -58,6 +88,35 @@ class TestGenerateReleaseNotes(unittest.TestCase):
             self.assertIn("### 更新日志 v3.8.3 -> v3.8.4", notes)
             self.assertIn("* Some commit", notes)
             self.assertNotIn("### Changelog (English)", notes)
+
+    def test_extract_contributors_filters_bots_and_deduplicates(self):
+        payload = {
+            "commits": [
+                {"author": {"login": "ok-oldking", "type": "User"}},
+                {"author": {"login": "dependabot[bot]", "type": "Bot"}},
+                {"author": {"login": "Alice", "type": "User"}},
+                {"author": {"login": "alice", "type": "User"}},
+                {"author": None},
+                {"author": {"login": "github-actions[bot]", "type": "User"}},
+            ]
+        }
+        self.assertEqual(
+            mod.extract_contributors_from_compare_payload(payload),
+            ["ok-oldking", "Alice"],
+        )
+
+    def test_build_release_notes_includes_contributors_section(self):
+        notes = mod.build_release_notes(
+            tag="v3.8.4",
+            en_changelog=ROOT / "CHANGELOG.md",
+            zh_changelog=ROOT / "CHANGELOG.zh-CN.md",
+            contributors=["ok-oldking", "@alice", "Alice"],
+        )
+        self.assertIn("### Contributors / 贡献者\n\n@ok-oldking, @alice", notes)
+        self.assertLess(
+            notes.index("### Contributors / 贡献者"),
+            notes.index("### 其他下载源 / Other download sources"),
+        )
 
 
 if __name__ == "__main__":

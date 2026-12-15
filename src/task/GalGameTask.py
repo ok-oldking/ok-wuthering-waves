@@ -923,6 +923,29 @@ class GalGameTask(BaseTask):
                 return True
         return False
 
+    def _find_resume_button(self, boxes):
+        resume = self._label(boxes, "继续旅程", (.65, .6, 1, .95), contains=True)
+        if not resume:
+            candidates = self.ocr(.64, .59, .97, .96, match="继续旅程")
+            resume = candidates[0] if candidates else None
+        return resume
+
+    def _enter_journey(self, boxes, *, allow_resume=True):
+        for attempt in range(3):
+            if attempt > 0:
+                boxes = self._read()
+                if not self._lobby(boxes):
+                    return
+            resume = self._find_resume_button(boxes) if allow_resume else None
+            start = resume or self._lobby(boxes)
+            if not start:
+                return
+            self._starting_semester = not resume
+            self.click(start, after_sleep=.8)
+            if self.wait_until(lambda: not self._lobby(self._read()), time_out=3.0):
+                return
+        raise RuntimeError(f"无法进入活动旅程，奖励进度 {self._claim_log}")
+
     def run(self):
         self.reset_to_start()
         if not self.verify_start_state():
@@ -949,10 +972,8 @@ class GalGameTask(BaseTask):
                     boxes = self._collect_rewards(boxes, self._lobby)
                     if self._all_rewards_earned():
                         return dict(self._claim_log)
-                    resume = self._label(boxes, "继续旅程", (.65, .6, 1, .95), contains=True)
-                    if not resume:
-                        candidates = self.ocr(.64, .59, .97, .96, match="继续旅程")
-                        resume = candidates[0] if candidates else None
+                    resume = self._find_resume_button(boxes)
+                    allow_resume = True
                     if entered:
                         finished = self._story_ending or (not resume and last_date and last_date >= (12, 1))
                         if not finished or completed_journeys >= 2:
@@ -967,10 +988,8 @@ class GalGameTask(BaseTask):
                         self._too_tired_rooms.clear()
                         self._current_room = None
                         recent.clear()
-                        resume = None
-                    start = resume or self._lobby(boxes)
-                    self._starting_semester = not resume
-                    self.click(start, after_sleep=2)
+                        allow_resume = False
+                    self._enter_journey(boxes, allow_resume=allow_resume)
                     entered = True
                     idle_since = monotonic()
                     continue

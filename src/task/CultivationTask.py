@@ -193,6 +193,8 @@ class CultivationTask(DomainTask):
         self.info_set('current_stamina', stamina)
         return stamina
 
+    KNOWN_ROW_LABELS = ('共鸣者突破材料', '技能升级材料', '武器与技能素材', '突破材料')
+
     def read_target_row(self, material_type):
         labels = [b for b in self.ocr(0.36, 0.18, 0.64, 0.75)
                   if compact_text(b.name) == material_type]
@@ -212,6 +214,10 @@ class CultivationTask(DomainTask):
         if not quantities:
             return None
         return MaterialRow(material_type, y, quantities, weekly_left)
+
+    def is_target_row_absent(self, material_type):
+        texts = {compact_text(b.name) for b in self.ocr(0.36, 0.18, 0.64, 0.75)}
+        return material_type not in texts and bool(texts & set(self.KNOWN_ROW_LABELS))
 
     def read_item_detail(self, material_types):
         if isinstance(material_types, str):
@@ -244,17 +250,21 @@ class CultivationTask(DomainTask):
             def read_row(material_type=material_type):
                 row = self.read_target_row(material_type)
                 if row is None:
-                    return None
+                    return 'absent' if self.is_target_row_absent(material_type) else None
                 return (tuple(v for _, v in row.quantities), row.weekly_left)
 
             expected = self.read_stable(
                 read_row, self.tr('{material} quantities').format(material=self.material_label(material_type)))
+            if expected == 'absent':
+                self.log_info(f'{self.material_label(material_type)} row is absent on the cultivation page; skipped')
+                continue
             row = self.read_target_row(material_type)
             if row is None or (tuple(v for _, v in row.quantities), row.weekly_left) != expected:
                 raise CultivationError(
                     self.tr('{material} quantities changed. Stopped. Run the task again.').format(
                         material=self.material_label(material_type)))
-            if material_type == self.WEEKLY_MATERIAL and row.weekly_left is None:
+            needs_weekly = any(owned < required for _, (owned, required) in row.quantities)
+            if material_type == self.WEEKLY_MATERIAL and needs_weekly and row.weekly_left is None:
                 raise CultivationError(
                     self.tr('Weekly claims left for Skill Materials not recognized. Stopped. Check the cultivation target.'))
             rows.append(row)

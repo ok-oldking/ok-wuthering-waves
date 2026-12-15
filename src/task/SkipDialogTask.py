@@ -18,6 +18,8 @@ class AutoDialogTask(TriggerTask, SkipBaseTask):
     def run(self):
         if self.scene.in_team(self.in_team_and_world):
             return
+        if self.find_one('revive_confirm_hcenter_vcenter', threshold=0.8):
+            return
         if self.check_skip():
             return
         if self.skip_message():
