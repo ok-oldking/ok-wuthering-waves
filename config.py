@@ -166,7 +166,7 @@ cloud_config_option = ConfigOption('Cloud Game', {
         'options': ['1920x1080', '1600x900', '1280x720'],
     },
 }, config_description={
-    'Compat Mode': 'Limit cloud ESC presses to 3 per return to the main screen and 5 per 10 seconds.',
+    'Compat Mode': 'Limit cloud ESC presses to 5 per 10 seconds and 3 per 15 seconds while returning to the main screen.',
     'Screen Resolution': 'Browser viewport size. Restart OK-WW to apply.',
 })
 

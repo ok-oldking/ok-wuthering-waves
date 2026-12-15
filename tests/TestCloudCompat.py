@@ -104,6 +104,22 @@ class TestCloudCompat(unittest.TestCase):
             self.assertEqual(self.press.call_count, count)
             self.advance(10)
 
+    def test_long_load_does_not_disable_back_for_the_rest_of_login(self):
+        self.settings['Compat Mode'] = True
+        self.task.logged_in = False
+
+        def poll(predicate, **kwargs):
+            for _ in range(40):
+                if predicate():
+                    return True
+            return False
+
+        self.task.wait_until = poll
+        self.task.in_team_and_world.side_effect = lambda: self.press.call_count == 4
+        self.task.ensure_main()
+        self.assertGreaterEqual(self.clock.return_value, 15)
+        self.assertEqual(self.press.call_count, 4)
+
     def test_esc_disabled(self):
         self.settings['Compat Mode'] = True
         self.task.wait_until = lambda predicate, **kwargs: predicate() or predicate()

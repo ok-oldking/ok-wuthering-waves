@@ -45,7 +45,6 @@ BOOK_VISIBLE_ROWS = 4
 class BaseWWTask(BaseTask):
     map_zoomed = False
     _cloud_back_brake = None
-    _cloud_esc_used = 0
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -734,24 +733,20 @@ class BaseWWTask(BaseTask):
 
     def back(self, *args, after_sleep=0, returning_to_main=False, **kwargs):
         if cloud_compat.compat_enabled() and self.is_browser():
-            if returning_to_main and self._cloud_esc_used >= cloud_compat.ESC_GRACE:
-                self.sleep(0.5)
-                return False
             if self._cloud_back_brake is None:
                 self._cloud_back_brake = cloud_compat.BackBrake()
             brake = self._cloud_back_brake
-            if not brake.allow():
+            if not brake.allow(returning_to_main):
                 if not brake.warned:
                     self.log_warning(self.tr('Cloud ESC rate limit reached. Waiting before retrying.'))
                     brake.warned = True
                 self.sleep(0.5)
                 return False
-            if returning_to_main:
-                self._cloud_esc_used += 1
         return super().back(*args, after_sleep=after_sleep, **kwargs)
 
     def ensure_main(self, esc=True, time_out=30):
-        self._cloud_esc_used = 0
+        if getattr(self, '_cloud_back_brake', None):
+            self._cloud_back_brake.start_return()
         self.info_set('current task', f'wait main esc={esc}')
         self.login_screen_visible = False
         if not self.logged_in:

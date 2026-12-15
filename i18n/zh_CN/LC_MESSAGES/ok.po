@@ -2256,9 +2256,9 @@ msgid "Screen Resolution"
 msgstr "画面分辨率"
 
 msgid ""
-"Limit cloud ESC presses to 3 per return to the main screen and 5 per 10 "
-"seconds."
-msgstr "云游戏每次返回主界面最多按 3 次 ESC，10 秒内最多按 5 次。"
+"Limit cloud ESC presses to 5 per 10 seconds and 3 per 15 seconds while "
+"returning to the main screen."
+msgstr "云游戏每 10 秒最多按 5 次 ESC。返回主界面时，每 15 秒最多按 3 次。"
 
 msgid "Browser viewport size. Restart OK-WW to apply."
 msgstr "浏览器显示区域大小。重启 OK-WW 后生效。"

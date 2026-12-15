@@ -2205,9 +2205,9 @@ msgid "Screen Resolution"
 msgstr "画面解像度"
 
 msgid ""
-"Limit cloud ESC presses to 3 per return to the main screen and 5 per 10 "
-"seconds."
-msgstr "クラウドではメイン画面に戻る際の ESC 入力を 1 回の操作につき 3 回、10 秒間に 5 回までに制限します。"
+"Limit cloud ESC presses to 5 per 10 seconds and 3 per 15 seconds while "
+"returning to the main screen."
+msgstr "クラウドでの ESC 入力を 10 秒間に 5 回、メイン画面に戻る際は 15 秒間に 3 回までに制限します。"
 
 msgid "Browser viewport size. Restart OK-WW to apply."
 msgstr "ブラウザーの表示領域のサイズです。OK-WW を再起動すると反映されます。"
