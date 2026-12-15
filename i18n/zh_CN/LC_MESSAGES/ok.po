@@ -2245,3 +2245,23 @@ msgstr "兑换结果：{results}"
 
 msgid "Redemption code dialog did not open"
 msgstr "兑换码窗口未打开"
+
+msgid "Cloud Game"
+msgstr "云游戏"
+
+msgid "Compat Mode"
+msgstr "兼容模式"
+
+msgid "Screen Resolution"
+msgstr "画面分辨率"
+
+msgid ""
+"Limit cloud ESC presses to 5 per 10 seconds and 3 per 15 seconds while "
+"returning to the main screen."
+msgstr "云游戏每 10 秒最多按 5 次 ESC。返回主界面时，每 15 秒最多按 3 次。"
+
+msgid "Browser viewport size. Restart OK-WW to apply."
+msgstr "浏览器显示区域大小。重启 OK-WW 后生效。"
+
+msgid "Cloud ESC rate limit reached. Waiting before retrying."
+msgstr "云游戏 ESC 按键过于频繁，稍后重试。"

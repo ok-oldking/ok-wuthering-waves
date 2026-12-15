@@ -2322,3 +2322,23 @@ msgstr "兌換結果：{results}"
 
 msgid "Redemption code dialog did not open"
 msgstr "兌換碼視窗未開啟"
+
+msgid "Cloud Game"
+msgstr "雲端遊戲"
+
+msgid "Compat Mode"
+msgstr "相容模式"
+
+msgid "Screen Resolution"
+msgstr "畫面解析度"
+
+msgid ""
+"Limit cloud ESC presses to 5 per 10 seconds and 3 per 15 seconds while "
+"returning to the main screen."
+msgstr "雲端遊戲每 10 秒最多按 5 次 ESC。返回主畫面時，每 15 秒最多按 3 次。"
+
+msgid "Browser viewport size. Restart OK-WW to apply."
+msgstr "瀏覽器顯示區域大小。重新啟動 OK-WW 後生效。"
+
+msgid "Cloud ESC rate limit reached. Waiting before retrying."
+msgstr "雲端遊戲 ESC 按鍵過於頻繁，稍後重試。"
