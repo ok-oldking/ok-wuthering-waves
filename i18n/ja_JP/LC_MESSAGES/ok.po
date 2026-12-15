@@ -2194,3 +2194,23 @@ msgstr "交換結果：{results}"
 
 msgid "Redemption code dialog did not open"
 msgstr "交換コードの画面が開きませんでした"
+
+msgid "Cloud Game"
+msgstr "クラウドゲーム"
+
+msgid "Compat Mode"
+msgstr "互換モード"
+
+msgid "Screen Resolution"
+msgstr "画面解像度"
+
+msgid ""
+"Limit cloud ESC presses to 3 per return to the main screen and 5 per 10 "
+"seconds."
+msgstr "クラウドではメイン画面に戻る際の ESC 入力を 1 回の操作につき 3 回、10 秒間に 5 回までに制限します。"
+
+msgid "Browser viewport size. Restart OK-WW to apply."
+msgstr "ブラウザーの表示領域のサイズです。OK-WW を再起動すると反映されます。"
+
+msgid "Cloud ESC rate limit reached. Waiting before retrying."
+msgstr "クラウドでの ESC 入力が上限に達しました。しばらく待って再試行します。"

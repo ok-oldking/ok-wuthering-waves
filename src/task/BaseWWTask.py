@@ -11,6 +11,7 @@ from ok import CannotFindException
 from ok.core.events import communicate
 import cv2
 
+from src import cloud_compat
 from src.Labels import Labels
 from src.scene.WWScene import WWScene
 
@@ -41,17 +42,10 @@ BOOK_SCROLL_BOTTOM = 0.8806
 BOOK_VISIBLE_ROWS = 4
 
 
-def _is_cloud_device(task):
-    """Defensive browser check; also works when tests call methods on a stub."""
-    checker = getattr(task, 'is_browser', None)
-    try:
-        return bool(callable(checker) and checker())
-    except Exception:
-        return False
-
-
 class BaseWWTask(BaseTask):
     map_zoomed = False
+    _cloud_back_brake = None
+    _cloud_esc_used = 0
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -738,50 +732,26 @@ class BaseWWTask(BaseTask):
         self.click(cancel, after_sleep=2)
         return cancel
 
-    def back(self, *args, after_sleep=0, **kwargs):
-        """Cloud compat: rate-limit browser ESC presses from any caller.
-
-        The main-screen watchdog in ``is_main`` uses its own per-run
-        ``ESC_GRACE`` counter; this sliding-window brake covers all the other
-        callers on the cloud device. Upstream master has no cloud-recovery
-        fallback, so ESC is throttled, never disabled outright -- a real menu
-        or dialog can still be dismissed.
-        """
-        if _is_cloud_device(self):
-            compat = False
-            try:
-                from src import cloud_compat
-                compat = cloud_compat.compat_enabled()
-            except Exception:
-                pass
-            if compat:
-                brake = getattr(self, '_cloud_back_brake', None)
-                if brake is None:
-                    from src import cloud_compat
-                    brake = cloud_compat.BackBrake()
-                    self._cloud_back_brake = brake
-
-                def warn():
-                    self.log_warning(self.tr(
-                        'Cloud back pressed too often with no effect; ESC paused. '
-                        'Check the game screen or disable Compat Mode in Cloud Game settings.'))
-
-                if not brake.allow(warn=warn):
-                    return False
+    def back(self, *args, after_sleep=0, returning_to_main=False, **kwargs):
+        if cloud_compat.compat_enabled() and self.is_browser():
+            if returning_to_main and self._cloud_esc_used >= cloud_compat.ESC_GRACE:
+                self.sleep(0.5)
+                return False
+            if self._cloud_back_brake is None:
+                self._cloud_back_brake = cloud_compat.BackBrake()
+            brake = self._cloud_back_brake
+            if not brake.allow():
+                if not brake.warned:
+                    self.log_warning(self.tr('Cloud ESC rate limit reached. Waiting before retrying.'))
+                    brake.warned = True
+                self.sleep(0.5)
+                return False
+            if returning_to_main:
+                self._cloud_esc_used += 1
         return super().back(*args, after_sleep=after_sleep, **kwargs)
 
     def ensure_main(self, esc=True, time_out=30):
-        # Cloud compat mode: keep ESC enabled (upstream has no recovery chain
-        # to fall back on) but arm a per-run budget. is_main() spends one press
-        # per failed check and stops after ESC_GRACE, so a genuine menu/dialog
-        # can still be dismissed while an offset-template ESC storm is capped.
-        if esc and _is_cloud_device(self):
-            try:
-                from src import cloud_compat
-                if cloud_compat.compat_enabled():
-                    self._cloud_esc_used = 0
-            except Exception:
-                pass
+        self._cloud_esc_used = 0
         self.info_set('current task', f'wait main esc={esc}')
         self.login_screen_visible = False
         if not self.logged_in:
@@ -812,22 +782,8 @@ class BaseWWTask(BaseTask):
         if self.handle_cloud_disconnect():
             return self.in_team_and_world()
         if esc:
-            # Cloud compat: spend a limited ESC budget instead of pressing
-            # forever. Upstream has no cloud-recovery fallback, so ESC stays
-            # available for genuine menus/dialogs; after ESC_GRACE ineffective
-            # presses we stop and let the normal timeout handle it.
-            if _is_cloud_device(self):
-                try:
-                    from src import cloud_compat
-                    if cloud_compat.compat_enabled():
-                        used = getattr(self, '_cloud_esc_used', 0)
-                        if used >= cloud_compat.ESC_GRACE:
-                            return False
-                        self._cloud_esc_used = used + 1
-                except Exception:
-                    pass
             self.log_debug('main esc')
-            self.back(after_sleep=2)
+            self.back(after_sleep=2, returning_to_main=True)
             return False
 
     def find_cloud_disconnect(self):
