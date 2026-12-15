@@ -11,6 +11,7 @@ from ok import CannotFindException
 from ok.core.events import communicate
 import cv2
 
+from src import cloud_compat
 from src.Labels import Labels
 from src.scene.WWScene import WWScene
 
@@ -43,6 +44,7 @@ BOOK_VISIBLE_ROWS = 4
 
 class BaseWWTask(BaseTask):
     map_zoomed = False
+    _cloud_back_brake = None
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -729,7 +731,22 @@ class BaseWWTask(BaseTask):
         self.click(cancel, after_sleep=2)
         return cancel
 
+    def back(self, *args, after_sleep=0, returning_to_main=False, **kwargs):
+        if cloud_compat.compat_enabled() and self.is_browser():
+            if self._cloud_back_brake is None:
+                self._cloud_back_brake = cloud_compat.BackBrake()
+            brake = self._cloud_back_brake
+            if not brake.allow(returning_to_main):
+                if not brake.warned:
+                    self.log_warning(self.tr('Cloud ESC rate limit reached. Waiting before retrying.'))
+                    brake.warned = True
+                self.sleep(0.5)
+                return False
+        return super().back(*args, after_sleep=after_sleep, **kwargs)
+
     def ensure_main(self, esc=True, time_out=30):
+        if getattr(self, '_cloud_back_brake', None):
+            self._cloud_back_brake.start_return()
         self.info_set('current task', f'wait main esc={esc}')
         self.login_screen_visible = False
         if not self.logged_in:
@@ -761,7 +778,7 @@ class BaseWWTask(BaseTask):
             return self.in_team_and_world()
         if esc:
             self.log_debug('main esc')
-            self.back(after_sleep=2)
+            self.back(after_sleep=2, returning_to_main=True)
             return False
 
     def find_cloud_disconnect(self):

@@ -2166,3 +2166,29 @@ msgstr "Canje de códigos: {results}"
 
 msgid "Redemption code dialog did not open"
 msgstr "No se abrió la ventana de canje de códigos"
+
+msgid "Cloud Game"
+msgstr "Juego en la nube"
+
+msgid "Compat Mode"
+msgstr "Modo de compatibilidad"
+
+msgid "Screen Resolution"
+msgstr "Resolución de pantalla"
+
+msgid ""
+"Limit cloud ESC presses to 5 per 10 seconds and 3 per 15 seconds while "
+"returning to the main screen."
+msgstr ""
+"Limita las pulsaciones de ESC en la nube a 5 cada 10 segundos y a 3 cada 15 "
+"segundos al volver a la pantalla principal."
+
+msgid "Browser viewport size. Restart OK-WW to apply."
+msgstr ""
+"Tamaño del área visible del navegador. Reinicia OK-WW para aplicar el "
+"cambio."
+
+msgid "Cloud ESC rate limit reached. Waiting before retrying."
+msgstr ""
+"Se alcanzó el límite de pulsaciones de ESC en la nube. Se reintentará en "
+"breve."

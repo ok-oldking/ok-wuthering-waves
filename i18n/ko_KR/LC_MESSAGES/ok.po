@@ -2197,3 +2197,23 @@ msgstr "교환 결과: {results}"
 
 msgid "Redemption code dialog did not open"
 msgstr "교환 코드 창이 열리지 않았습니다"
+
+msgid "Cloud Game"
+msgstr "클라우드 게임"
+
+msgid "Compat Mode"
+msgstr "호환 모드"
+
+msgid "Screen Resolution"
+msgstr "화면 해상도"
+
+msgid ""
+"Limit cloud ESC presses to 5 per 10 seconds and 3 per 15 seconds while "
+"returning to the main screen."
+msgstr "클라우드에서 ESC 입력을 10초당 최대 5회, 메인 화면 복귀 시 15초당 최대 3회로 제한합니다."
+
+msgid "Browser viewport size. Restart OK-WW to apply."
+msgstr "브라우저 표시 영역 크기입니다. OK-WW를 다시 시작하면 적용됩니다."
+
+msgid "Cloud ESC rate limit reached. Waiting before retrying."
+msgstr "클라우드 ESC 입력 한도에 도달했습니다. 잠시 후 다시 시도합니다."
