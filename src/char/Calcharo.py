@@ -1,6 +1,7 @@
 import time
 
 from src.char.BaseChar import BaseChar, SwitchPriority
+from src.char.dynamic_rotation import burst_switch_priority, ready_teammate_for_handoff
 
 
 class Calcharo(BaseChar):
@@ -50,44 +51,10 @@ class Calcharo(BaseChar):
         return self._burst_switch_priority(base, current_char, has_intro, target_low_con)
 
     def _burst_switch_priority(self, base, current_char, has_intro, target_low_con):
-        # 반주 배분, 긴급 교체, 기존 복귀 우선순위는 그대로 보존한다.
-        if (base != SwitchPriority.NORMAL or has_intro or target_low_con
-                or current_char is None or current_char is self
-                or self.is_current_char or not self.task.use_liberation
-                or not self._liberation_available
-                or self.task._target_has_switch_cd(self)):
-            return base
-        # 힐러가 아직 버프를 제공하지 못했고 한동안 등장하지 않았다면
-        # 공통 선택기가 기존 지원 우선순위를 적용할 수 있게 한다.
-        for char in self.task.chars:
-            if (char is not None and char is not current_char and char.is_healer
-                    and not char.has_buff() and not char.healer_full_con_switch_locked()
-                    and not self.task._target_has_switch_cd(char)
-                    and self.time_elapsed_accounting_for_freeze(char.last_switch_in_time) >= 10.0):
-                return base
-        return SwitchPriority.HIGH + 5
+        return burst_switch_priority(self, base, current_char, has_intro, target_low_con)
 
     def _ready_teammate_for_handoff(self):
-        # 강제 대상 지정 없이 공통 선택기가 실제로 고른 대상만 확인한다.
-        if (not self.task.use_liberation or self.task.in_liberation
-                or not self.is_current_char or self.has_sub_dps_intro
-                or self.time_elapsed_accounting_for_freeze(self.last_perform) < 2.5
-                or self._r_ready() or self.get_current_con() >= 0.75
-                or self.resonance_available()):
-            return False
-        visible, index, _ = self.task.in_team()
-        if not visible or index != self.index:
-            return False
-        self.task.update_lib_portrait_icon()
-        target = self.task._choose_switch_target(self, False)
-        if (target is None or target is self or target.is_healer
-                or not (target.is_main_dps or target.is_sub_dps)
-                or not target._liberation_available
-                or target.healer_full_con_switch_locked()
-                or self.task._target_has_switch_cd(target) or target.wait_switch()):
-            return False
-        self.logger.info(f'{self}: 핵심 기술 대기 중 해방 준비 대상에게 교체 ({target})')
-        return True
+        return ready_teammate_for_handoff(self)
 
     def _attack(self, duration):
         self.check_combat()
