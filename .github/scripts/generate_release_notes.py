@@ -14,29 +14,30 @@ import yaml
 
 WARNING_TEXT = "**使用本工具存在封号风险。如果你不清楚自己在做什么，请不要使用。**"
 DEFAULT_REPOSITORY = "ok-oldking/ok-wuthering-waves"
-# The assets build.yml uploads: setups (git + pip) and full zips (package_update), named as
-# pyappify-action names them. Each row: (file, Chinese description, English description).
+# Each row lists a release asset and its Chinese and English descriptions.
 DOWNLOAD_ROWS = (
+    ("ok-ww-win32-China-setup-{version}-http-update.exe",
+     "**国内用户推荐。** 离线安装，无需 Git 和 pip。使用 Mirror 酱（需 CDK）或 GitHub 更新。",
+     "China offline installer. Get ZIP updates from MirrorChyan (CDK required) or GitHub without Git or pip."),
+    ("ok-ww-win32-Global-setup-{version}-http-update.exe",
+     "海外离线安装包，无需 Git 和 pip。通过 GitHub 更新。",
+     "**Recommended outside China.** Install offline and get ZIP updates from GitHub without Git or pip."),
     ("ok-ww-win32-China-setup-{version}.exe",
-     "**国内用户推荐。** 安装程序，正式版已签名。安装时用 git 下载代码、从国内镜像 pip 安装依赖；"
-     "之后在软件内用 git 更新，只下载改动的代码。",
-     "Installer for China, signed on stable releases. It downloads the code with git and installs "
-     "dependencies with pip from servers in China; later updates use git and download only changed code."),
+     "传统离线安装包，使用国内 Git 和 pip 源更新。",
+     "Classic offline installer for China. Uses Git and pip for updates."),
     ("ok-ww-win32-Global-setup-{version}.exe",
      "同上，代码和依赖从海外源下载。",
-     "**Recommended outside China.** The same, downloading from GitHub and PyPI."),
+     "Classic offline installer. Uses GitHub and PyPI for updates."),
     ("ok-ww-win32-online-setup-{version}.exe",
      "在线安装程序，体积小，安装时选择线路再下载。",
      "Small online installer: pick the region while installing."),
     ("ok-ww-win32-China-full-{tag}.zip",
-     "免安装完整包，解压后运行 `ok-ww.cmd`，不需要 git 和 pip。在软件内更新时只下载改动的文件"
-     "（Mirror酱 CDK 或 GitHub）。Mirror酱 和 ok-manager 分发的就是这个包。",
-     "Portable full package for China: unzip and run `ok-ww.cmd`, no git or pip needed. Updates in the "
-     "app download only the changed files, from MirrorChyan (with a CDK) or GitHub. MirrorChyan and "
-     "ok-manager distribute this package."),
+     "国内便携包，解压后运行 `ok-ww.exe` 或 `ok-ww.cmd`。支持 Mirror 酱（需 CDK）或 GitHub 更新。",
+     "China portable package. Extract and run `ok-ww.exe` or `ok-ww.cmd`. "
+     "Get updates from MirrorChyan (CDK required) or GitHub."),
     ("ok-ww-win32-Global-full-{tag}.zip",
      "同上，从 GitHub 更新。",
-     "The same for outside China; updates from GitHub."),
+     "Global portable package with GitHub updates."),
     ("ok-ww-win32-*-update.json",
      "软件检查更新时读取，无需下载。",
      "Read by the app when it checks for updates; no need to download."),

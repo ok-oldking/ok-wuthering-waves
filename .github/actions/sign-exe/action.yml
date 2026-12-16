@@ -1,0 +1,80 @@
+name: Sign a Windows executable
+description: Submit one release artifact to SignPath and verify the returned executable
+inputs:
+  file:
+    description: Exact path of the EXE
+    required: true
+  token:
+    description: SignPath API token
+    required: true
+  configuration:
+    description: SignPath artifact configuration
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: target
+      shell: pwsh
+      env:
+        EXE_PATH: ${{ inputs.file }}
+      run: |
+        $file = Get-Item -LiteralPath $env:EXE_PATH
+        "name=$($file.Name)" >> $env:GITHUB_OUTPUT
+    - id: upload
+      uses: actions/upload-artifact@v4
+      with:
+        name: signing-${{ github.run_attempt }}-${{ steps.target.outputs.name }}
+        path: ${{ inputs.file }}
+        if-no-files-found: error
+        compression-level: 0
+        retention-days: 1
+    - id: sign
+      uses: signpath/github-action-submit-signing-request@v2.2
+      with:
+        api-token: ${{ inputs.token }}
+        organization-id: '639bc6dd-9623-43cd-ac75-50a445898012'
+        project-slug: ok-wuthering-waves
+        signing-policy-slug: release-signing
+        artifact-configuration-slug: ${{ inputs.configuration }}
+        github-artifact-id: ${{ steps.upload.outputs.artifact-id }}
+        wait-for-completion: false
+    - name: Approve and verify the signed file
+      shell: pwsh
+      env:
+        SIGNING_REQUEST_ID: ${{ steps.sign.outputs.signing-request-id }}
+        SIGNPATH_API_TOKEN: ${{ inputs.token }}
+        EXE_PATH: ${{ inputs.file }}
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $file = Get-Item -LiteralPath $env:EXE_PATH
+        $id = [Guid]::Parse($env:SIGNING_REQUEST_ID)
+        $url = "https://app.signpath.io/API/v1/639bc6dd-9623-43cd-ac75-50a445898012/SigningRequests/$id"
+        $headers = @{ Authorization = "Bearer $env:SIGNPATH_API_TOKEN" }
+        $deadline = (Get-Date).AddMinutes(30)
+        $approved = $false
+        do {
+          $state = Invoke-RestMethod -Uri "$url/Status" -Headers $headers -MaximumRetryCount 4 -RetryIntervalSec 10
+          Write-Host "SignPath $($file.Name) $($state.status) ($($state.workflowStatus))"
+          if ($state.status -eq 'Completed') { break }
+          if ($state.isFinalStatus) { throw "Signing failed for $($file.Name) ($($state.status))" }
+          if ((Get-Date) -ge $deadline) { throw "Signing timed out for $($file.Name)" }
+          if (!$approved) {
+            try {
+              Invoke-RestMethod -Uri "$url/Approve" -Method Post -Headers $headers -ContentType application/json -Body '{}' | Out-Null
+              $approved = $true
+            } catch {
+              if ($_.Exception.Response.StatusCode.value__ -in 401,403) { throw }
+              # The request may still be in the initial validation stage.
+            }
+          }
+          Start-Sleep -Seconds 10
+        } while ($true)
+        $temp = Join-Path $env:RUNNER_TEMP "signed-$id"
+        Invoke-WebRequest -Uri "$url/SignedArtifact" -Headers $headers -OutFile "$temp.zip" -MaximumRetryCount 4 -RetryIntervalSec 10
+        Expand-Archive -LiteralPath "$temp.zip" -DestinationPath $temp
+        $signed = @(Get-ChildItem -LiteralPath $temp -File -Recurse -Filter '*.exe')
+        if ($signed.Count -ne 1 -or $signed[0].Name -ne $file.Name) { throw "Expected exactly one signed $($file.Name)" }
+        $signature = Get-AuthenticodeSignature -LiteralPath $signed[0].FullName
+        if ($signature.Status -ne 'Valid') { throw "Invalid Authenticode signature on $($file.Name) ($($signature.Status))" }
+        Copy-Item -LiteralPath $signed[0].FullName -Destination $file.FullName -Force
+        Write-Host "Verified $($file.Name) signed by $($signature.SignerCertificate.Subject)"

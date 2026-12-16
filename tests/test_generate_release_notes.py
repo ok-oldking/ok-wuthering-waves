@@ -49,6 +49,10 @@ class TestGenerateReleaseNotes(unittest.TestCase):
             notes,
         )
         self.assertIn("### Which file to download", notes)
+        for profile in ("China", "Global"):
+            for suffix in ("", "-http-update"):
+                self.assertIn(f"/v3.8.4/ok-ww-win32-{profile}-setup-3.8.4{suffix}.exe", notes)
+        self.assertIn("`ok-ww.exe`", notes)
         self.assertLess(notes.index("### Which file to download"), notes.index("### 其他下载源"))
         self.assertIn("### Install from source", notes)
 
