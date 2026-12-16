@@ -22,6 +22,7 @@ dependencies = [
 dev = [
     "polib",
     "pytest",
+    "PyYAML==6.0.3",
 ]
 docs = [
     "mkdocs-material>=9.5,<10",

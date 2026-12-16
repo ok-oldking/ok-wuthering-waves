@@ -10,6 +10,8 @@ import urllib.request
 from pathlib import Path
 from typing import Sequence
 
+import yaml
+
 WARNING_TEXT = "**使用本工具存在封号风险。如果你不清楚自己在做什么，请不要使用。**"
 DEFAULT_REPOSITORY = "ok-oldking/ok-wuthering-waves"
 # The assets build.yml uploads: setups (git + pip) and full zips (package_update), named as
@@ -74,11 +76,13 @@ def build_downloads_section(tag: str, repository: str = DEFAULT_REPOSITORY) -> s
     return "\n".join(zh) + "\n\n" + "\n".join(en)
 
 
-DOWNLOAD_MIRRORS_SECTION = (
-    "### 其他下载源 / Other download sources\n\n"
-    "* [百度网盘](https://pan.baidu.com/s/102Mh1djq2B1T-cIJhct9Gg?pwd=okww) 免费下载\n"
-    "* [夸克网盘](https://pan.quark.cn/s/80730a808d0e) 免费下载"
-)
+def build_mirrors_section() -> str:
+    path = Path(__file__).resolve().parents[2] / "netdisk_links.yml"
+    mirrors = yaml.safe_load(path.read_text(encoding="utf-8"))["mirrors"]
+    links = [f"* [{link['label']}]({link['url']}) 免费下载" for link in mirrors]
+    return "### 其他下载源 / Other download sources\n\n" + "\n".join(links)
+
+
 INSTALL_FROM_SOURCE_SECTION = (
     "### Install from source\n\n"
     "See the [source installation guide]"
@@ -243,7 +247,7 @@ def build_release_notes(
 
     sections.append(OK_MANAGER_SECTION)
     sections.append(build_downloads_section(tag, repository))
-    sections.append(DOWNLOAD_MIRRORS_SECTION)
+    sections.append(build_mirrors_section())
     sections.append(INSTALL_FROM_SOURCE_SECTION)
     return "\n\n".join(sections) + "\n"
 

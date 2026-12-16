@@ -3,6 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT_PATH = ROOT / ".github" / "scripts" / "generate_release_notes.py"
 
@@ -49,6 +51,16 @@ class TestGenerateReleaseNotes(unittest.TestCase):
         self.assertIn("### Which file to download", notes)
         self.assertLess(notes.index("### Which file to download"), notes.index("### 其他下载源"))
         self.assertIn("### Install from source", notes)
+
+    def test_netdisk_links_match_readme_and_release_notes(self):
+        mirrors = yaml.safe_load((ROOT / "netdisk_links.yml").read_text(encoding="utf-8"))["mirrors"]
+        self.assertTrue(mirrors)
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        notes = mod.build_release_notes("v3.8.30", ROOT / "CHANGELOG.md", ROOT / "CHANGELOG.zh-CN.md")
+        for mirror in mirrors:
+            link = f"[{mirror['label']}]({mirror['url']})"
+            self.assertIn(link, readme)
+            self.assertIn(link, notes)
 
     def test_downloads_section_links_each_file_of_the_tag(self):
         section = mod.build_downloads_section("v3.8.24-beta.1", "owner/repo")
