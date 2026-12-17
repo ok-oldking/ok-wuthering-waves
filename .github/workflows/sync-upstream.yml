@@ -20,5 +20,5 @@ jobs:
     steps:
       - name: 同步上游 master
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN || github.token }}
         run: gh api --method POST "repos/$GITHUB_REPOSITORY/merge-upstream" -f branch=master
