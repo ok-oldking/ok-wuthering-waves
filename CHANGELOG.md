@@ -2,6 +2,9 @@
 
 Release history starts at v3.0.0.
 
+## v3.8.32 (2026-12-18)
+- When the game uses Traditional Chinese, automatic login now recognizes the “點擊連線” prompt even when OCR converts it to “点击联线”.
+
 ## v3.8.31 (2026-12-16)
 - Added offline installers ending in `-http-update.exe`. They update from ZIP packages without Git or pip. The original installers remain available.
 - Portable packages now include `ok-ww.exe` alongside `ok-ww.cmd`. Users upgrading a CMD-only copy can run the CMD once to add the EXE.
