@@ -9,23 +9,24 @@ requires-python = ">=3.11"
 dependencies = [
     "dulwich==1.2.21",
     "mcp==2.3.0",
-    "ok-script[ocr,qt]==3.0.27b2",
+    "ok-script[ocr,qt]==3.0.27",
     "ok-pyside-minimal==6.12.0.post2",
     "onnxocr-ppocrv6>=0.0.1",
     "ok-opencv-minimal==5.1.0.95",
     "OpenCC==1.2.0",
     "openvino-minimal==2026.5.1",
-    "pyappify[standalone]>=1.0.28"
+    "pyappify[standalone]==1.0.29"
 ]
 
 [project.optional-dependencies]
 dev = [
     "polib",
     "pytest",
+    "PyYAML==6.0.3",
 ]
 docs = [
     "mkdocs-material>=9.5,<10",
 ]
 web-test = [
-    "ok-script==3.0.27b2",
+    "ok-script==3.0.27",
 ]

@@ -2,6 +2,12 @@
 
 Release history starts at v3.0.0.
 
+## v3.8.31 (2026-12-16)
+- Added offline installers ending in `-http-update.exe`. They update from ZIP packages without Git or pip. The original installers remain available.
+- Portable packages now include `ok-ww.exe` alongside `ok-ww.cmd`. Users upgrading a CMD-only copy can run the CMD once to add the EXE.
+- Cloud browser play now supports 1080p, 900p and 720p. Optional compatibility mode limits repeated Esc presses while recovering from menus.
+- Account switching now checks for the Connect prompt before clicking and dismisses monthly card and reward popups that can block logout.
+
 ## v3.8.30 (2026-12-13)
 - Updated ok-script to 3.0.27b2. In a Windows child session the game is no longer pulled to the front every half second; it comes forward only when a task clicks or presses a key, so you can use OK-WW's own window while it waits for triggers or watches the screen.
 
