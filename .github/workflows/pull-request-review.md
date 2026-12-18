@@ -18,8 +18,8 @@ engine:
   version: "1.0.94"
 model: claude-sonnet-5.5
 
-# The pinned AWF catalog predates Sonnet 5.5. Supply its published per-MTok
-# prices so credit accounting does not fail with missing_model_pricing (#1769).
+# Keep explicit pricing for the pinned AWF catalog (#1769). Its provider
+# overlay expects USD per token and multiplies by 1,000,000 internally (#1924).
 # https://platform.claude.com/docs/en/models/sonnet-5-5/overview
 models:
   providers:
@@ -27,10 +27,10 @@ models:
       models:
         claude-sonnet-5.5:
           cost:
-            input: "2e0"
-            output: "1e1"
-            cache_read: "1e-1"
-            cache_write: "2.5e0"
+            input: "2e-6"
+            output: "1e-5"
+            cache_read: "1e-7"
+            cache_write: "2.5e-6"
 
 sandbox:
   agent:
