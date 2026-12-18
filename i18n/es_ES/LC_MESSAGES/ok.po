@@ -2192,3 +2192,14 @@ msgid "Cloud ESC rate limit reached. Waiting before retrying."
 msgstr ""
 "Se alcanzó el límite de pulsaciones de ESC en la nube. Se reintentará en "
 "breve."
+
+msgid "Nightmare Nest retry limit reached. Skipping this nest for this run."
+msgstr ""
+"Se alcanzó el límite de reintentos. Se omitirá este nido de pesadilla en "
+"esta ejecución."
+
+msgid "Enable Cloud Game"
+msgstr "Activar el juego en la nube"
+
+msgid "Turn off to remove the browser from the device list. Restart OK-WW to apply."
+msgstr "Desactiva esta opción para quitar el navegador de la lista de dispositivos. Reinicia OK-WW para aplicar el cambio."

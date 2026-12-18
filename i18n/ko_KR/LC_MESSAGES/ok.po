@@ -2217,3 +2217,12 @@ msgstr "브라우저 표시 영역 크기입니다. OK-WW를 다시 시작하면
 
 msgid "Cloud ESC rate limit reached. Waiting before retrying."
 msgstr "클라우드 ESC 입력 한도에 도달했습니다. 잠시 후 다시 시도합니다."
+
+msgid "Nightmare Nest retry limit reached. Skipping this nest for this run."
+msgstr "악몽의 둥지 재시도 횟수를 초과했습니다. 이번에는 이 둥지를 건너뜁니다."
+
+msgid "Enable Cloud Game"
+msgstr "클라우드 게임 사용"
+
+msgid "Turn off to remove the browser from the device list. Restart OK-WW to apply."
+msgstr "끄면 기기 목록에서 브라우저가 사라집니다. 변경 사항을 적용하려면 OK-WW를 다시 시작하세요."

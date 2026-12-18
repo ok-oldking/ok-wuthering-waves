@@ -13,35 +13,31 @@ inputs:
 runs:
   using: composite
   steps:
-    - id: target
+    - id: submit
+      uses: ./.github/actions/submit-exe
+      continue-on-error: true
+      with:
+        file: ${{ inputs.file }}
+        token: ${{ inputs.token }}
+        configuration: ${{ inputs.configuration }}
+        attempt: '1'
+    # Retry only submission failures. Never resubmit a known request or retry a rejection.
+    - name: Wait before uploading a fresh artifact
+      if: steps.submit.outcome == 'failure' && !steps.submit.outputs.request-id
       shell: pwsh
-      env:
-        EXE_PATH: ${{ inputs.file }}
-      run: |
-        $file = Get-Item -LiteralPath $env:EXE_PATH
-        "name=$($file.Name)" >> $env:GITHUB_OUTPUT
-    - id: upload
-      uses: actions/upload-artifact@v4
+      run: Start-Sleep -Seconds 20
+    - id: retry
+      if: steps.submit.outcome == 'failure' && !steps.submit.outputs.request-id
+      uses: ./.github/actions/submit-exe
       with:
-        name: signing-${{ github.run_attempt }}-${{ steps.target.outputs.name }}
-        path: ${{ inputs.file }}
-        if-no-files-found: error
-        compression-level: 0
-        retention-days: 1
-    - id: sign
-      uses: signpath/github-action-submit-signing-request@v2.2
-      with:
-        api-token: ${{ inputs.token }}
-        organization-id: '639bc6dd-9623-43cd-ac75-50a445898012'
-        project-slug: ok-wuthering-waves
-        signing-policy-slug: release-signing
-        artifact-configuration-slug: ${{ inputs.configuration }}
-        github-artifact-id: ${{ steps.upload.outputs.artifact-id }}
-        wait-for-completion: false
+        file: ${{ inputs.file }}
+        token: ${{ inputs.token }}
+        configuration: ${{ inputs.configuration }}
+        attempt: '2'
     - name: Approve and verify the signed file
       shell: pwsh
       env:
-        SIGNING_REQUEST_ID: ${{ steps.sign.outputs.signing-request-id }}
+        SIGNING_REQUEST_ID: ${{ (steps.submit.outcome == 'success' && steps.submit.outputs.request-id) || steps.retry.outputs.request-id }}
         SIGNPATH_API_TOKEN: ${{ inputs.token }}
         EXE_PATH: ${{ inputs.file }}
       run: |

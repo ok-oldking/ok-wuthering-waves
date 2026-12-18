@@ -21,8 +21,13 @@ def compat_enabled():
     return _settings().get('Compat Mode') is True
 
 
-def apply_resolution(browser):
-    resolution = RESOLUTIONS.get(_settings().get('Screen Resolution'))
+def apply_browser_settings(browser):
+    settings = _settings()
+    if settings.get('Enable Cloud Game') is False:
+        # DeviceManager already holds this dictionary when Globals runs, before discovery.
+        browser.clear()
+        return
+    resolution = RESOLUTIONS.get(settings.get('Screen Resolution'))
     if resolution:
         browser['resolution'] = resolution
 
