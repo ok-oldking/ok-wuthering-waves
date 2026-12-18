@@ -1104,7 +1104,7 @@ class BaseWWTask(BaseTask):
             raise Exception(self.tr('unknown_lang {name}').format(name=name))
         self.click_relative(x, y, after_sleep=after_sleep, name=name)
 
-    def openF2Book(self, feature="gray_book_all_monsters"):
+    def openF2Book(self, feature="gray_book_all_monsters", *, select_tab=True):
         if hasattr(self, 'reset_to_false'):
             self.reset_to_false('opening book')
         self.ensure_main()
@@ -1126,7 +1126,8 @@ class BaseWWTask(BaseTask):
             self.log_error(self.tr("can't find gray_book_boss, make sure f2 is the hotkey for book"), notify=True)
             raise Exception(self.tr("can't find gray_book_boss, make sure f2 is the hotkey for book"))
         self.sleep(2)
-        self.click_box(gray_book_boss, after_sleep=1.5)
+        if select_tab:
+            self.click_box(gray_book_boss, after_sleep=1.5)
         return gray_book_boss
 
     def click_traval_button(self):

@@ -2214,3 +2214,12 @@ msgstr "ブラウザーの表示領域のサイズです。OK-WW を再起動す
 
 msgid "Cloud ESC rate limit reached. Waiting before retrying."
 msgstr "クラウドでの ESC 入力が上限に達しました。しばらく待って再試行します。"
+
+msgid "Nightmare Nest retry limit reached. Skipping this nest for this run."
+msgstr "悪夢の巣の再試行回数が上限に達しました。今回はこの巣をスキップします。"
+
+msgid "Enable Cloud Game"
+msgstr "クラウドゲームを有効にする"
+
+msgid "Turn off to remove the browser from the device list. Restart OK-WW to apply."
+msgstr "オフにするとデバイス一覧からブラウザーが削除されます。設定を反映するには OK-WW を再起動してください。"

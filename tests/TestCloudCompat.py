@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from ok import og
+from ok.device.DeviceManager import DeviceManager
 
 from config import config, cloud_config_option
 from src import cloud_compat
@@ -44,6 +45,42 @@ class TestCloudCompat(unittest.TestCase):
         for _ in range(7):
             self.task.back()
         self.assertEqual(self.press.call_count, 7)
+
+    def test_cloud_opt_out_removes_browser_even_if_previously_selected(self):
+        manager = DeviceManager.__new__(DeviceManager)
+        manager.browser_config = self.config['browser']
+        manager.config = {'preferred': 'browser'}
+        manager.device_dict = {'pc': {'imei': 'pc', 'device': 'windows', 'connected': False}}
+        manager.start = Mock()
+        self.settings['Enable Cloud Game'] = False
+        Globals(None)
+        with patch('ok.device.DeviceManager.windows_graphics_available', return_value=True):
+            manager.update_browser_device()
+        manager.do_start(notify=False)
+        self.assertEqual(['pc'], list(manager.device_dict))
+        self.assertEqual('pc', manager.config['preferred'])
+        self.assertEqual(self.config['windows'], config['windows'])
+
+    def test_existing_cloud_settings_keep_browser_available(self):
+        self.assertTrue(self.settings.pop('Enable Cloud Game'))
+        Globals(None)
+        self.assertEqual(self.config['browser']['url'], config['browser']['url'])
+
+    def test_lost_pc_window_on_startup_prefers_pc_unless_browser_connected(self):
+        for order in (('browser', 'pc'), ('pc', 'browser')):
+            for connected in (False, True):
+                with self.subTest(order=order, connected=connected):
+                    manager = DeviceManager.__new__(DeviceManager)
+                    manager.config = {'preferred': 'pc_123'}
+                    manager.device_dict = {
+                        key: {'imei': key, 'device': 'windows' if key == 'pc' else key,
+                              'connected': key == 'browser' and connected}
+                        for key in order
+                    }
+                    manager.start = Mock()
+                    manager.do_start(notify=False)
+                    manager.start.assert_called_once()
+                    self.assertEqual('browser' if connected else 'pc', manager.config['preferred'])
 
     def test_resolution_before_device_discovery_preserves_pc_checks(self):
         self.device.return_value = None

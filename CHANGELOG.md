@@ -2,6 +2,12 @@
 
 Release history starts at v3.0.0.
 
+## v3.8.33 (2026-12-18)
+- After revival, OK-WW waits for the open world before looking for a healing waypoint. If the map does not appear, it retries from the Guidebook once.
+- Nightmare Nest now limits repeated fights after pickup, return teleports and visits with zero progress. Stalled nests are skipped for the rest of the run.
+- If the selected PC window disappears and no device is connected, OK-WW keeps PC selected. To hide the browser, turn off “Enable Cloud Game” in Cloud Game settings and restart OK-WW.
+- When the game uses Traditional Chinese, automatic login now recognizes the “點擊連線” prompt even when OCR converts it to “点击联线”.
+
 ## v3.8.32 (2026-12-18)
 - When the game uses Traditional Chinese, automatic login now recognizes the “點擊連線” prompt even when OCR converts it to “点击联线”.
 

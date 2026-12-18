@@ -2342,3 +2342,12 @@ msgstr "瀏覽器顯示區域大小。重新啟動 OK-WW 後生效。"
 
 msgid "Cloud ESC rate limit reached. Waiting before retrying."
 msgstr "雲端遊戲 ESC 按鍵過於頻繁，稍後重試。"
+
+msgid "Nightmare Nest retry limit reached. Skipping this nest for this run."
+msgstr "夢魘巢穴重試次數已達上限，本次跳過該巢穴。"
+
+msgid "Enable Cloud Game"
+msgstr "啟用雲端遊戲"
+
+msgid "Turn off to remove the browser from the device list. Restart OK-WW to apply."
+msgstr "關閉後，裝置清單將不再顯示瀏覽器。重新啟動 OK-WW 後生效。"

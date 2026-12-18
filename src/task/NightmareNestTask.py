@@ -21,6 +21,11 @@ class NestTarget:
 
 class NightmareNestTask(WWOneTimeTask, BaseCombatTask):
     max_nest_deaths = 3
+    max_entry_interactions = 5
+    max_zero_progress_visits = 3
+    max_pickup_teleports = 3
+    # Allow a separate fight for every enemy in the largest supported nest.
+    max_combat_rounds = 48
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -99,13 +104,20 @@ class NightmareNestTask(WWOneTimeTask, BaseCombatTask):
             if not self._travel_to_nest_or_skip(nest):
                 return
             self.sleep(1)
-            while self.find_f_with_text():
+            for _ in range(self.max_entry_interactions):
+                if not self.find_f_with_text():
+                    break
                 self.send_key('f', after_sleep=1)
                 self.wait_in_team_and_world(time_out=40, raise_if_not_found=False)
+            else:
+                if self.find_f_with_text():
+                    self._skip_stalled_nest(nest)
+                    return
             self.sleep(2)
             self.run_until(self.in_combat, 'w', time_out=10, running=False, target=True)
         wait_combat_time = 10
-        while True:
+        pickup_teleports = 0
+        for _ in range(self.max_combat_rounds):
             try:
                 need_find = self.combat_once(wait_combat_time=wait_combat_time, target=True,
                                              raise_if_not_found=False)
@@ -131,6 +143,10 @@ class NightmareNestTask(WWOneTimeTask, BaseCombatTask):
                     dropped = self.yolo_find_echo(turn=True, use_color=False, time_out=30)[0]
                     logger.info(f'farm echo yolo find {dropped}')
                     if not dropped and not is_team:
+                        if pickup_teleports >= self.max_pickup_teleports:
+                            self._skip_stalled_nest(nest)
+                            return
+                        pickup_teleports += 1
                         # 保底：没有收取到声骸时，重新打开图鉴传送回当前聚落（传送点面朝金色声骸群），再搜索一次
                         self.log_info(self.tr('no echo collected, re-teleport to current nest as fallback'))
                         self.ensure_main(time_out=30)
@@ -156,10 +172,17 @@ class NightmareNestTask(WWOneTimeTask, BaseCombatTask):
                 break
             self.log_info(self.tr('nightmare nest: combat detected after pickup'))
             wait_combat_time = 1
+        else:
+            self._skip_stalled_nest(nest)
         # 与刷全部一致：退本后再结束 combat_nest，避免还在巢穴内回 Daily/开书
         if is_team:
             self.esc_world_confirm()
         self.sleep(1)
+
+    def _skip_stalled_nest(self, nest):
+        if isinstance(nest, NestTarget):
+            self._unreachable_nests.add(nest.cache_key)
+        self.log_info(self.tr('Nightmare Nest retry limit reached. Skipping this nest for this run.'), notify=True)
 
     def _should_continue_combat_after_pickup(self):
         return not self._capture_mode and self.wait_combat(
@@ -204,6 +227,7 @@ class NightmareNestTask(WWOneTimeTask, BaseCombatTask):
             self.queues.pop(0)
 
     def _init_queue(self):
+        self._nest_visits = {}
         quests = self.config.get('Which to Farm') or ['Nightmare Purification', 'Tacet Discord Nest']
         actions = []
         if 'Tacet Discord Nest' in quests:
@@ -241,6 +265,13 @@ class NightmareNestTask(WWOneTimeTask, BaseCombatTask):
                     if cache_key in self._unreachable_nests:
                         self.log_info(self.tr('skip cached unreachable nightmare nest: {cache_key}').format(cache_key=cache_key))
                         continue
+                    # A missed fight can return to the book with the same 0/N row
+                    # still eligible and fresh combat/pickup retries.
+                    visits = self._nest_visits.get(cache_key, 0)
+                    if visits >= self.max_zero_progress_visits:
+                        self._skip_stalled_nest(NestTarget(count_box, cache_key))
+                        continue
+                    self._nest_visits[cache_key] = visits + 1
                     self.log_info(self.tr('{count_box} is not complete').format(count_box=count_box))
                     count_box.x = self.width_of_screen(0.9)
                     count_box.y -= count_box.height * 0.9
