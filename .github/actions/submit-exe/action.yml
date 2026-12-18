@@ -1,0 +1,63 @@
+name: Submit a Windows executable for signing
+description: Upload a single executable and return its SignPath request ID
+inputs:
+  file:
+    description: Exact path of the EXE
+    required: true
+  token:
+    description: SignPath API token
+    required: true
+  configuration:
+    description: SignPath artifact configuration
+    required: true
+  attempt:
+    description: Submission attempt within the current workflow run
+    required: true
+outputs:
+  request-id:
+    description: SignPath signing request ID
+    value: ${{ steps.sign.outputs.signing-request-id }}
+runs:
+  using: composite
+  steps:
+    - id: target
+      shell: pwsh
+      env:
+        EXE_PATH: ${{ inputs.file }}
+      run: |
+        $file = Get-Item -LiteralPath $env:EXE_PATH
+        "name=$($file.Name)" >> $env:GITHUB_OUTPUT
+    - id: upload
+      uses: actions/upload-artifact@v4
+      with:
+        name: signing-${{ github.run_attempt }}-${{ inputs.attempt }}-${{ steps.target.outputs.name }}
+        path: ${{ inputs.file }}
+        if-no-files-found: error
+        compression-level: 0
+        retention-days: 1
+    - name: Wait for GitHub to expose the signing artifact
+      shell: pwsh
+      env:
+        GH_TOKEN: ${{ github.token }}
+        ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
+        ARTIFACT_NAME: signing-${{ github.run_attempt }}-${{ inputs.attempt }}-${{ steps.target.outputs.name }}
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $uri = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/actions/artifacts/$env:ARTIFACT_ID"
+        $artifact = Invoke-RestMethod -Uri $uri -Headers @{ Authorization = "Bearer $env:GH_TOKEN" } -MaximumRetryCount 6 -RetryIntervalSec 5
+        if ($artifact.expired -or $artifact.name -cne $env:ARTIFACT_NAME -or
+            $artifact.workflow_run.id -ne $env:GITHUB_RUN_ID -or $artifact.id -ne $env:ARTIFACT_ID) {
+          throw 'Unexpected signing artifact or workflow run'
+        }
+    # Use the GitHub Actions connector. The v3 pipeline connector requires
+    # a separate SignPath GitHub App installation for this repository.
+    - id: sign
+      uses: signpath/github-action-submit-signing-request@c92b958760219087e01f8d67a1669ed57afe2627 # v2.3
+      with:
+        api-token: ${{ inputs.token }}
+        organization-id: '639bc6dd-9623-43cd-ac75-50a445898012'
+        project-slug: ok-wuthering-waves
+        signing-policy-slug: release-signing
+        artifact-configuration-slug: ${{ inputs.configuration }}
+        github-artifact-id: ${{ steps.upload.outputs.artifact-id }}
+        wait-for-completion: false
