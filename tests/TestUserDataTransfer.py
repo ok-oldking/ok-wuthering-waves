@@ -97,5 +97,36 @@ class UserDataTransferTest(unittest.TestCase):
             udt.inspect_archive(archive)
 
 
+    def test_import_survives_locked_files(self):
+        """A running browser locks Cookies/Sessions; a locked file must not
+        abort the whole import (configs must still be restored)."""
+        from unittest.mock import patch
+        archive = self.working.parent / 'locked.zip'
+        # Include login state so cache/playwright is in the archive.
+        udt.export_config(self.working, archive, include_login=True)
+        (self.working / 'configs' / 'MultiAccountConfig.json').write_text(
+            '{"accounts": ["CHANGED"]}', encoding='utf-8')
+
+        real_copy2 = udt.shutil.copy2
+
+        def flaky(src, dst, *a, **kw):
+            if 'playwright' in str(src).replace('\\', '/'):
+                err = OSError('locked')
+                err.strerror = 'file in use'
+                raise err
+            return real_copy2(src, dst, *a, **kw)
+
+        with patch.object(udt.shutil, 'copy2', side_effect=flaky):
+            result = udt.import_config(self.working, archive)
+
+        self.assertEqual(
+            (self.working / 'configs' / 'MultiAccountConfig.json').read_text(encoding='utf-8'),
+            '{"accounts": []}',
+        )
+        self.assertGreater(result['files'], 0)
+        self.assertTrue(result['skipped'])
+        self.assertTrue(any('playwright' in s for s in result['skipped']))
+
+
 if __name__ == '__main__':
     unittest.main()
