@@ -240,6 +240,70 @@ class TestCultivationTask(unittest.TestCase):
 
         self.task.click.assert_not_called()
 
+    def prepare_weekly_entry(self, weekly=3):
+        self.task.teleport_timeout = 100
+        self.task.read_target_row = Mock(return_value=MaterialRow('技能升级材料', 0.32, [], weekly))
+        self.task.find_one = Mock(return_value=None)
+        self.task.wait_feature = Mock(return_value=True)
+        self.task.click_team_challenge = Mock()
+        self.task.wait_in_team_and_world = Mock()
+        self.task.claim_reward = Mock()
+        self.task.goals = [MaterialGoal('忆中沉金', 12, 26, '技能升级材料', 3)]
+        del self.task.enter_challenge
+        return Box(1700, 330, 60, 25, name='直接挑战')
+
+    def test_shifted_weekly_row_opens_detail_then_team(self):
+        button = self.prepare_weekly_entry()
+        solo = Box(1520, 980, 60, 25, name='单人挑战')
+        self.task.ocr.side_effect = [[button], [solo]]
+        self.task.enter_challenge('技能升级材料')
+        _, top, _, bottom = self.task.ocr.call_args_list[0].args
+        self.assertLess(top, 0.32)
+        self.assertLess(bottom, 0.5)
+        self.assertEqual([call(button, after_sleep=1), call(solo, after_sleep=1)], self.task.click.call_args_list)
+        self.task.click_team_challenge.assert_called_once()
+
+    def test_detail_without_team_stops_after_one_solo_click(self):
+        button = self.prepare_weekly_entry()
+        solo = Box(1520, 980, 60, 25, name='单人挑战')
+        self.task.ocr.side_effect = [[button], [solo]]
+        self.task.wait_feature.return_value = None
+        with self.assertRaises(CultivationError):
+            self.task.farm(71)
+        self.assertEqual([call(button, after_sleep=1), call(solo, after_sleep=1)], self.task.click.call_args_list)
+        self.task.click_team_challenge.assert_not_called()
+        self.task.claim_reward.assert_not_called()
+
+    def test_direct_team_does_not_click_solo(self):
+        button = self.prepare_weekly_entry()
+        self.task.find_one.return_value = True
+        self.task.ocr.return_value = [button]
+        self.task.enter_challenge('技能升级材料')
+        self.task.click.assert_called_once_with(button, after_sleep=1)
+        self.task.click_team_challenge.assert_called_once()
+
+    def test_map_or_unknown_page_stops_before_combat_or_claim(self):
+        button = self.prepare_weekly_entry()
+        for labels in (['切换地图'], [], ['单人挑战', '单人挑战']):
+            with self.subTest(labels=labels):
+                self.task.click.reset_mock()
+                self.task.ocr.side_effect = [[button], [Box(0, 0, 60, 25, name=text) for text in labels]]
+                with self.assertRaises(CultivationError):
+                    self.task.farm(71)
+                self.task.click.assert_called_once_with(button, after_sleep=1)
+                self.task.click_team_challenge.assert_not_called()
+                self.task.claim_reward.assert_not_called()
+                self.task.combat_once.assert_not_called()
+
+    def test_weekly_entry_rechecks_quota_and_requires_unique_row_button(self):
+        button = self.prepare_weekly_entry()
+        for quota, buttons in ((None, [button]), (0, [button]), (3, []), (3, [button, button])):
+            self.task.read_target_row.return_value.weekly_left = quota
+            self.task.ocr.return_value = buttons
+            with self.assertRaises(CultivationError):
+                self.task.enter_challenge('技能升级材料')
+        self.task.click.assert_not_called()
+
     def test_read_goals_skips_disabled_material_row(self):
         self.task.config['Skill Materials'] = False
         rows = {'共鸣者突破材料': MaterialRow(
@@ -432,6 +496,16 @@ class TestDailyCultivationTarget(unittest.TestCase):
         with patch.object(WWOneTimeTask, 'run', lambda self: None), \
                 patch('src.task.DailyTask.DailyTask.logged_in', new_callable=PropertyMock, create=True):
             daily.run()
+
+    def test_skipped_pass_still_runs_remaining_tasks_and_reports_skip(self):
+        daily, _, _, _ = self.make_daily()
+        daily.claim_battle_pass.return_value = False
+        daily.log_warning = Mock()
+        self.run_daily(daily)
+        daily.run_additional_tasks.assert_called_once()
+        daily.log_warning.assert_called_once()
+        self.assertIn('skipped', daily.log_warning.call_args.args[0])
+        self.assertNotIn(call('Daily Task Completed', notify=True), daily.log_info.call_args_list)
 
     def test_daily_runs_cultivation_and_skips_separate_daily_echo_nest(self):
         daily, cultivation, tacet, nightmare = self.make_daily(used=30)

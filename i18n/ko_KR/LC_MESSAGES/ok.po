@@ -2226,3 +2226,24 @@ msgstr "클라우드 게임 사용"
 
 msgid "Turn off to remove the browser from the device list. Restart OK-WW to apply."
 msgstr "끄면 기기 목록에서 브라우저가 사라집니다. 변경 사항을 적용하려면 OK-WW를 다시 시작하세요."
+
+msgid "Alternate Substats"
+msgstr "대체 부옵션"
+
+msgid "Optional second group. Either group must meet the same rules on its own."
+msgstr "선택 사항인 두 번째 그룹입니다. 두 그룹 중 하나가 같은 조건을 단독으로 충족하면 보관합니다."
+
+msgid "The map opened instead of the challenge. Check the cultivation target."
+msgstr "도전 화면 대신 지도가 열렸습니다. 육성 목표를 확인하세요."
+
+msgid "Battle Pass page not detected. Skipping rewards."
+msgstr "선약 방송국 화면을 확인할 수 없어 보상 수령을 건너뜁니다."
+
+msgid "Daily tasks finished. Battle Pass rewards skipped because the page was not detected."
+msgstr "일일 임무가 끝났습니다. 선약 방송국 화면을 확인할 수 없어 보상 수령을 건너뛰었습니다."
+
+msgid "Could not verify the Rechallenge button. Stopped."
+msgstr "재도전 버튼을 확인할 수 없어 중지했습니다."
+
+msgid "Rechallenge did not finish loading. Stopped."
+msgstr "재도전 로딩이 완료되지 않아 중지했습니다."

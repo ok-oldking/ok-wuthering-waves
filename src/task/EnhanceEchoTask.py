@@ -35,6 +35,7 @@ class EnhanceEchoTask(BaseWWTask, FindFeature):
             '有效词条>=': 3,
             '第一条必须为有效词条': True,
             '有效词条': ['暴击', '暴击伤害', '攻击百分比'],
+            'Alternate Substats': [],
             'Pause after Success': True,
         })
         self.config_type["有效词条"] = {'type': "multi_selection",
@@ -43,7 +44,11 @@ class EnhanceEchoTask(BaseWWTask, FindFeature):
                                                     '共鸣效率', '普攻伤害加成',
                                                     '重击伤害加成', '共鸣解放伤害加成',
                                                     '共鸣技能伤害加成']}
+        self.config_type['Alternate Substats'] = {
+            'type': 'multi_selection', 'options': list(self.config_type['有效词条']['options']),
+        }
         self.config_description = {
+            'Alternate Substats': 'Optional second group. Either group must meet the same rules on its own.',
             '必须有双爆': '如果开启，声骸最终必须同时拥有暴击和暴击伤害。如果剩余孔位不足以凑齐双爆，则丢弃',
             '双爆出现之前必须全有效词条': '开启后，在暴击或暴击伤害词条出现之前，前面的所有词条必须都在有效词条列表中',
             '双爆总计>=': '当声骸同时存在暴击和爆伤时，需要满足 暴击 + (爆伤/2) >= 此数值',
@@ -157,10 +162,13 @@ class EnhanceEchoTask(BaseWWTask, FindFeature):
 
     def check_echo_stats(self, properties, values):
         self.fail_reason = ""
-        invalid_count = 0
-
         paired_stats = []
         unmatched_values = values.copy()
+        alternate = self.config.get('Alternate Substats')
+        # Recheck the first slot on every upgrade so a previously rejected group
+        # cannot become eligible when a later stat is revealed.
+        if alternate:
+            properties = sorted(properties, key=lambda prop: prop.y)
         for prop in properties:
             matched_val_text = "0"
             if unmatched_values:
@@ -169,6 +177,19 @@ class EnhanceEchoTask(BaseWWTask, FindFeature):
                 unmatched_values.remove(closest_val)
             paired_stats.append((prop.name, matched_val_text))
 
+        groups = [self.config.get('有效词条') or []]
+        if alternate:
+            groups.append(alternate)
+        for group in groups:
+            failure = self._stat_group_failure(paired_stats, group, bool(alternate))
+            if failure is None:
+                return True
+        self.fail_reason, message = failure
+        self.log_info(message)
+        return False
+
+    def _stat_group_failure(self, paired_stats, valid_stats, recheck_first):
+        invalid_count = 0
         total_count = len(paired_stats)
 
         crit_rate_val = 0
@@ -179,9 +200,7 @@ class EnhanceEchoTask(BaseWWTask, FindFeature):
         checked_first_crit = False
         has_encountered_crit = False
 
-        valid_stats = self.config.get('有效词条') or []
-
-        for p_raw, v_str in paired_stats:
+        for index, (p_raw, v_str) in enumerate(paired_stats):
             p = p_raw
             if '暴击伤害' in p:
                 p = '暴击伤害'
@@ -213,9 +232,8 @@ class EnhanceEchoTask(BaseWWTask, FindFeature):
                     '双爆出现之前必须全有效词条') and '暴击' in valid_stats and '暴击伤害' in valid_stats and not has_encountered_crit:
                 if not is_crit_stat:
                     if p not in valid_stats:
-                        self.fail_reason = f'双爆前含无效_{p}'
-                        self.log_info(self.tr('Invalid substat {p} before both CRIT stats; discarding').format(p=p))
-                        return False
+                        return (f'双爆前含无效_{p}',
+                                self.tr('Invalid substat {p} before both CRIT stats; discarding').format(p=p))
                 else:
                     has_encountered_crit = True
 
@@ -229,9 +247,8 @@ class EnhanceEchoTask(BaseWWTask, FindFeature):
                 if '暴击' in valid_stats and not checked_first_crit:
                     checked_first_crit = True
                     if v < self.config.get('首条双爆>='):
-                        self.fail_reason = f'首条暴击不足_{v}'
-                        self.log_info(self.tr('First CRIT Rate {v} < {minimum}; discarding').format(v=v, minimum=self.config.get('首条双爆>=')))
-                        return False
+                        return (f'首条暴击不足_{v}',
+                                self.tr('First CRIT Rate {v} < {minimum}; discarding').format(v=v, minimum=self.config.get('首条双爆>=')))
 
             elif p == '暴击伤害':
                 has_crit_dmg = True
@@ -239,11 +256,12 @@ class EnhanceEchoTask(BaseWWTask, FindFeature):
                 if '暴击伤害' in valid_stats and not checked_first_crit:
                     checked_first_crit = True
                     if v / 2 < self.config.get('首条双爆>='):
-                        self.fail_reason = f'首条爆伤不足_{v}'
-                        self.log_info(self.tr('First CRIT DMG {v} < {minimum}; discarding').format(v=v, minimum=self.config.get('首条双爆>=')))
-                        return False
+                        return (f'首条爆伤不足_{v}',
+                                self.tr('First CRIT DMG {v} < {minimum}; discarding').format(v=v, minimum=self.config.get('首条双爆>=')))
 
             if not is_valid_prop:
+                if recheck_first and index == 0 and self.config.get('第一条必须为有效词条'):
+                    return '首条无效', self.tr('The first substat must be valid; discarding')
                 invalid_count += 1
 
         self.info_set('不符合条件属性', invalid_count)
@@ -252,30 +270,26 @@ class EnhanceEchoTask(BaseWWTask, FindFeature):
             missing_crit = (0 if has_crit_rate else 1) + (0 if has_crit_dmg else 1)
             remaining_slots = 5 - total_count
             if remaining_slots < missing_crit:
-                self.fail_reason = f'无法凑齐双爆_缺{missing_crit}'
-                self.log_info(self.tr('Cannot obtain both CRIT stats ({missing_crit} missing, {remaining_slots} slots left); discarding').format(missing_crit=missing_crit, remaining_slots=remaining_slots))
-                return False
+                return (f'无法凑齐双爆_缺{missing_crit}',
+                        self.tr('Cannot obtain both CRIT stats ({missing_crit} missing, {remaining_slots} slots left); discarding').format(missing_crit=missing_crit, remaining_slots=remaining_slots))
 
         if has_crit_rate and has_crit_dmg:
             total_score = crit_rate_val + (crit_dmg_val / 2)
             if total_score < self.config.get('双爆总计>='):
-                self.fail_reason = f'双爆总计不足_{total_score:.1f}'
-                self.log_info(self.tr('Combined CRIT score {total_score:.1f} < {minimum}; discarding').format(total_score=total_score, minimum=self.config.get('双爆总计>=')))
-                return False
+                return (f'双爆总计不足_{total_score:.1f}',
+                        self.tr('Combined CRIT score {total_score:.1f} < {minimum}; discarding').format(total_score=total_score, minimum=self.config.get('双爆总计>=')))
 
         if total_count == 1 and self.config.get('第一条必须为有效词条') and invalid_count == 1:
-            self.fail_reason = '首条无效'
-            self.log_info(self.tr('The first substat must be valid; discarding'))
-            return False
+            return ('首条无效',
+                    self.tr('The first substat must be valid; discarding'))
 
         valid_count = total_count - invalid_count
         remaining_slots = 5 - total_count
         if (valid_count + remaining_slots) < self.config.get('有效词条>='):
-            self.fail_reason = f'有效词条不足_上限{valid_count + remaining_slots}'
-            self.log_info(self.tr('Not enough remaining slots for the required valid substats; discarding'))
-            return False
+            return (f'有效词条不足_上限{valid_count + remaining_slots}',
+                    self.tr('Not enough remaining slots for the required valid substats; discarding'))
 
-        return True
+        return None
 
     def find_add_mat(self):
         return self.wait_ocr(0.09, 0.6, 0.38, 0.86, match=['阶段放入'], time_out=1)

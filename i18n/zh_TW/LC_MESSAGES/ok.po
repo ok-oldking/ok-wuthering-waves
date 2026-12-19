@@ -2351,3 +2351,24 @@ msgstr "啟用雲端遊戲"
 
 msgid "Turn off to remove the browser from the device list. Restart OK-WW to apply."
 msgstr "關閉後，裝置清單將不再顯示瀏覽器。重新啟動 OK-WW 後生效。"
+
+msgid "Alternate Substats"
+msgstr "備選有效詞條"
+
+msgid "Optional second group. Either group must meet the same rules on its own."
+msgstr "可選的第二組有效詞條。兩組分別判斷，任一組達標即可保留。"
+
+msgid "The map opened instead of the challenge. Check the cultivation target."
+msgstr "開啟了地圖，未進入挑戰。請檢查培養目標。"
+
+msgid "Battle Pass page not detected. Skipping rewards."
+msgstr "未辨識到先約電台頁面，跳過獎勵領取。"
+
+msgid "Daily tasks finished. Battle Pass rewards skipped because the page was not detected."
+msgstr "每日任務已結束。未辨識到先約電台頁面，已跳過獎勵領取。"
+
+msgid "Could not verify the Rechallenge button. Stopped."
+msgstr "未能確認「重新挑戰」按鈕，已停止。"
+
+msgid "Rechallenge did not finish loading. Stopped."
+msgstr "重新挑戰載入逾時，已停止。"
