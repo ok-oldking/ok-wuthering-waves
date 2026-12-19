@@ -664,8 +664,10 @@ class BaseWWTask(BaseTask):
         return False, max_echo_count > 1
 
     def center_camera(self):
-        # Cloud game: browser.py moves the CDP mouse to (0.5, 0.5) before the
-        # middle click. A pointer-locked game treats that move as look input.
+        # Cloud game: clicking middle at (0.5, 0.5) first moves the CDP mouse to
+        # the centre; a pointer-locked cloud game reads that move as a camera
+        # turn, causing jumpy camera / wrong sensitivity. Use an in-place middle
+        # click (no move) when the setting is on.
         if self.is_browser():
             try:
                 from src import cloud_input
