@@ -116,6 +116,10 @@ def import_config(working: Path, archive_path: Path, *, progress=None) -> dict:
 
     stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
     backup_root = working.parent / f'_userdata_backup_{stamp}'
+    # Back up file by file: a running browser locks Cookies/Sessions/BrowserMetrics
+    # (WinError 32). copytree would abort the whole import on the first locked
+    # file, so nothing would be restored. Skip locked files and report them.
+    skipped = []
     for rel in dirs:
         target = working / rel
         if not target.exists():
@@ -123,9 +127,20 @@ def import_config(working: Path, archive_path: Path, *, progress=None) -> dict:
         keeper = backup_root / rel
         keeper.parent.mkdir(parents=True, exist_ok=True)
         if target.is_dir():
-            shutil.copytree(target, keeper, dirs_exist_ok=True)
+            for path in target.rglob('*'):
+                if not path.is_file():
+                    continue
+                dst = keeper / path.relative_to(target)
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    shutil.copy2(path, dst)
+                except OSError as exc:
+                    skipped.append(f'{path.relative_to(working).as_posix()} (backup: {exc.strerror or exc})')
         else:
-            shutil.copy2(target, keeper)
+            try:
+                shutil.copy2(target, keeper)
+            except OSError as exc:
+                skipped.append(f'{rel} (backup: {exc.strerror or exc})')
         if progress:
             progress(f'backed up {rel}')
 
@@ -140,12 +155,16 @@ def import_config(working: Path, archive_path: Path, *, progress=None) -> dict:
                 raise ValueError(f'archive member outside allowlist: {member.filename!r}')
             target = working / rel
             target.parent.mkdir(parents=True, exist_ok=True)
-            with zf.open(member) as src, open(target, 'wb') as dst:
-                shutil.copyfileobj(src, dst)
-            files += 1
+            # Same reasoning as backup: a locked target must not abort the import.
+            try:
+                with zf.open(member) as src, open(target, 'wb') as dst:
+                    shutil.copyfileobj(src, dst)
+                files += 1
+            except OSError as exc:
+                skipped.append(f'{member.filename} (restore: {exc.strerror or exc})')
     if progress:
         progress(f'imported {files} files')
-    return {'files': files, 'backup': str(backup_root), 'dirs': dirs}
+    return {'files': files, 'backup': str(backup_root), 'dirs': dirs, 'skipped': skipped}
 
 
 def default_export_path(working: Path) -> Path:
