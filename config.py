@@ -6,6 +6,7 @@ from ok import Box, ConfigOption, Icon
 from ok.util.GlobalConfig import create_basic_options
 from src.game_launcher import get_game_launch_arguments
 from src.task.process_feature import process_feature
+from src.task.redeem_codes import codes_active
 from src.task.task_icons import task_icon
 
 version = "dev"
@@ -156,6 +157,27 @@ monthly_card_config_option = ConfigOption('Monthly Card Config', {
     'Monthly Card Time': 'Your computer\'s local time when the monthly card will popup, hour in (1-24)'
 })
 
+cloud_config_option = ConfigOption('Cloud Game', {
+    'Enable Cloud Game': True,
+    'Compat Mode': False,
+    'Screen Resolution': '1920x1080',
+    'Hide System Cursor': True,
+    'Middle Click Without Moving': True,
+}, config_type={
+    'Screen Resolution': {
+        'type': 'drop_down',
+        'options': ['1920x1080', '1600x900', '1280x720'],
+    },
+    'Hide System Cursor': {'group': 'Input'},
+    'Middle Click Without Moving': {'group': 'Input'},
+}, config_description={
+    'Enable Cloud Game': 'Turn off to remove the browser from the device list. Restart OK-WW to apply.',
+    'Compat Mode': 'Limit cloud ESC presses to 5 per 10 seconds and 3 per 15 seconds while returning to the main screen.',
+    'Screen Resolution': 'Browser viewport size. Restart OK-WW to apply.',
+    'Hide System Cursor': 'Hide the real Windows mouse cursor while the cloud game is running. CDP clicks and look input are unaffected. Restored on exit.',
+    'Middle Click Without Moving': 'Do not move the CDP mouse to the screen centre when middle-clicking to recentre the camera. A pointer-locked game treats that move as look input, causing a jumpy camera.',
+})
+
 config = {
     'debug': False,  # Optional, default: False
     'custom_tasks': True,
@@ -178,7 +200,7 @@ config = {
     'config_folder': 'configs',
     'blur_area': blur_area,
     'gui_icon': 'icons/icon.png',
-    'global_configs': [basic_config_option, key_config_option, char_config_option, monthly_card_config_option],
+    'global_configs': [basic_config_option, key_config_option, char_config_option, monthly_card_config_option, cloud_config_option],
     'ocr': {
         'lib': 'onnxocr',
         'auto_simplify': True,
@@ -224,10 +246,19 @@ config = {
         'check_night_light': True,
         'force_no_night_light': False,
     },
+    # Optional: run the PC game in a Windows child session so tasks never move the
+    # user's own mouse or keyboard. Uses the 'windows' settings above to find the game.
+    'child_session': {
+        'resolution': (1920, 1080),
+        'nick': 'Wuthering Waves (Child Session)',
+    },
     'browser': {
         'url': 'https://mc.kurogames.com/cloud/#/',
         'resolution': (1920, 1080),
-        'channels': ['msedge', 'chrome', 'chromium'],
+        # Chrome first: Edge ships with every Windows install, so listing it first would never pick
+        # the Chrome a user installed on purpose. Edge stays as the fallback.
+        'channels': ['chrome', 'msedge', 'chromium'],
+        'capture': 'webrtc',
         # Keep SDR video in the compositor; direct video overlays clip WGC colors on HDR displays.
         'args': ['--webrtc-ip-handling-policy=default', '--force-color-profile=srgb',
                  '--disable-direct-composition'],
@@ -278,6 +309,8 @@ config = {
     'version': version,
     'onetime_tasks': [  # tasks to execute
         ["src.task.DailyTask", "DailyTask"],
+        # Listed only until the hard-coded codes expire.
+        *([["src.task.RedeemCodeTask", "RedeemCodeTask"]] if codes_active() else []),
         ["src.task.GalGameTask", "GalGameTask"],
         ["src.task.RahaiBlocksTask", "RahaiBlocksTask"],
         ["src.task.FarmEchoTask", "FarmEchoTask"],
