@@ -17,6 +17,17 @@ class Globals:
         if og.config.get('browser'):
             from src.cloud_compat import apply_browser_settings
             apply_browser_settings(og.config['browser'])
+        # Cloud game input helpers: hide the real Windows cursor and enable
+        # in-place middle click only when a browser cloud device is selected.
+        try:
+            device_manager = getattr(og, 'device_manager', None)
+            preferred = device_manager.get_preferred_device() if device_manager is not None else None
+            if isinstance(preferred, dict) and preferred.get('device') == 'browser':
+                from src import cloud_input
+                state = cloud_input.apply_cloud_input()
+                logger.info(f'cloud input applied: {state}')
+        except Exception as e:
+            logger.warning(f'apply cloud input failed: {e}')
 
     @property
     def yolo_model(self):
