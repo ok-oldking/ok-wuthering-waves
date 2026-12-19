@@ -162,7 +162,7 @@ cloud_config_option = ConfigOption('Cloud Game', {
     'Compat Mode': False,
     'Screen Resolution': '1920x1080',
     'Hide System Cursor': True,
-    'Middle Click Without Moving Mouse': True,
+    'Middle Click Without Moving': True,
 }, config_type={
     'Screen Resolution': {
         'type': 'drop_down',
@@ -173,7 +173,7 @@ cloud_config_option = ConfigOption('Cloud Game', {
     'Compat Mode': 'Limit cloud ESC presses to 5 per 10 seconds and 3 per 15 seconds while returning to the main screen.',
     'Screen Resolution': 'Browser viewport size. Restart OK-WW to apply.',
     'Hide System Cursor': 'Hide the real Windows cursor during cloud play. CDP clicks do not move it, so a system arrow stays on top of the game. Restored on exit.',
-    'Middle Click Without Moving Mouse': 'Send middle click in place for camera centring. The original path moves the CDP mouse to the centre, which pointer-locked cloud games read as a camera turn.',
+    'Middle Click Without Moving': 'Send middle click in place for camera centring. The original path moves the CDP mouse to the centre, which pointer-locked cloud games read as a camera turn.',
 })
 
 config = {
