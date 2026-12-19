@@ -2,6 +2,13 @@
 
 El historial comienza en v3.0.0.
 
+## v3.8.35 (2026-12-19)
+- Al iniciar en la nube se comprueba el tamaño de la página aunque la ventana sea más pequeña. En PC se busca un proceso o una ventana del juego antes de volver a iniciarlo.
+- La obtención de materiales sigue la fila seleccionada, comprueba los intentos semanales y se detiene si se abre el mapa en lugar del desafío.
+- La mejora de Ecos admite un segundo grupo opcional de atributos secundarios. Basta con que un grupo cumpla los requisitos por sí solo. Se conserva la configuración anterior.
+- Las tareas diarias avisan si se omite la recogida de recompensas porque no se detectó la página del pase de batalla.
+- Al obtener Ecos de coste 4, se espera durante reconexiones breves y se comprueban la instancia y el botón de repetir el desafío antes de reintentar.
+
 ## v3.8.34 (2026-12-18)
 - Tras revivir, OK-WW espera a volver al mundo abierto antes de buscar un punto de teletransporte para curarse. Si el mapa no se abre, vuelve a intentarlo una vez desde la guía.
 - En los nidos de pesadilla se limitan los combates repetidos tras la recogida, los teletransportes de regreso y las visitas sin progreso. Al alcanzar el límite, se omite ese nido durante el resto de la sesión.

@@ -2274,3 +2274,24 @@ msgstr "启用云游戏"
 
 msgid "Turn off to remove the browser from the device list. Restart OK-WW to apply."
 msgstr "关闭后，设备列表中将不再显示浏览器。重启 OK-WW 后生效。"
+
+msgid "Alternate Substats"
+msgstr "备选有效词条"
+
+msgid "Optional second group. Either group must meet the same rules on its own."
+msgstr "可选的第二组有效词条。两组分别判断，任一组达标即可保留。"
+
+msgid "The map opened instead of the challenge. Check the cultivation target."
+msgstr "打开了地图，未进入挑战。请检查培养目标。"
+
+msgid "Battle Pass page not detected. Skipping rewards."
+msgstr "未识别到先约电台页面，跳过奖励领取。"
+
+msgid "Daily tasks finished. Battle Pass rewards skipped because the page was not detected."
+msgstr "每日任务已结束。未识别到先约电台页面，已跳过奖励领取。"
+
+msgid "Could not verify the Rechallenge button. Stopped."
+msgstr "未能确认「重新挑战」按钮，已停止。"
+
+msgid "Rechallenge did not finish loading. Stopped."
+msgstr "重新挑战加载超时，已停止。"

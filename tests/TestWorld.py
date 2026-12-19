@@ -18,6 +18,7 @@ class TestWorld(TaskTestCase):
         in_world = self.task.in_world()
         self.logger.info(f'in_world = {in_world}')
         self.assertIsNotNone(in_world)
+        self.assertFalse(self.task.battle_pass_open())
 
     def test_monthly_card(self):
         self.set_image('ok_templates/monthly_card.png')

@@ -73,12 +73,6 @@ class CultivationTask(DomainTask):
     WEEKLY_MATERIAL = '技能升级材料'
     WEEKLY_PATTERN = re.compile(r'本周剩余可收取次数[:：]?(\d+)/\d+')
     CLAIM_COST_PATTERN = re.compile(r'领取奖励需消耗\s*(\d+)\s*点结晶波片')
-    CHALLENGE_BUTTON_X = 0.900
-    CHALLENGE_BUTTON_Y = {
-        '共鸣者突破材料': 0.320,
-        '技能升级材料': 0.597,
-    }
-    SOLO_CHALLENGE = (0.800, 0.910)
     REWARD_SLOT_Y = 0.526
     REWARD_SLOT_SPACING = 0.0878
     REWARD_SLOT_INDEX = 4
@@ -310,18 +304,44 @@ class CultivationTask(DomainTask):
             if goal.material_type == material_type and goal.weekly_left is not None:
                 goal.weekly_left -= 1
 
+    def challenge_destination(self):
+        if self.find_one('team_start_challenge'):
+            return 'team', None
+        buttons = self.ocr(0.55, 0.82, 0.96, 0.98)
+        if any('切换地图' in compact_text(b.name) for b in buttons):
+            return 'map', None
+        solo = [b for b in buttons if compact_text(b.name) == '单人挑战']
+        if len(solo) == 1:
+            return 'detail', solo[0]
+
     def enter_challenge(self, material_type):
-        if self.read_target_row(material_type) is None:
+        row = self.read_target_row(material_type)
+        if row is None:
             raise CultivationError(
                 self.tr('{material} row is missing. Stopped. Check the cultivation target.').format(
                     material=self.material_label(material_type)))
-        # 培养页行位置固定，直接使用比例坐标点击，按钮文字随版本变化也不影响。
-        self.click(self.CHALLENGE_BUTTON_X, self.CHALLENGE_BUTTON_Y[material_type], after_sleep=1)
-        if not self.wait_feature('team_start_challenge', time_out=10, raise_if_not_found=False):
-            # 技能材料行先打开副本详情页，需要再点单人挑战。
-            self.click(*self.SOLO_CHALLENGE, after_sleep=1)
-            if not self.wait_feature('team_start_challenge', time_out=20, raise_if_not_found=False):
-                raise CultivationError(self.tr('Team page did not open. Stopped. Check the selected challenge.'))
+        if material_type == self.WEEKLY_MATERIAL and not row.weekly_left:
+            if row.weekly_left is None:
+                raise CultivationError(
+                    self.tr('Weekly claims left for Skill Materials not recognized. Stopped. Check the cultivation target.'))
+            raise CultivationError(self.tr('Skill Materials have 0 weekly claims left'))
+
+        # Missing rows can shift the remaining buttons up. Only use the selected row.
+        buttons = [b for b in self.ocr(0.82, row.y - 0.045, 0.98, row.y + 0.045)
+                   if compact_text(b.name) in ('前往', '直接挑战')]
+        if len(buttons) != 1:
+            raise CultivationError(self.tr('Failed to read {label}. Stopped. Check the game screen and retry.').format(
+                label=self.material_label(material_type)))
+        self.click(buttons[0], after_sleep=1)
+        destination, solo = self.wait_until(self.challenge_destination, time_out=20) or (None, None)
+        if destination == 'map':
+            raise CultivationError(self.tr('The map opened instead of the challenge. Check the cultivation target.'))
+        team_ready = destination == 'team'
+        if destination == 'detail' and material_type == self.WEEKLY_MATERIAL:
+            self.click(solo, after_sleep=1)
+            team_ready = self.wait_feature('team_start_challenge', time_out=20, raise_if_not_found=False)
+        if not team_ready:
+            raise CultivationError(self.tr('Team page did not open. Stopped. Check the selected challenge.'))
         self.click_team_challenge()
         self.wait_in_team_and_world(time_out=self.teleport_timeout)
 
