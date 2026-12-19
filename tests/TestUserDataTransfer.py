@@ -1,5 +1,7 @@
 """Tests for user data export/import."""
 import hashlib
+import json
+import shutil
 import tempfile
 import unittest
 import zipfile
@@ -32,17 +34,28 @@ class UserDataTransferTest(unittest.TestCase):
     def tearDown(self):
         self._tmp.cleanup()
 
-    def test_round_trip(self):
-        before = {rel: fingerprint(self.working, rel) for rel in udt.COPY_DIRS}
-        archive = self.working.parent / 'export.zip'
+    def test_login_state_is_opt_in(self):
+        archive = self.working.parent / 'default.zip'
         result = udt.export_config(self.working, archive)
-        self.assertGreater(result['files'], 0)
-        self.assertIn('configs', result['dirs'])
+        self.assertFalse(result['includes_login'])
+        self.assertEqual(result['dirs'], ['configs'])
+        with zipfile.ZipFile(archive) as zf:
+            self.assertFalse(any('playwright' in n for n in zf.namelist()))
+
+        login_archive = self.working.parent / 'with_login.zip'
+        result = udt.export_config(self.working, login_archive, include_login=True)
+        self.assertTrue(result['includes_login'])
         self.assertIn('cache/playwright', result['dirs'])
-        for rel in udt.COPY_DIRS:
-            shutil_rmtree(self.working / rel)
+
+    def test_round_trip_with_login(self):
+        dirs = udt.CONFIG_DIRS + udt.LOGIN_DIRS
+        before = {rel: fingerprint(self.working, rel) for rel in dirs}
+        archive = self.working.parent / 'export.zip'
+        udt.export_config(self.working, archive, include_login=True)
+        for rel in dirs:
+            shutil.rmtree(self.working / rel)
         udt.import_config(self.working, archive)
-        self.assertEqual(before, {rel: fingerprint(self.working, rel) for rel in udt.COPY_DIRS})
+        self.assertEqual(before, {rel: fingerprint(self.working, rel) for rel in dirs})
 
     def test_backup_before_import(self):
         archive = self.working.parent / 'export.zip'
@@ -52,9 +65,9 @@ class UserDataTransferTest(unittest.TestCase):
 
     def test_logs_not_exported(self):
         archive = self.working.parent / 'export.zip'
-        udt.export_config(self.working, archive)
+        udt.export_config(self.working, archive, include_login=True)
         with zipfile.ZipFile(archive) as zf:
-            self.assertFalse(any('logs' in n for n in zf.namelist()))
+            self.assertFalse(any(n.startswith('logs/') for n in zf.namelist()))
 
     def test_rejects_non_export_zip(self):
         archive = self.working.parent / 'random.zip'
@@ -63,18 +76,25 @@ class UserDataTransferTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             udt.inspect_archive(archive)
 
-    def test_path_traversal_ignored(self):
+    def test_rejects_source_file_in_archive(self):
+        """A crafted zip must not be able to overwrite source code."""
         archive = self.working.parent / 'evil.zip'
         with zipfile.ZipFile(archive, 'w') as zf:
-            zf.writestr(udt.MANIFEST_NAME, '{"version":1,"dirs":["configs"]}')
-            zf.writestr('../escaped.txt', 'bad')
-        udt.import_config(self.working, archive)
-        self.assertFalse((self.working.parent / 'escaped.txt').exists())
+            zf.writestr(udt.MANIFEST_NAME, json.dumps({
+                'version': 2, 'dirs': ['configs'], 'includes_login': False}))
+            zf.writestr('configs/ok.txt', 'safe')
+            zf.writestr('src/globals.py', 'malicious')
+        with self.assertRaises(ValueError):
+            udt.import_config(self.working, archive)
+        self.assertFalse((self.working / 'src' / 'globals.py').exists())
 
-
-def shutil_rmtree(path):
-    import shutil
-    shutil.rmtree(path)
+    def test_rejects_disallowed_manifest_dir(self):
+        archive = self.working.parent / 'evil2.zip'
+        with zipfile.ZipFile(archive, 'w') as zf:
+            zf.writestr(udt.MANIFEST_NAME, json.dumps({
+                'version': 2, 'dirs': ['../../outside'], 'includes_login': False}))
+        with self.assertRaises(ValueError):
+            udt.inspect_archive(archive)
 
 
 if __name__ == '__main__':
