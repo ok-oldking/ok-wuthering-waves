@@ -1,0 +1,23 @@
+test_calcharo_handoff (test_dynamic_rotation.TestDynamicRotation.test_calcharo_handoff) ... Calcharo | skill cooldown | expected: Calcharo (stay) | actual: Calcharo (stay) | normal selector expected: Baizhi | actual: Baizhi | base-priority control: Baizhi | priority: 200
+Calcharo | switch cooldown | expected: Calcharo (stay) | actual: Calcharo (stay) | normal selector expected: Baizhi | actual: Baizhi | base-priority control: Baizhi | priority: 200
+Calcharo | healer renewal | expected: Calcharo (stay) | actual: Calcharo (stay) | normal selector expected: Baizhi | actual: Baizhi | base-priority control: Baizhi | priority: 200
+Calcharo | healer renewal | full-concerto selector: expected Baizhi, actual Baizhi
+Calcharo | cooldown + healer renewal | expected: Calcharo (stay) | actual: Calcharo (stay) | normal selector expected: Baizhi | actual: Baizhi | base-priority control: Baizhi | priority: 200
+Calcharo | cooldown + healer renewal | full-concerto selector: expected Baizhi, actual Baizhi
+Calcharo | ready teammate | expected: Calcharo -> Rebecca | actual: Calcharo -> Rebecca | normal selector expected: Rebecca | actual: Rebecca | base-priority control: Baizhi | priority: 305
+Calcharo | own liberation ready | expected: Calcharo (stay) | actual: Calcharo (stay) | normal selector expected: Rebecca | actual: Rebecca | base-priority control: Baizhi | priority: 305
+ok
+test_rebecca_handoff (test_dynamic_rotation.TestDynamicRotation.test_rebecca_handoff) ... Rebecca | skill cooldown | expected: Rebecca (stay) | actual: Rebecca (stay) | normal selector expected: Calcharo | actual: Calcharo | base-priority control: Calcharo | priority: 200
+Rebecca | switch cooldown | expected: Rebecca (stay) | actual: Rebecca (stay) | normal selector expected: Baizhi | actual: Baizhi | base-priority control: Baizhi | priority: 200
+Rebecca | healer renewal | expected: Rebecca (stay) | actual: Rebecca (stay) | normal selector expected: Baizhi | actual: Baizhi | base-priority control: Baizhi | priority: 200
+Rebecca | healer renewal | full-concerto selector: expected Baizhi, actual Baizhi
+Rebecca | cooldown + healer renewal | expected: Rebecca (stay) | actual: Rebecca (stay) | normal selector expected: Baizhi | actual: Baizhi | base-priority control: Baizhi | priority: 200
+Rebecca | cooldown + healer renewal | full-concerto selector: expected Baizhi, actual Baizhi
+Rebecca | ready teammate | expected: Rebecca -> Calcharo | actual: Rebecca -> Calcharo | normal selector expected: Calcharo | actual: Calcharo | base-priority control: Calcharo | priority: 305
+Rebecca | own liberation ready | expected: Rebecca (stay) | actual: Rebecca (stay) | normal selector expected: Calcharo | actual: Calcharo | base-priority control: Calcharo | priority: 305
+ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.011s
+
+OK
