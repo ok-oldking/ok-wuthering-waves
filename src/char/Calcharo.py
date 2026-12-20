@@ -3,7 +3,6 @@ import time
 from src.char.BaseChar import BaseChar, SwitchPriority
 from src.char.dynamic_rotation import burst_switch_priority, ready_teammate_for_handoff
 
-
 class Calcharo(BaseChar):
     # 일반 상태에서는 자애 스왑 캔슬, 해방 상태에서는 단독 전투
     ATTACK_INTERVAL = 0.10
@@ -23,7 +22,6 @@ class Calcharo(BaseChar):
     DASH_LIMIT = 2
     BURST_HARD_LIMIT = 13.0
     QUICKSWAP_ENABLED = True
-
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._clear_rotation()
@@ -36,20 +34,20 @@ class Calcharo(BaseChar):
     def reset_state(self):
         super().reset_state()
         self._clear_rotation()
-
     def get_switch_priority(self, current_char=None, has_intro=False,
                             target_low_con=False):
-        # 대기 중에는 자신의 해방 준비 여부만 사용한다.
-        # 반주 교체 및 다른 캐릭터의 MUST 우선순위는 침범하지 않는다.
-        if (self.QUICKSWAP_ENABLED and not has_intro
+        # Apply the shared policy first: eligible healer renewal and existing
+        # priority restrictions must also govern the quickswap return bonus.
+        base = super().get_switch_priority(current_char, has_intro, target_low_con)
+        priority = self._burst_switch_priority(base, current_char, has_intro, target_low_con)
+        if (base == SwitchPriority.NORMAL and priority == SwitchPriority.HIGH + 5
+                and self.QUICKSWAP_ENABLED and not has_intro
                 and self.task.use_liberation
                 and self._liberation_available
                 and time.monotonic() < self._return_until
                 and self.time_elapsed_accounting_for_freeze(self.last_switch_time) > 1.0):
             return SwitchPriority.HIGH + 10
-        base = super().get_switch_priority(current_char, has_intro, target_low_con)
-        return self._burst_switch_priority(base, current_char, has_intro, target_low_con)
-
+        return priority
     def _burst_switch_priority(self, base, current_char, has_intro, target_low_con):
         return burst_switch_priority(self, base, current_char, has_intro, target_low_con)
 
@@ -60,13 +58,11 @@ class Calcharo(BaseChar):
         self.check_combat()
         self.continues_normal_attack(duration, interval=self.ATTACK_INTERVAL)
         self.task.next_frame()
-
     def _forte_full(self):
         return bool(self.is_mouse_forte_full() or self.is_forte_full())
 
     def _r_ready(self):
         return bool(self.task.use_liberation and self.liberation_available())
-
     def _quick_target(self):
         if not self.QUICKSWAP_ENABLED or self._liberation_active:
             return None
@@ -81,7 +77,6 @@ class Calcharo(BaseChar):
         if target.healer_full_con_switch_locked() or target.wait_switch():
             return None
         return target
-
     def _mercy(self):
         if not self._forte_full():
             return False
@@ -109,7 +104,6 @@ class Calcharo(BaseChar):
             self._return_until = 0.0
         self._attack(0.45)
         return False
-
     def _build_forte(self):
         for _ in range(3):
             self.check_combat()
@@ -118,7 +112,6 @@ class Calcharo(BaseChar):
             self.send_resonance_key()
             self.record_resonance_use()
             self._attack(self.SKILL_FOLLOW)
-
     def _burst_rotation(self):
         # 해방 애니메이션 종료 후 11초. 화면상 가득 찬 회로의
         # 소비만 기록하며 실제 명중/개별 살의 스택은 추정하지 않는다.
@@ -203,7 +196,6 @@ class Calcharo(BaseChar):
         finish = min(self.LIBERATION_FINISH, max(0.0, protect_until - time.monotonic()))
         if finish > 0:
             self._attack(finish)
-
     def _liberate(self):
         if not self._r_ready():
             return False
@@ -220,7 +212,6 @@ class Calcharo(BaseChar):
             self._mercy_time = -1.0
         self.switch_next_char()
         return True
-
     def do_perform(self):
         self._return_until = 0.0
         if self.has_intro:
