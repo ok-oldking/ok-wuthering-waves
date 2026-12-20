@@ -2,6 +2,10 @@
 
 Release history starts at v3.0.0.
 
+## v3.8.36 (2026-12-20)
+- When changing Echo main stats in the Simplified Chinese game, OK-WW now distinguishes CRIT Rate from CRIT DMG and stops if it cannot verify the selection.
+- In browser mode, daily tasks open the Battle Pass from the Terminal and skip rewards if the page cannot be verified.
+
 ## v3.8.35 (2026-12-19)
 - Cloud startup checks the browser page size even when the desktop window is smaller. On PC, OK-WW checks for an existing game process or window before launching again.
 - Cultivation farming follows the selected material row, checks weekly attempts and stops if the map opens instead of the challenge.

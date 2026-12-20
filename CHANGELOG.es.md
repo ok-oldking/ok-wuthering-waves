@@ -2,6 +2,10 @@
 
 El historial comienza en v3.0.0.
 
+## v3.8.36 (2026-12-20)
+- Al cambiar el atributo principal de los Ecos en el juego en chino simplificado, OK-WW distingue la probabilidad de crítico del daño crítico y se detiene si no puede verificar la selección.
+- En el navegador, las tareas diarias abren el pase de batalla desde el terminal y omiten la recogida de recompensas si no se puede verificar la página.
+
 ## v3.8.35 (2026-12-19)
 - Al iniciar en la nube se comprueba el tamaño de la página aunque la ventana sea más pequeña. En PC se busca un proceso o una ventana del juego antes de volver a iniciarlo.
 - La obtención de materiales sigue la fila seleccionada, comprueba los intentos semanales y se detiene si se abre el mapa en lugar del desafío.

@@ -20,6 +20,12 @@ class TestWorld(TaskTestCase):
         self.assertIsNotNone(in_world)
         self.assertFalse(self.task.battle_pass_open())
 
+    def test_battle_pass_terminal_caption(self):
+        self.set_image('ok_templates/14.png')
+        entry = self.task._terminal_battle_pass()
+        self.assertIsNotNone(entry)
+        self.assertAlmostEqual(0.746, entry.center()[0] / self.task.width, delta=0.02)
+
     def test_monthly_card(self):
         self.set_image('ok_templates/monthly_card.png')
         self.assertTrue(bool(self.task.find_monthly_card()))
