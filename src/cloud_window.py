@@ -6,6 +6,11 @@ from functools import lru_cache
 from ok import Logger, og
 
 logger = Logger.get_logger(__name__)
+MAX_MEASUREMENT_FAILURES = 3
+
+
+class InvalidWindowMeasurement(Exception):
+    """The window geometry is temporarily unavailable or inconsistent."""
 
 
 @lru_cache(maxsize=32)
@@ -20,8 +25,10 @@ def window_adjustment(window_rect, client_origin, client_size, renderer_origin, 
     cw, ch = client_size
     rx, ry = renderer_origin
     vw, vh = viewport
-    if min(cw, ch, vw, vh) <= 0 or rx < cx or ry < cy:
-        return None
+    ml, mt, mr, mb = monitor_rect
+    if (min(cw, ch, vw, vh, right - left, bottom - top, mr - ml, mb - mt) <= 0
+            or rx < cx or ry < cy):
+        raise InvalidWindowMeasurement('Invalid window, client, renderer or monitor geometry')
     missing_w = max(0, rx - cx + vw - cw)
     missing_h = max(0, ry - cy + vh - ch)
     if not missing_w and not missing_h:
@@ -29,7 +36,6 @@ def window_adjustment(window_rect, client_origin, client_size, renderer_origin, 
     width, height = right - left + missing_w, bottom - top + missing_h
     if width <= 0 or height <= 0:
         return None
-    ml, mt, mr, mb = monitor_rect
     if vw > mr - ml or vh > mb - mt:
         warn_window_too_large(tuple(viewport), tuple(monitor_rect))
         return None
@@ -96,15 +102,19 @@ def find_cloud_window(capture):
 
 
 def measure_cloud_window(capture, window):
+    import pywintypes
     import win32api
     import win32con
     import win32gui
 
     hwnd, renderer_origin = window
-    _, _, cw, ch = win32gui.GetClientRect(hwnd)
-    monitor = win32api.GetMonitorInfo(win32api.MonitorFromWindow(hwnd, win32con.MONITOR_DEFAULTTONEAREST))
-    return window_adjustment(win32gui.GetWindowRect(hwnd), win32gui.ClientToScreen(hwnd, (0, 0)),
-                             (cw, ch), renderer_origin, capture.config['resolution'], monitor['Monitor'])
+    try:
+        _, _, cw, ch = win32gui.GetClientRect(hwnd)
+        monitor = win32api.GetMonitorInfo(win32api.MonitorFromWindow(hwnd, win32con.MONITOR_DEFAULTTONEAREST))
+        return window_adjustment(win32gui.GetWindowRect(hwnd), win32gui.ClientToScreen(hwnd, (0, 0)),
+                                 (cw, ch), renderer_origin, capture.config['resolution'], monitor['Monitor'])
+    except (OSError, pywintypes.error) as error:
+        raise InvalidWindowMeasurement('Could not read window geometry') from error
 
 
 def adjust_cloud_window(capture, window=None):
@@ -120,7 +130,7 @@ def adjust_cloud_window(capture, window=None):
     process = getattr(getattr(capture, 'browser', None), '_process', None)
     if (not process or process.poll() is not None or not win32gui.IsWindow(hwnd)
             or win32process.GetWindowThreadProcessId(hwnd)[1] != process.pid):
-        return False
+        raise InvalidWindowMeasurement('Cloud window is no longer owned by the browser')
     adjustment = measure_cloud_window(capture, window)
     if not adjustment:
         return False
@@ -138,6 +148,7 @@ class CloudWindowFitter:
         self.process = None
         self.completed = set()
         self.pending = set()
+        self.failures = {}
 
     def check(self, capture):
         process = getattr(getattr(capture, 'browser', None), '_process', None)
@@ -145,21 +156,30 @@ class CloudWindowFitter:
             self.process = process
             self.completed.clear()
             self.pending.clear()
+            self.failures.clear()
         window = find_cloud_window(capture)
         if not window or process is None:
             return
         key = (process.pid, window[0])
-        if key in self.completed:
+        if key in self.completed or self.failures.get(key, 0) >= MAX_MEASUREMENT_FAILURES:
             return
-        if key in self.pending:
-            if measure_cloud_window(capture, window):
-                logger.warning('Cloud browser window still does not fit after adjustment')
-            self.pending.remove(key)
-            self.completed.add(key)
-        elif adjust_cloud_window(capture, window):
-            self.pending.add(key)
-        else:
-            self.completed.add(key)
+        try:
+            if key in self.pending:
+                if measure_cloud_window(capture, window):
+                    logger.warning('Cloud browser window still does not fit after adjustment')
+                self.pending.remove(key)
+                self.completed.add(key)
+            elif adjust_cloud_window(capture, window):
+                self.pending.add(key)
+            else:
+                self.completed.add(key)
+            self.failures.pop(key, None)
+        except InvalidWindowMeasurement as error:
+            count = self.failures.get(key, 0) + 1
+            self.failures[key] = count
+            if count == MAX_MEASUREMENT_FAILURES:
+                logger.warning(f'Could not measure cloud window after {count} attempts: {error}')
+                self.pending.discard(key)
 
 
 def monitor_cloud_window(exit_event):

@@ -2,7 +2,8 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from src.cloud_window import CloudWindowFitter, find_cloud_window, window_adjustment
+from src.cloud_window import (CloudWindowFitter, InvalidWindowMeasurement, MAX_MEASUREMENT_FAILURES,
+                              find_cloud_window, window_adjustment)
 
 
 class TestCloudWindow(unittest.TestCase):
@@ -30,9 +31,9 @@ class TestCloudWindow(unittest.TestCase):
             (1600, 900), (0, 0, 1920, 1200)))
 
     def test_invalid_measurement_and_oversized_viewport(self):
-        self.assertIsNone(window_adjustment(
-            (0, 0, 100, 100), (0, 0), (0, 100), (0, 10),
-            (1280, 720), (0, 0, 1920, 1080)))
+        with self.assertRaises(InvalidWindowMeasurement):
+            window_adjustment((0, 0, 100, 100), (0, 0), (0, 100), (0, 10),
+                              (1280, 720), (0, 0, 1920, 1080))
         self.assertIsNone(window_adjustment(
             (0, 0, 1280, 720), (0, 0), (1264, 712), (0, 87),
             (1920, 1080), (0, 0, 1366, 768)))
@@ -59,6 +60,41 @@ class TestCloudWindow(unittest.TestCase):
             fitter.check(capture)
             fitter.check(capture)
             adjust.assert_called_once()
+
+    def test_invalid_first_measurement_retries_then_verifies_without_overriding_resize(self):
+        capture = SimpleNamespace(browser=SimpleNamespace(_process=SimpleNamespace(pid=10)))
+        fitter = CloudWindowFitter()
+        sizes = iter([(0, 100), (1904, 1072)])
+
+        def adjust_window(*args):
+            adjustment = window_adjustment(
+                (-8, 0, 1912, 1080), (0, 0), next(sizes), (0, 87),
+                (1920, 1080), (0, 0, 1920, 1200))
+            return adjustment is not None
+
+        with patch('src.cloud_window.find_cloud_window', return_value=(20, (0, 87))), \
+                patch('src.cloud_window.adjust_cloud_window', side_effect=adjust_window) as adjust, \
+                patch('src.cloud_window.measure_cloud_window', return_value=None) as verify:
+            fitter.check(capture)
+            self.assertFalse(fitter.completed)
+            fitter.check(capture)
+            fitter.check(capture)
+            fitter.check(capture)
+            self.assertEqual(adjust.call_count, 2)
+            verify.assert_called_once()
+            self.assertIn((10, 20), fitter.completed)
+
+    def test_measurement_failures_are_bounded_including_verification(self):
+        capture = SimpleNamespace(browser=SimpleNamespace(_process=SimpleNamespace(pid=10)))
+        fitter = CloudWindowFitter()
+        with patch('src.cloud_window.find_cloud_window', return_value=(20, (0, 87))), \
+                patch('src.cloud_window.adjust_cloud_window', return_value=True) as adjust, \
+                patch('src.cloud_window.measure_cloud_window', side_effect=InvalidWindowMeasurement) as verify:
+            for _ in range(MAX_MEASUREMENT_FAILURES + 3):
+                fitter.check(capture)
+            adjust.assert_called_once()
+            self.assertEqual(verify.call_count, MAX_MEASUREMENT_FAILURES)
+            self.assertFalse(fitter.completed)
 
     def test_window_selection_uses_capture_handle_and_rejects_ambiguous_fallback(self):
         process = SimpleNamespace(pid=10, poll=lambda: None)
