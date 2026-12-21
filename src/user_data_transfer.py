@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import os
 import shutil
 import zipfile
 from pathlib import Path
@@ -184,7 +185,10 @@ def import_config(working: Path, archive_path: Path, *, include_login: bool = Fa
             progress(f'backed up {rel}')
 
     # Phase 3: restore. Existing files without a successful backup are left
-    # untouched: no backup means no overwrite.
+    # untouched: no backup means no overwrite. Each file is written to a
+    # same-directory temporary file first and moved into place with os.replace
+    # only after the write completes, so a mid-write I/O error cannot truncate
+    # the original config.
     files = 0
     with zipfile.ZipFile(archive_path, 'r') as zf:
         for member in members:
@@ -194,12 +198,19 @@ def import_config(working: Path, archive_path: Path, *, include_login: bool = Fa
                 skipped.append(f'{member.filename} (no backup, left unchanged)')
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
+            tmp = target.with_name(f'{target.name}.okww-tmp')
             # A locked target must not abort the import.
             try:
-                with zf.open(member) as src, open(target, 'wb') as dst:
+                with zf.open(member) as src, open(tmp, 'wb') as dst:
                     shutil.copyfileobj(src, dst)
+                os.replace(tmp, target)
                 files += 1
             except OSError as exc:
+                if tmp.exists():
+                    try:
+                        tmp.unlink()
+                    except OSError:
+                        pass
                 skipped.append(f'{member.filename} (restore: {exc.strerror or exc})')
     if progress:
         progress(f'imported {files} files')

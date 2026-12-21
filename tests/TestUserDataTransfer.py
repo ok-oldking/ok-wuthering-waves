@@ -152,6 +152,27 @@ class UserDataTransferTest(unittest.TestCase):
         self.assertTrue(any('backup' in s for s in result['skipped']))
         self.assertTrue(any('no backup' in s for s in result['skipped']))
 
+    def test_mid_write_failure_leaves_original_bytes(self):
+        """A restore write that fails halfway must not truncate the original:
+        the temp file is removed and the original bytes are untouched."""
+        from unittest.mock import patch
+        archive = self.working.parent / 'partial.zip'
+        udt.export_config(self.working, archive)
+        target = self.working / 'configs' / 'MultiAccountConfig.json'
+        original = b'ORIGINAL-CONTENT'
+        target.write_bytes(original)
+
+        def fail_copy(src, dst, *a, **kw):
+            dst.write(b'PARTIAL-DATA')
+            raise OSError('mid-write failure')
+
+        with patch.object(udt.shutil, 'copyfileobj', side_effect=fail_copy):
+            result = udt.import_config(self.working, archive)
+
+        self.assertEqual(target.read_bytes(), original)
+        self.assertFalse(list(target.parent.glob('*.okww-tmp')))
+        self.assertTrue(any('restore' in s for s in result['skipped']))
+
     def test_later_member_validation_failure_keeps_earlier_config(self):
         """A bad member later in the archive must not have rewritten earlier
         configs: validation runs before any restore write."""
