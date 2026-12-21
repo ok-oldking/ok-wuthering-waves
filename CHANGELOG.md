@@ -2,6 +2,11 @@
 
 Release history starts at v3.0.0.
 
+## v3.8.37 (2026-12-21)
+- The cloud browser now adjusts its window once to fit the game around the toolbar and borders, then respects manual resizing.
+- Daily tasks in the browser now check the Battle Pass title and level so the XP bar no longer causes rewards to be skipped.
+- When farming Resonator materials in Simplified Chinese, OK-WW rechecks stock on the cultivation page if reward details are unreadable. It stops if the increase cannot be verified.
+
 ## v3.8.36 (2026-12-20)
 - When changing Echo main stats in the Simplified Chinese game, OK-WW now distinguishes CRIT Rate from CRIT DMG and stops if it cannot verify the selection.
 - In browser mode, daily tasks open the Battle Pass from the Terminal and skip rewards if the page cannot be verified.
