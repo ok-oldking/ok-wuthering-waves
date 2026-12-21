@@ -37,33 +37,51 @@ CONFIG_NAME = 'Cloud Game'
 KEY_HIDE_CURSOR = 'Hide System Cursor'
 KEY_MIDDLE_NO_MOVE = 'Middle Click Without Moving'
 
-# Page-layer cursor hide. A guarded install re-attaches the style on
-# DOMContentLoaded / pointerlockchange and through a light MutationObserver,
-# because game UI / the framework can reset the cursor or rebuild nodes.
+# Page-layer cursor hide. An init script runs at document-start, when
+# ``document.documentElement`` may still be null; installing there throws and a
+# guard flag set before install would make later evaluate() calls short-circuit,
+# leaving cursor:none uninstalled. So install() only reports success, the guard
+# is set after success, and the script retries on DOMContentLoaded /
+# readystatechange / pointerlockchange. A light MutationObserver re-attaches the
+# style if game UI / the framework resets the cursor or rebuilds nodes.
 HIDE_CURSOR_JS = '''() => {
-  if (window.__okHideCursor === undefined) {
-    window.__okHideCursor = true;
-    const install = () => {
-      let style = document.getElementById('__okHideCursorStyle');
-      if (!style) {
-        style = document.createElement('style');
-        style.id = '__okHideCursorStyle';
-        style.textContent = 'html, body, video, canvas, iframe, * { cursor: none !important; }';
-        (document.head || document.documentElement).appendChild(style);
-      }
-      if (document.body) {
-        document.body.style.cursor = 'none';
-      }
-    };
-    install();
-    document.addEventListener('DOMContentLoaded', install);
-    document.addEventListener('pointerlockchange', install);
+  const install = () => {
+    const root = document.documentElement;
+    if (!root) {
+      return false;
+    }
+    if (!document.getElementById('__okHideCursorStyle')) {
+      const style = document.createElement('style');
+      style.id = '__okHideCursorStyle';
+      style.textContent = 'html, body, video, canvas, iframe, * { cursor: none !important; }';
+      (document.head || root).appendChild(style);
+    }
+    if (document.body && document.body.style.cursor !== 'none') {
+      document.body.style.cursor = 'none';
+    }
+    return true;
+  };
+  const watch = () => {
+    if (window.__okHideCursorObserved || !document.documentElement) {
+      return;
+    }
+    window.__okHideCursorObserved = true;
+    // Observe childList only: setting body.style.cursor must not retrigger us.
     new MutationObserver(install).observe(document.documentElement, {
-      childList: true, subtree: true, attributes: true,
-      attributeFilter: ['style', 'class'],
+      childList: true, subtree: true,
     });
+  };
+  if (install()) {
+    window.__okHideCursor = true;
   }
-  return true;
+  if (!window.__okHideCursorListening) {
+    window.__okHideCursorListening = true;
+    document.addEventListener('DOMContentLoaded', () => { install(); watch(); });
+    document.addEventListener('readystatechange', () => { install(); watch(); });
+    document.addEventListener('pointerlockchange', () => { install(); watch(); });
+  }
+  watch();
+  return install();
 }'''
 
 # Best-effort removal when leaving the browser device: drop the injected style
@@ -71,6 +89,8 @@ HIDE_CURSOR_JS = '''() => {
 # so this only matters if that window is brought forward again later.
 REMOVE_CURSOR_JS = '''() => {
   window.__okHideCursor = undefined;
+  window.__okHideCursorObserved = undefined;
+  window.__okHideCursorListening = undefined;
   const style = document.getElementById('__okHideCursorStyle');
   if (style) style.remove();
   if (document.body) document.body.style.cursor = '';

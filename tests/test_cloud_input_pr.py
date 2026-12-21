@@ -79,6 +79,25 @@ class CloudInputConfigTest(CloudInputTestBase):
 
 
 class CursorInjectTest(CloudInputTestBase):
+    def test_hide_script_waits_for_document_root(self):
+        # Regression: add_init_script runs at document-start when
+        # document.documentElement can still be null. The old script set its
+        # guard flag before install(), so the appendChild TypeError aborted the
+        # init script and later evaluate() calls short-circuited without ever
+        # installing cursor:none.
+        js = self.ci.HIDE_CURSOR_JS
+        self.assertNotIn('if (window.__okHideCursor === undefined)', js)
+        self.assertIn('if (install())', js)
+        self.assertIn('DOMContentLoaded', js)
+        self.assertIn('readystatechange', js)
+        self.assertIn('cursor: none !important', js)
+
+    def test_remove_script_clears_all_guard_flags(self):
+        js = self.ci.REMOVE_CURSOR_JS
+        self.assertIn('__okHideCursor = undefined', js)
+        self.assertIn('__okHideCursorObserved = undefined', js)
+        self.assertIn('__okHideCursorListening = undefined', js)
+
     def test_sync_injects_hide_script_on_browser(self):
         cap = FakeCapture()
         with patch.object(self.ci, '_browser_capture', return_value=cap):
