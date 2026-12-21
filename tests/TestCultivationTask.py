@@ -365,10 +365,89 @@ class TestCultivationTask(unittest.TestCase):
 
         self.assertEqual([('突破甲', 43), ('技能乙', 0)], [(g.name, g.missing) for g in goals])
 
+    def prepare_reward(self, amounts=(5, 4)):
+        self.task._executor = Mock()
+        self.task._executor.method.width = 1920
+        self.task._executor.method.height = 1080
+        self.task.screenshot = Mock()
+        self.task.goals = [MaterialGoal('赝仙的嗟叹', 35, 46, '共鸣者突破材料')]
+        self.task.claim_reward = Mock(side_effect=[123, 63])
+        self.task.read_remaining_stamina = Mock(side_effect=[63, 3])
+        self.task.leave_challenge = Mock()
+
+        def read(x, y, right, bottom):
+            if y < 0.4:
+                return []
+            amount = amounts[self.task.claim_reward.call_count - 1]
+            centers = (484, 650, 812, 1006, 1174, 1345, 1512)
+            values = (450, 180, 9600, 4, amount, 4, 3)
+            slots = [Box(cx - 15, 600, 30, 24, name=f'x{n}') for cx, n in zip(centers, values)]
+            return slots if 0.53 <= y and bottom <= 0.61 else slots[:4]
+
+        self.task.ocr.side_effect = read
+
+    def test_missing_detail_rechecks_real_stock_before_resuming(self):
+        self.prepare_reward()
+        self.task.read_goals = Mock(side_effect=[
+            [MaterialGoal('赝仙的嗟叹', count, 46, '共鸣者突破材料')] for count in (40, 44)])
+        events = Mock()
+        events.attach_mock(self.task.click, 'click')
+        events.attach_mock(self.task.screenshot, 'screenshot')
+        self.task.farm(123)
+        self.assertEqual(44, self.task.goals[0].owned)
+        self.assertEqual(2, self.task.enter_challenge.call_count)
+        self.assertEqual(2, self.task.claim_reward.call_count)
+        self.task.restart_challenge.assert_not_called()
+        self.assertEqual(120, self.task.info['used stamina'])
+        self.assertEqual([call.click(0.5878, 0.526, name='奖励槽5', after_sleep=0.4),
+                          call.screenshot('cultivation_reward_detail'),
+                          call.click(0.5, 0.94, after_sleep=0.3)], events.mock_calls[:3])
+
+    def test_unconfirmed_stock_never_allows_another_claim(self):
+        for goals in ([], [MaterialGoal('其他材料', 40, 46, '共鸣者突破材料')],
+                      [MaterialGoal('赝仙的嗟叹', 35, 46, '共鸣者突破材料')],
+                      [MaterialGoal('赝仙的嗟叹', 39, 46, '共鸣者突破材料')],
+                      [MaterialGoal('赝仙的嗟叹', 40, 47, '共鸣者突破材料')]):
+            with self.subTest(goals=goals):
+                self.prepare_reward()
+                self.task.read_goals = Mock(return_value=goals)
+                with self.assertRaises(CultivationError):
+                    self.task.farm(123)
+                self.task.claim_reward.assert_called_once()
+                self.task.restart_challenge.assert_not_called()
+                self.assertEqual(35, self.task.goals[0].owned)
+
+    def test_unreadable_row_never_clicks_a_guessed_slot(self):
+        self.prepare_reward()
+        self.task.ocr.side_effect = None
+        self.task.ocr.return_value = [Box(470, 600, 30, 24, name='x450')] * 5
+        with self.assertRaises(CultivationError):
+            self.task.farm(123)
+        self.task.click.assert_not_called()
+        self.task.claim_reward.assert_called_once()
+        self.task.restart_challenge.assert_not_called()
+
+    def test_detail_increase_must_match_reward(self):
+        self.prepare_reward()
+        self.task.read_item_detail = Mock(return_value=('赝仙的嗟叹', 39))
+        with self.assertRaises(CultivationError):
+            self.task.farm(123)
+        self.task.claim_reward.assert_called_once()
+        self.task.restart_challenge.assert_not_called()
+        self.assertEqual(35, self.task.goals[0].owned)
+
+    def test_confirmed_detail_keeps_continuous_challenge(self):
+        self.prepare_reward()
+        self.task.read_item_detail = Mock(side_effect=[('赝仙的嗟叹', n) for n in (40, 40, 44, 44)])
+        self.task.farm(123)
+        self.task.restart_challenge.assert_called_once()
+        self.task.leave_challenge.assert_not_called()
+        self.assertEqual(44, self.task.goals[0].owned)
+
     def test_read_reward_inventory_rejects_other_material(self):
         self.task.goals = [MaterialGoal('甲', 0, 5, '共鸣者突破材料')]
-        self.task.ocr = Mock(return_value=[
-            Box(100 + index * 170, 500, 80, 40, name='×1') for index in range(6)])
+        self.task.read_reward_slot = Mock(return_value=(0.5878, 5))
+        self.task.screenshot = Mock()
         self.task.read_item_detail = Mock(return_value=('乙', 9))
 
         with self.assertRaisesRegex(CultivationError, 'not a target material'):

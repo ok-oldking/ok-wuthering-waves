@@ -18,6 +18,7 @@ from src.task.task_icons import task_icon
 
 logger = Logger.get_logger(__name__)
 
+BATTLE_PASS_TITLE = re.compile(r'^(?:先[约約][电電][台臺]|Pioneer\s*Podcast|先駆ラジオ)$', re.I)
 CHECK_WEEKLY_GARDEN = 'Check Weekly Garden'
 AUTO_FARM_NIGHTMARE_NEST = 'Auto Farm all Nightmare Nest'
 MERGE_ECHO_IF_DISCARDED_OVER_1000 = 'Merge Echo If discarded > 1000'
@@ -310,15 +311,16 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
         if self.is_browser():
             if self.find_one(Labels.esc_setting):
                 return False
-            # Reject Terminal IDs and progress fractions in place of a level.
-            return len(self.ocr(0.2, 0.13, 0.32, 0.22, match=re.compile(r'^(?:Lv\.?\s*)?\d{1,3}$', re.I))) == 1
+            if len(self.ocr(0.048, 0.03, 0.23, 0.095, match=BATTLE_PASS_TITLE)) != 1:
+                return False
+            # The level badge sits to the left of the XP fraction.
+            return len(self.ocr(0.12, 0.17, 0.20, 0.26, match=re.compile(r'^(?:Lv\.?\s*)?\d{1,3}$', re.I))) == 1
         return bool(self.ocr(0.2, 0.13, 0.32, 0.22, match=re.compile(r'\d+')))
 
     def _terminal_battle_pass(self):
         if not self.find_one(Labels.esc_setting):
             return None
-        entries = self.ocr(0.40, 0.20, 0.94, 0.36,
-                           match=re.compile(r'^(?:先[约約][电電][台臺]|Pioneer\s*Podcast|先駆ラジオ)$', re.I))
+        entries = self.ocr(0.40, 0.20, 0.94, 0.36, match=BATTLE_PASS_TITLE)
         return entries[0] if len(entries) == 1 else None
 
     def _open_battle_pass(self):
