@@ -27,15 +27,14 @@ def window_adjustment(window_rect, client_origin, client_size, renderer_origin, 
     vw, vh = viewport
     ml, mt, mr, mb = monitor_rect
     if (min(cw, ch, vw, vh, right - left, bottom - top, mr - ml, mb - mt) <= 0
-            or rx < cx or ry < cy):
+            or not left <= cx <= rx < cx + cw <= right
+            or not top <= cy <= ry < cy + ch <= bottom):
         raise InvalidWindowMeasurement('Invalid window, client, renderer or monitor geometry')
     missing_w = max(0, rx - cx + vw - cw)
     missing_h = max(0, ry - cy + vh - ch)
     if not missing_w and not missing_h:
         return None
     width, height = right - left + missing_w, bottom - top + missing_h
-    if width <= 0 or height <= 0:
-        return None
     if vw > mr - ml or vh > mb - mt:
         warn_window_too_large(tuple(viewport), tuple(monitor_rect))
         return None
@@ -54,86 +53,46 @@ def window_adjustment(window_rect, client_origin, client_size, renderer_origin, 
     return x, y, width, height
 
 
-def find_cloud_window(capture):
-    """Find the capture window, requiring an unambiguous fallback."""
+def ready_window(capture, process, hwnd):
+    """Only operate on the framework's live, restored browser window."""
     import win32con
     import win32gui
     import win32process
 
-    browser = getattr(capture, 'browser', None)
-    process = getattr(browser, '_process', None)
-    if not process or process.poll() is not None or not capture.connected():
-        return None
-
-    def is_owned_window(hwnd):
-        return (hwnd and win32gui.IsWindow(hwnd) and win32gui.IsWindowVisible(hwnd)
-                and win32gui.GetClassName(hwnd) == 'Chrome_WidgetWin_1'
-                and win32process.GetWindowThreadProcessId(hwnd)[1] == process.pid)
-
-    def renderer_for(hwnd):
-        if win32gui.IsIconic(hwnd) or win32gui.GetWindowPlacement(hwnd)[1] == win32con.SW_SHOWMAXIMIZED:
-            return None
-        renderers = []
-
-        def collect_renderer(child, _):
-            if win32gui.IsWindowVisible(child) and win32gui.GetClassName(child) == 'Chrome_RenderWidgetHostHWND':
-                _, _, width, height = win32gui.GetClientRect(child)
-                if width > 0 and height > 0:
-                    renderers.append((width * height, win32gui.ClientToScreen(child, (0, 0))))
-
-        win32gui.EnumChildWindows(hwnd, collect_renderer, None)
-        if renderers:
-            return hwnd, max(renderers, key=lambda item: item[0])[1]
-        return None
-
-    capture_hwnd = getattr(capture, 'hwnd', 0)
-    if is_owned_window(capture_hwnd):
-        return renderer_for(capture_hwnd)
-
-    windows = []
-
-    def collect_window(hwnd, _):
-        if is_owned_window(hwnd):
-            windows.append(hwnd)
-
-    win32gui.EnumWindows(collect_window, None)
-    candidates = [candidate for hwnd in windows if (candidate := renderer_for(hwnd))]
-    return candidates[0] if len(candidates) == 1 else None
+    return (capture.hwnd == hwnd and getattr(capture.browser, '_process', None) is process
+            and process.poll() is None and capture.connected()
+            and win32gui.IsWindow(hwnd) and win32gui.IsWindowVisible(hwnd)
+            and win32process.GetWindowThreadProcessId(hwnd)[1] == process.pid
+            and win32gui.GetClassName(hwnd) == 'Chrome_WidgetWin_1'
+            and not win32gui.IsIconic(hwnd)
+            and win32gui.GetWindowPlacement(hwnd)[1] != win32con.SW_SHOWMAXIMIZED)
 
 
-def measure_cloud_window(capture, window):
-    import pywintypes
+def measure_cloud_window(capture, hwnd):
     import win32api
     import win32con
     import win32gui
 
-    hwnd, renderer_origin = window
-    try:
-        _, _, cw, ch = win32gui.GetClientRect(hwnd)
-        monitor = win32api.GetMonitorInfo(win32api.MonitorFromWindow(hwnd, win32con.MONITOR_DEFAULTTONEAREST))
-        return window_adjustment(win32gui.GetWindowRect(hwnd), win32gui.ClientToScreen(hwnd, (0, 0)),
-                                 (cw, ch), renderer_origin, capture.config['resolution'], monitor['Monitor'])
-    except (OSError, pywintypes.error) as error:
-        raise InvalidWindowMeasurement('Could not read window geometry') from error
+    # ok-script exposes the visible renderer in screen coordinates. Chromium
+    # runs at device scale 1, so do not rescale the configured viewport by DPI.
+    renderer = capture.get_viewport_rect()
+    if not renderer:
+        raise InvalidWindowMeasurement('Browser renderer not ready')
+    _, _, cw, ch = win32gui.GetClientRect(hwnd)
+    monitor = win32api.GetMonitorInfo(win32api.MonitorFromWindow(hwnd, win32con.MONITOR_DEFAULTTONEAREST))
+    return window_adjustment(win32gui.GetWindowRect(hwnd), win32gui.ClientToScreen(hwnd, (0, 0)),
+                             (cw, ch), renderer[:2], capture.config['resolution'], monitor['Monitor'])
 
 
-def adjust_cloud_window(capture, window=None):
-    """Resize a measured window once."""
+def adjust_cloud_window(capture, process, hwnd):
     import win32con
     import win32gui
-    import win32process
 
-    window = window or find_cloud_window(capture)
-    if not window:
-        return False
-    hwnd, _ = window
-    process = getattr(getattr(capture, 'browser', None), '_process', None)
-    if (not process or process.poll() is not None or not win32gui.IsWindow(hwnd)
-            or win32process.GetWindowThreadProcessId(hwnd)[1] != process.pid):
-        raise InvalidWindowMeasurement('Cloud window is no longer owned by the browser')
-    adjustment = measure_cloud_window(capture, window)
+    adjustment = measure_cloud_window(capture, hwnd)
     if not adjustment:
         return False
+    if not ready_window(capture, process, hwnd):
+        raise InvalidWindowMeasurement('Cloud window changed during measurement')
     x, y, width, height = adjustment
     win32gui.SetWindowPos(hwnd, 0, x, y, width, height,
                           win32con.SWP_NOZORDER | win32con.SWP_NOACTIVATE)
@@ -157,24 +116,27 @@ class CloudWindowFitter:
             self.completed.clear()
             self.pending.clear()
             self.failures.clear()
-        window = find_cloud_window(capture)
-        if not window or process is None:
+        hwnd = capture.hwnd
+        if not hwnd or process is None:
             return
-        key = (process.pid, window[0])
+        key = (process.pid, hwnd)
         if key in self.completed or self.failures.get(key, 0) >= MAX_MEASUREMENT_FAILURES:
             return
+        import pywintypes
         try:
+            if not ready_window(capture, process, hwnd):
+                return
             if key in self.pending:
-                if measure_cloud_window(capture, window):
+                if measure_cloud_window(capture, hwnd):
                     logger.warning('Cloud browser window still does not fit after adjustment')
                 self.pending.remove(key)
                 self.completed.add(key)
-            elif adjust_cloud_window(capture, window):
+            elif adjust_cloud_window(capture, process, hwnd):
                 self.pending.add(key)
             else:
                 self.completed.add(key)
             self.failures.pop(key, None)
-        except InvalidWindowMeasurement as error:
+        except (InvalidWindowMeasurement, OSError, pywintypes.error) as error:
             count = self.failures.get(key, 0) + 1
             self.failures[key] = count
             if count == MAX_MEASUREMENT_FAILURES:

@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from src.cloud_window import (CloudWindowFitter, InvalidWindowMeasurement, MAX_MEASUREMENT_FAILURES,
-                              find_cloud_window, window_adjustment)
+                              window_adjustment)
 
 
 class TestCloudWindow(unittest.TestCase):
@@ -39,9 +39,9 @@ class TestCloudWindow(unittest.TestCase):
             (1920, 1080), (0, 0, 1366, 768)))
 
     def test_fits_and_verifies_once_without_overriding_manual_resize(self):
-        capture = SimpleNamespace(browser=SimpleNamespace(_process=SimpleNamespace(pid=10)))
+        capture = SimpleNamespace(hwnd=20, browser=SimpleNamespace(_process=SimpleNamespace(pid=10)))
         fitter = CloudWindowFitter()
-        with patch('src.cloud_window.find_cloud_window', return_value=(20, (0, 87))), \
+        with patch('src.cloud_window.ready_window', return_value=True), \
                 patch('src.cloud_window.adjust_cloud_window', return_value=True) as adjust, \
                 patch('src.cloud_window.measure_cloud_window', return_value=None) as measure:
             for _ in range(5):
@@ -53,16 +53,16 @@ class TestCloudWindow(unittest.TestCase):
             self.assertEqual(adjust.call_count, 2)
 
     def test_already_fitted_window_is_left_alone(self):
-        capture = SimpleNamespace(browser=SimpleNamespace(_process=SimpleNamespace(pid=10)))
+        capture = SimpleNamespace(hwnd=20, browser=SimpleNamespace(_process=SimpleNamespace(pid=10)))
         fitter = CloudWindowFitter()
-        with patch('src.cloud_window.find_cloud_window', return_value=(20, (0, 87))), \
+        with patch('src.cloud_window.ready_window', return_value=True), \
                 patch('src.cloud_window.adjust_cloud_window', return_value=False) as adjust:
             fitter.check(capture)
             fitter.check(capture)
             adjust.assert_called_once()
 
     def test_invalid_first_measurement_retries_then_verifies_without_overriding_resize(self):
-        capture = SimpleNamespace(browser=SimpleNamespace(_process=SimpleNamespace(pid=10)))
+        capture = SimpleNamespace(hwnd=20, browser=SimpleNamespace(_process=SimpleNamespace(pid=10)))
         fitter = CloudWindowFitter()
         sizes = iter([(0, 100), (1904, 1072)])
 
@@ -72,7 +72,7 @@ class TestCloudWindow(unittest.TestCase):
                 (1920, 1080), (0, 0, 1920, 1200))
             return adjustment is not None
 
-        with patch('src.cloud_window.find_cloud_window', return_value=(20, (0, 87))), \
+        with patch('src.cloud_window.ready_window', return_value=True), \
                 patch('src.cloud_window.adjust_cloud_window', side_effect=adjust_window) as adjust, \
                 patch('src.cloud_window.measure_cloud_window', return_value=None) as verify:
             fitter.check(capture)
@@ -85,9 +85,9 @@ class TestCloudWindow(unittest.TestCase):
             self.assertIn((10, 20), fitter.completed)
 
     def test_measurement_failures_are_bounded_including_verification(self):
-        capture = SimpleNamespace(browser=SimpleNamespace(_process=SimpleNamespace(pid=10)))
+        capture = SimpleNamespace(hwnd=20, browser=SimpleNamespace(_process=SimpleNamespace(pid=10)))
         fitter = CloudWindowFitter()
-        with patch('src.cloud_window.find_cloud_window', return_value=(20, (0, 87))), \
+        with patch('src.cloud_window.ready_window', return_value=True), \
                 patch('src.cloud_window.adjust_cloud_window', return_value=True) as adjust, \
                 patch('src.cloud_window.measure_cloud_window', side_effect=InvalidWindowMeasurement) as verify:
             for _ in range(MAX_MEASUREMENT_FAILURES + 3):
@@ -96,22 +96,60 @@ class TestCloudWindow(unittest.TestCase):
             self.assertEqual(verify.call_count, MAX_MEASUREMENT_FAILURES)
             self.assertFalse(fitter.completed)
 
-    def test_window_selection_uses_capture_handle_and_rejects_ambiguous_fallback(self):
+    def test_inconsistent_measurements_are_retried(self):
+        for origin in ((2000, 87), (0, 1080), (0, -1)):
+            with self.assertRaises(InvalidWindowMeasurement):
+                window_adjustment((-8, 0, 1912, 1080), (0, 0), (1904, 1072), origin,
+                                  (1920, 1080), (0, 0, 1920, 1200))
+
+    def test_scaled_chrome_on_left_monitor(self):
+        # 125% chrome, CDP viewport in physical pixels at device_scale_factor=1.
+        self.assertEqual(window_adjustment(
+            (-1930, 0, -10, 1080), (-1920, 0), (1900, 1070), (-1920, 109),
+            (1920, 1080), (-1920, 0, 0, 1080)), (-1930, -109, 1940, 1199))
+
+    def test_only_live_capture_handle_can_resize(self):
+        from unittest.mock import Mock
+
         process = SimpleNamespace(pid=10, poll=lambda: None)
-        capture = SimpleNamespace(browser=SimpleNamespace(_process=process), hwnd=1, connected=lambda: True)
-        gui = SimpleNamespace(
-            IsWindow=lambda h: h in (1, 2, 3), IsWindowVisible=lambda h: True,
-            GetClassName=lambda h: 'Chrome_WidgetWin_1' if h < 10 else 'Chrome_RenderWidgetHostHWND',
-            IsIconic=lambda h: False, GetWindowPlacement=lambda h: (0, 1),
-            EnumWindows=lambda callback, _: [callback(h, None) for h in (1, 2, 3)],
-            EnumChildWindows=lambda h, callback, _: callback(h + 10, None),
-            GetClientRect=lambda h: (0, 0, h * 100, 100),
-            ClientToScreen=lambda h, point: (h, 0))
-        process_api = SimpleNamespace(GetWindowThreadProcessId=lambda h: (0, 99 if h == 3 else 10))
-        con = SimpleNamespace(SW_SHOWMAXIMIZED=3)
-        with patch.dict('sys.modules', win32gui=gui, win32process=process_api, win32con=con):
-            self.assertEqual(find_cloud_window(capture), (1, (11, 0)))
-            capture.hwnd = 3
-            self.assertIsNone(find_cloud_window(capture))
-            gui.IsWindow = lambda h: h in (1, 3)
-            self.assertEqual(find_cloud_window(capture), (1, (11, 0)))
+        capture = SimpleNamespace(browser=SimpleNamespace(_process=process), hwnd=1, connected=lambda: True,
+                                  config={'resolution': (1920, 1080)}, get_viewport_rect=Mock())
+        gui = Mock()
+        gui.IsIconic.return_value = False
+        gui.GetWindowPlacement.return_value = (0, 1)
+        gui.GetClassName.return_value = 'Chrome_WidgetWin_1'
+        gui.GetClientRect.return_value = (0, 0, 1904, 1072)
+        gui.GetWindowRect.return_value = (-8, 0, 1912, 1080)
+        gui.ClientToScreen.return_value = (0, 0)
+        api = Mock()
+        api.GetMonitorInfo.return_value = {'Monitor': (0, 0, 1920, 1200)}
+        owner = Mock()
+        owner.GetWindowThreadProcessId.return_value = (0, 99)
+        fitter = CloudWindowFitter()
+        with patch.dict('sys.modules', win32gui=gui, win32process=owner, win32api=api):
+            fitter.check(capture)
+            capture.get_viewport_rect.assert_not_called()
+            owner.GetWindowThreadProcessId.return_value = (0, 10)
+            capture.get_viewport_rect.side_effect = [None, (0, 87, 1904, 1072)]
+            fitter.check(capture)
+            gui.SetWindowPos.assert_not_called()
+            fitter.check(capture)
+            gui.SetWindowPos.assert_called_once()
+            self.assertEqual(gui.SetWindowPos.call_args.args[:6], (1, 0, -8, 0, 1936, 1175))
+            fitter = CloudWindowFitter()
+
+            def disconnect():
+                capture.browser = None
+                return 0, 87, 1904, 1072
+
+            capture.get_viewport_rect.side_effect = disconnect
+            fitter.check(capture)
+            gui.SetWindowPos.assert_called_once()
+
+    def test_native_errors_stop_after_retry_budget(self):
+        capture = SimpleNamespace(hwnd=20, browser=SimpleNamespace(_process=SimpleNamespace(pid=10)))
+        fitter = CloudWindowFitter()
+        with patch('src.cloud_window.ready_window', side_effect=OSError) as ready:
+            for _ in range(8):
+                fitter.check(capture)
+            self.assertEqual(ready.call_count, MAX_MEASUREMENT_FAILURES)
