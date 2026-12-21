@@ -49,7 +49,7 @@ class TestBattlePass(unittest.TestCase):
         self.task.in_world = Mock(return_value=False)
         self.task.ocr = Mock(return_value=[SimpleNamespace(name='10')])
 
-    def browser(self, entries=('先约电台',), level='10', terminal_stays=False):
+    def browser(self, entries=('先约电台',), level='58', terminal_stays=False, title='先约电台'):
         self.task._executor.device_manager.get_preferred_device.return_value = {'device': 'browser'}
         capture = Mock()
         capture.run_in_loop.side_effect = asyncio.run
@@ -58,9 +58,13 @@ class TestBattlePass(unittest.TestCase):
         self.task._executor.interaction = BrowserInteraction(capture)
         self.task.find_one = Mock(side_effect=lambda *_: terminal_stays or not capture.page.mouse.click.called)
 
-        def read(x, *args, match):
-            labels = entries if x == 0.40 else [level]
-            return [Box(1370, 300, 120, 40, name=name) for name in labels if match.search(name)]
+        def read(x, y, right, bottom, match):
+            if x == 0.40:
+                return [Box(1370, 300, 120, 40, name=name) for name in entries if match.search(name)]
+            # Browser at 1920x1080. The old level crop only saw the XP fraction.
+            markers = [(160, 70, title), (307, 233, level), (542, 210, '200/1000')]
+            return [Box(px, py, 1, 1, name=name) for px, py, name in markers
+                    if x < px / 1920 < right and y < py / 1080 < bottom and match.search(name)]
 
         self.task.ocr = Mock(side_effect=read)
         return capture.page
@@ -73,6 +77,7 @@ class TestBattlePass(unittest.TestCase):
         page.keyboard.up.assert_not_awaited()
         self.assertEqual((1430, 205), page.mouse.click.await_args_list[0].args)
         self.assertEqual(5, page.mouse.click.await_count)
+        self.assertEqual(5, self.task.ocr.call_count)  # Entry, then title and level before and after claims.
 
     def test_browser_world_hud_blocks_reward_clicks_even_with_numbers(self):
         page = self.browser()
@@ -90,7 +95,8 @@ class TestBattlePass(unittest.TestCase):
             page.mouse.click.assert_not_awaited()
 
     def test_browser_checks_terminal_exit_and_level(self):
-        for options in (dict(terminal_stays=True), dict(level='123456789'), dict(level='10/100'), dict(level='')):
+        for options in (dict(terminal_stays=True), dict(title='终端'), dict(title=''),
+                        dict(level='123456789'), dict(level='10/100'), dict(level='')):
             page = self.browser(**options)
             self.assertFalse(self.task.claim_battle_pass())
             page.mouse.click.assert_awaited_once()
