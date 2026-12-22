@@ -2372,3 +2372,15 @@ msgstr "未能確認「重新挑戰」按鈕，已停止。"
 
 msgid "Rechallenge did not finish loading. Stopped."
 msgstr "重新挑戰載入逾時，已停止。"
+
+msgid "Hide System Cursor"
+msgstr "隱藏系統游標"
+
+msgid "Middle Click Without Moving"
+msgstr "原地按下中鍵"
+
+msgid "Hide the pointer over the cloud game until you switch devices or disable this option."
+msgstr "在雲端遊戲頁面隱藏游標。切換裝置或關閉此選項後恢復顯示。"
+
+msgid "Keep the pointer in place when centering the camera in cloud games."
+msgstr "在雲端遊戲中重設視角時，保持滑鼠游標位置不變。"

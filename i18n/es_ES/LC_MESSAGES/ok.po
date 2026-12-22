@@ -2224,3 +2224,15 @@ msgstr "No se pudo verificar el botón para volver a desafiar. Tarea detenida."
 
 msgid "Rechallenge did not finish loading. Stopped."
 msgstr "La carga del nuevo desafío tardó demasiado. Tarea detenida."
+
+msgid "Hide System Cursor"
+msgstr "Ocultar el cursor del sistema"
+
+msgid "Middle Click Without Moving"
+msgstr "Clic central sin mover el cursor"
+
+msgid "Hide the pointer over the cloud game until you switch devices or disable this option."
+msgstr "Oculta el cursor en el juego en la nube hasta que cambies de dispositivo o desactives esta opción."
+
+msgid "Keep the pointer in place when centering the camera in cloud games."
+msgstr "Mantiene el cursor en su sitio al centrar la cámara en el juego en la nube."

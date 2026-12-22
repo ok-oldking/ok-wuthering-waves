@@ -2244,3 +2244,15 @@ msgstr "再挑戦ボタンを確認できなかったため停止しました。
 
 msgid "Rechallenge did not finish loading. Stopped."
 msgstr "再挑戦の読み込みが完了しなかったため停止しました。"
+
+msgid "Hide System Cursor"
+msgstr "システムカーソルを非表示にする"
+
+msgid "Middle Click Without Moving"
+msgstr "カーソルを動かさずに中クリック"
+
+msgid "Hide the pointer over the cloud game until you switch devices or disable this option."
+msgstr "クラウドゲームの画面でカーソルを隠します。デバイスを切り替えるか、この設定をオフにすると再表示されます。"
+
+msgid "Keep the pointer in place when centering the camera in cloud games."
+msgstr "クラウドゲームでカメラを正面に戻すときにカーソルを動かしません。"
