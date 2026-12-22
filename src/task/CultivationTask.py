@@ -1,7 +1,7 @@
 import re
 import time
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from ok import CannotFindException, TaskDisabledException, WaitFailedException
 from src.task.BaseCombatTask import NotInCombatException
@@ -58,6 +58,11 @@ class EchoRow:
 
 class CultivationError(RuntimeError):
     pass
+
+
+class UnreadableRewardDetail(Exception):
+    def __init__(self, amount):
+        self.amount = amount
 
 
 class CultivationTask(DomainTask):
@@ -425,28 +430,60 @@ class CultivationTask(DomainTask):
                 self.tr('Claim result not confirmed. Stopped. Check the rewards before running again.'))
         return before
 
+    def read_reward_slot(self):
+        # Small multipliers can disappear in a full-screen OCR pass. Require
+        # a centered, evenly spaced row before using its count to locate slot 5.
+        for region in ((0.12, 0.40, 0.89, 0.68), (0.15, 0.54, 0.85, 0.60), (0.18, 0.55, 0.82, 0.595)):
+            slots = []
+            for box in self.ocr(*region):
+                if match := re.fullmatch(r'[xX×]([1-9]\d{0,6})', compact_text(box.name)):
+                    slots.append((box.center()[0] / self.width, int(match[1])))
+            if not self.REWARD_SLOT_INDEX < len(slots) <= 12:
+                continue
+            slots.sort()
+            first = 0.5 - (len(slots) - 1) / 2 * self.REWARD_SLOT_SPACING
+            # Quantities are right-aligned inside each card.
+            if all(-0.01 <= x - (first + i * self.REWARD_SLOT_SPACING) <= 0.04
+                   for i, (x, _) in enumerate(slots)):
+                return first + self.REWARD_SLOT_INDEX * self.REWARD_SLOT_SPACING, slots[self.REWARD_SLOT_INDEX][1]
+
     def read_reward_inventory(self, material_type):
-        names = {g.name for g in self.goals if g.material_type == material_type}
-        if len(names) != 1:
+        targets = [g for g in self.goals if g.material_type == material_type]
+        if len(targets) != 1:
             raise CultivationError(
                 self.tr('Unexpected cultivation material count. Stopped. Check the cultivation target.'))
-        boxes = self.ocr(0.12, 0.40, 0.89, 0.68)
-        slots = [b for b in boxes if re.fullmatch(r'[xX×]\d{1,7}', compact_text(b.name))]
-        if not 1 <= len(slots) <= 12:
-            raise CultivationError(self.tr('Rewards not recognized. Stopped. Check the reward screen.'))
-        # 目标材料固定在结算行第 5 格，只点这一格读取库存。
-        slot_x = 0.5 + (self.REWARD_SLOT_INDEX - (len(slots) - 1) / 2) * self.REWARD_SLOT_SPACING
+        slot_x, amount = self.read_stable(self.read_reward_slot, self.tr('Reward material inventory'))
         self.click(slot_x, self.REWARD_SLOT_Y, name='奖励槽5', after_sleep=0.4)
         try:
             name, owned = self.read_stable(
-                lambda: self.read_item_detail(self.MATERIALS), self.tr('Reward material inventory'))
+                lambda: self.read_item_detail((material_type,)), self.tr('Reward material inventory'))
+        except CultivationError as error:
+            self.screenshot('cultivation_reward_detail')
+            raise UnreadableRewardDetail(amount) from error
         finally:
             self.close_item_detail()
-        if name not in names:
+        target = targets[0]
+        if name != target.name:
             raise CultivationError(
                 self.tr('Reward slot 5 is {name}, not a target material. Stopped. Check the rewards.').format(
                     name=name))
+        if owned != target.owned + amount:
+            raise CultivationError(
+                self.tr('Material inventory does not match the cultivation page. Stopped. Check the cultivation target.'))
         return {name: owned}
+
+    def recheck_reward_inventory(self, material_type, amount):
+        # The result popup was unreadable. Verify the actual stock independently
+        # against both the cultivation row and its item details before re-entry.
+        self.leave_challenge()
+        self.open_cultivation()
+        current = self.read_goals()
+        expected = [replace(g, owned=g.owned + amount) if g.material_type == material_type else g
+                    for g in self.goals]
+        if current != expected:
+            raise CultivationError(
+                self.tr('Material inventory does not match the cultivation page. Stopped. Check the cultivation target.'))
+        return {g.name: g.owned for g in current if g.material_type == material_type}
 
     def update_goals(self, inventory):
         if not set(inventory) <= {g.name for g in self.goals}:
@@ -478,6 +515,23 @@ class CultivationTask(DomainTask):
                 raise CultivationError(self.tr('Leaving the challenge timed out. Return to the open world manually.'))
         else:
             self.make_sure_in_world()
+
+    def verify_claim(self, material_type, before):
+        """Return remaining Waveplates and whether we are still on the result screen."""
+        unreadable_amount = None
+        try:
+            inventory = self.read_reward_inventory(material_type)
+        except UnreadableRewardDetail as error:
+            unreadable_amount = error.amount
+        remaining = self.read_remaining_stamina()
+        if remaining > before - self.COST + 1:
+            raise CultivationError(
+                self.tr('Remaining Waveplates after the claim not confirmed. Stopped. Check the rewards.'))
+        self.consume_weekly(material_type)
+        if unreadable_amount is not None:
+            inventory = self.recheck_reward_inventory(material_type, unreadable_amount)
+        self.update_goals(inventory)
+        return remaining, unreadable_amount is None
 
     def farm(self, stamina):
         # 上限只限制消耗；完成状态始终以领取后的实际库存为准。
@@ -527,13 +581,7 @@ class CultivationTask(DomainTask):
                         self.enter_challenge(material_type)
                 self.collect_optional_echo()
                 before = self.claim_reward()
-                inventory = self.read_reward_inventory(material_type)
-                remaining = self.read_remaining_stamina()
-                if remaining > before - self.COST + 1:
-                    raise CultivationError(
-                        self.tr('Remaining Waveplates after the claim not confirmed. Stopped. Check the rewards.'))
-                self.consume_weekly(material_type)
-                self.update_goals(inventory)
+                remaining, on_result_screen = self.verify_claim(material_type, before)
                 self.info_incr('used stamina', self.COST)
                 self._material_claims += 1
                 max_claims -= 1
@@ -554,8 +602,11 @@ class CultivationTask(DomainTask):
                     self.log_info(self.tr('{material} weekly claims used up, row finished').format(
                         material=self.material_label(material_type)))
                     break
-                self.restart_challenge()
-            if index + 1 < len(pending):
+                if on_result_screen:
+                    self.restart_challenge()
+                else:
+                    self.enter_challenge(material_type)
+            if index + 1 < len(pending) and on_result_screen:
                 self.leave_challenge()
                 self.open_cultivation()
         if weekly_exhausted and any(g.missing for g in self.goals):

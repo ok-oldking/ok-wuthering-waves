@@ -508,16 +508,45 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
                     self.wait_in_team_and_world(time_out=120)
                     self.sleep(2)
                     self.wait_until(self.in_combat, raise_if_not_found=False, time_out=10)
-            if boss in ('Nameless Explorer'):
+            if boss == 'Nameless Explorer':
                 # 无铭探索者无主动攻击欲望，重新挑战后需主动靠近触发战斗
                 self._handle_unnamed_explorer()
             if boss not in self.boss_list:
                 logger.warning(f'unknown boss profile {boss}, run as Other')
 
-    def _handle_unnamed_explorer(self):
-        """处理无铭探索者：重新挑战后主动靠近boss触发战斗。"""
+    def _explorer_state(self, *, after_restart=False):
         if self.in_combat():
+            return 'combat'
+        if not self.in_team()[0]:
+            return None
+        # The reward objective can remain visible after the F prompt disappears.
+        if self.find_treasure_icon() or self.ocr(
+                0, 0.22, 0.30, 0.32, match=re.compile(r'领取奖励|領取獎勵|Claim Rewards?', re.I)):
+            return None if after_restart else 'reward'
+        if self.is_boss() or self.ocr(
+                0.28, 0, 0.72, 0.085,
+                match=re.compile(r'无铭探索者|無銘探索者|Nameless Explorer|名もない探索者|이름없는 탐색자', re.I)):
+            return 'spawn'
+
+    def _handle_unnamed_explorer(self):
+        # The same profile also has an overworld encounter. Keep its map
+        # navigation separate from the F2 arena, including during loading.
+        if not self._in_realm and self.in_world():
+            self._approach_overworld_explorer()
             return
+        # Reaching a chest or pressing F does not restart the F2 challenge.
+        state = self._explorer_state() or self.wait_until(self._explorer_state, time_out=15)
+        if state == 'reward':
+            self.restart_in_realm()
+            state = self.wait_until(lambda: self._explorer_state(after_restart=True), time_out=30)
+        if state == 'combat':
+            return
+        # This boss can stay passive until approached. Never navigate the
+        # overworld map from the arena, even if the approach fails.
+        if state != 'spawn' or not self.run_until(self.in_combat, 'w', time_out=8, running=True, target=True):
+            raise RealmRestartError(self.tr('boss not found'))
+
+    def _approach_overworld_explorer(self):
         # 尝试走向宝箱图标并点击重新挑战
         if self.find_treasure_icon() or self.find_f_with_text():
             if self.walk_to_treasure_and_restart():
