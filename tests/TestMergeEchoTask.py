@@ -194,6 +194,7 @@ class TestDailyMergeEchoTask(unittest.TestCase):
         daily_task.ensure_main = Mock()
         daily_task.leave_realm_after_login = Mock()
         daily_task.redeem_codes_once = Mock()
+        daily_task.claim_version_rewards = Mock()
         daily_task.sleep = Mock()
         daily_task.claim_mail = Mock()
         daily_task.claim_battle_pass = Mock()

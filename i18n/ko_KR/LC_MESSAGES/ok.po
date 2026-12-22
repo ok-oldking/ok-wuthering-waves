@@ -2209,3 +2209,9 @@ msgstr "브라우저 표시 영역 크기입니다. OK-WW를 다시 시작하면
 
 msgid "Cloud ESC rate limit reached. Waiting before retrying."
 msgstr "클라우드 ESC 입력 한도에 도달했습니다. 잠시 후 다시 시도합니다."
+
+msgid "Claim Version Rewards"
+msgstr "버전 보상 수령"
+
+msgid "Check event gifts and collect all mail attachments at the start of each run."
+msgstr "매일 임무를 시작할 때마다 출석 등 이벤트 선물을 확인하고 우편 첨부 보상을 모두 받습니다."

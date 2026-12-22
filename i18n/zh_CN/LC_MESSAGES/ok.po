@@ -2257,3 +2257,9 @@ msgstr "浏览器显示区域大小。重启 OK-WW 后生效。"
 
 msgid "Cloud ESC rate limit reached. Waiting before retrying."
 msgstr "云游戏 ESC 按键过于频繁，稍后重试。"
+
+msgid "Claim Version Rewards"
+msgstr "领取版本奖励"
+
+msgid "Check event gifts and collect all mail attachments at the start of each run."
+msgstr "每次开始日常任务时，检查并领取签到等活动赠礼和全部邮件附件。"
