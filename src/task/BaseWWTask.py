@@ -24,10 +24,13 @@ LOGIN_TEXTS = ["登录", re.compile('Log|点击连接|Click to Connect', re.IGNO
 CONNECT_TEXT = re.compile(r'點擊連線|點擊連接|点击连接|点击联[线接]|Click\s+to\s+Connect', re.IGNORECASE)
 LOGIN_CLICK_SETTLE_TIME = 4  # seconds; keep below AutoLoginTask trigger_interval (5) so triggers don't overlap
 LOGIN_TIMEOUT = 600
-UPDATE_TIMEOUT = 2 * 60 * 60
 UPDATE_PROGRESS = re.compile(
     r'正在(?:下[载載]|校[验驗]|[验驗][证證]|解[压壓]|更新|编译着色器|編譯著色器)|'
     r'Downloading|Verifying (?:game files|resources)|Updating resources|Compiling shaders', re.IGNORECASE)
+UPDATE_ERROR = re.compile(
+    r'(?:下[载載]|更新|校[验驗]|[验驗][证證]|网络|網路).{0,12}(?:失[败敗]|错误|錯誤|异常|異常|超[时時])|'
+    r'(?:download|update|verification|network|connection).{0,20}(?:failed|error|timed out)|'
+    r'failed to (?:download|update|verify)', re.IGNORECASE)
 UPDATE_RESTART = re.compile(r'游戏即将重启|遊戲即將重啟|game (?:will|is about to) restart', re.IGNORECASE)
 UPDATE_CONFIRM = re.compile(r'^(确认|確認|确定|確定|Confirm|OK)$', re.IGNORECASE)
 RECHALLENGE_TEXT = re.compile(r'^\s*(?:重新挑战|重新挑戰|再次挑战|再次挑戰|Rechallenge)\s*$', re.IGNORECASE)
@@ -62,7 +65,7 @@ def _resume_login(task, old_hwnd):
     task._update_hwnd = None
     if not wait_for_update_restart(task, old_hwnd):
         _login_timeout(task, True)
-    task._last_update = time.monotonic()
+    task._update_seen = True
 
 
 def _login_timeout(task, login_screen_visible):
@@ -793,21 +796,20 @@ class BaseWWTask(BaseTask):
             self._cloud_back_brake.start_return()
         self.info_set('current task', f'wait main esc={esc}')
         self.login_screen_visible = False
-        self._last_update = None
         self._update_hwnd = None
         if not self.logged_in:
             time_out = LOGIN_TIMEOUT
-        limit = time.monotonic() + UPDATE_TIMEOUT
-        while not self.wait_until(lambda: self.is_main(esc=esc), time_out=time_out, raise_if_not_found=False):
-            if not self.logged_in and self._last_update is not None and not self.exit_is_set():
-                # Give login its normal budget after the last update frame or restart.
-                time_out = min(limit, self._last_update + LOGIN_TIMEOUT) - time.monotonic()
-                if time_out > 0:
-                    logger.info(f'Game update in progress, extending login wait by {time_out:.0f}s')
-                    continue
-            if not self.logged_in:
-                _login_timeout(self, self.login_screen_visible)
-            raise Exception(self.tr('Please start in game world and in team!'))
+        # Finish each wait on an update frame so the framework never reports a
+        # timeout during an update. Once progress disappears, login has its full budget.
+        while True:
+            self._update_seen = False
+            if not self.wait_until(lambda: self.is_main(esc=esc) or self._update_seen,
+                                   time_out=time_out, raise_if_not_found=False):
+                if not self.logged_in:
+                    _login_timeout(self, self.login_screen_visible)
+                raise Exception(self.tr('Please start in game world and in team!'))
+            if not self._update_seen:
+                break
         self.sleep(0.5)
         self.info_set('current task', f'in main esc={esc}')
 
@@ -879,13 +881,18 @@ class BaseWWTask(BaseTask):
                 if self.click(confirm) and old_hwnd:
                     _resume_login(self, old_hwnd)
                 return False
+            # An error dialog can leave the download bar visible underneath.
+            if self.find_boxes(texts, match=UPDATE_ERROR):
+                self.login_screen_visible = True
+                self.sleep(3)
+                return False
             if progress := self.find_boxes(texts, match=UPDATE_PROGRESS):
                 self.login_screen_visible = True
                 now = time.monotonic()
                 if now >= getattr(self, '_next_update_log', 0):
                     logger.info(f'Waiting for game update: {progress[0].name}')
                     self._next_update_log = now + 60
-                self._last_update = now
+                self._update_seen = True
                 self._update_hwnd = _login_window(self)
                 self.sleep(3)
                 return False

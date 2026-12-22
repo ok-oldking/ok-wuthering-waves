@@ -4,6 +4,8 @@ from unittest.mock import Mock, patch
 
 from ok import Box, CannotFindException, find_boxes_by_name
 from ok.core.events import communicate
+from ok.task.exceptions import TaskDisabledException
+from ok.task.TaskExecutor import TaskExecutor
 from src.Labels import Labels
 from src.task.BaseWWTask import BaseWWTask, CONNECT_TEXT, LOGIN_CLICK_SETTLE_TIME, LOGIN_TEXTS, LOGIN_TIMEOUT
 
@@ -118,48 +120,72 @@ class TestWaitLogin(unittest.TestCase):
         restart.assert_called_once_with(task, 42)
         task.executor.submit.assert_called_once_with(communicate.quit.emit, name='quit after login timeout')
 
-    def test_long_update_leaves_time_for_login_after_restart(self):
-        task = Mock(logged_in=False, _cloud_back_brake=None)
-        task.exit_is_set.return_value = False
-        now = 0
-        waits = []
+    def timed_login(self, frames):
+        # Exercise the framework's real timeout and logging behavior with a fake clock.
+        task = FakeLoginTask(frames)
+        task.info_set = Mock()
+        task.is_main = lambda esc: BaseWWTask.is_main(task, esc)
+        task.wait_login = lambda: BaseWWTask.wait_login(task)
+        task.in_realm = lambda: False
+        task.in_team_and_world = lambda: not task.frames
+        task.executor.exit_event.is_set.return_value = False
+        task.executor.wait_until_settle_time = 0
+        task.executor.current_task.exit_after_task = True
+        task.wait_until = lambda *args, **kwargs: TaskExecutor.wait_condition(task.executor, *args, **kwargs)
+        self.now = 0
 
-        def wait(condition, time_out, **kwargs):
-            nonlocal now
-            waits.append(time_out)
-            if len(waits) == 3:
-                return True
-            now += time_out
-            # First a full wait spent downloading, then a restart straddling the timeout.
-            if len(waits) == 2:
-                now += 80
-            task._last_update = now
-            return False
+        def advance():
+            self.now += LOGIN_TIMEOUT // 2
 
-        task.wait_until = wait
-        with patch('src.task.BaseWWTask.time.monotonic', side_effect=lambda: now):
+        task.executor.next_frame.side_effect = advance
+        clock = Mock()
+        clock.time.side_effect = clock.monotonic.side_effect = lambda: self.now
+        self.enterContext(patch('ok.task.TaskExecutor.time', clock))
+        self.enterContext(patch('src.task.BaseWWTask.time', clock))
+        return task
+
+    @patch('src.task.BaseWWTask.wait_for_update_restart')
+    def test_multi_hour_update_then_restart_and_login_without_timeout_log(self, restart):
+        # The displayed totals can stay identical while the game processes more files.
+        progress = [TextBox('正在下载：11.06G/11.06G')]
+        task = self.timed_login([progress] * 48 + [
+            [TextBox('更新完成，游戏即将重启。'), TextBox('确认')],
+            [TextBox('正在编译着色器12%')],
+        ])
+        with patch('ok.task.TaskExecutor.logger') as logger:
             BaseWWTask.ensure_main(task)
-        self.assertEqual(waits, [LOGIN_TIMEOUT] * 3)
+        self.assertGreater(self.now, 4 * 3600)
+        self.assertTrue(task.logged_in)
+        self.assertEqual(task.clicked, [['确认']])
+        restart.assert_called_once_with(task, 42)
+        task.executor.submit.assert_not_called()
+        self.assertNotIn('timeout', str(logger.info.call_args_list))
 
-    def test_stuck_update_is_bounded(self):
-        task = Mock(logged_in=False, _cloud_back_brake=None, tr=str)
-        task.exit_is_set.return_value = False
-        task.executor.current_task = None
-        now = 0
+    def test_update_error_over_progress_does_not_renew_login_forever(self):
+        progress = [TextBox('Downloading resources')]
+        failed = [*progress, TextBox('Download failed')]
+        task = self.timed_login([progress] * 48 + [failed] * 10)
+        with self.assertRaises(CannotFindException):
+            BaseWWTask.ensure_main(task)
+        self.assertGreater(self.now, 4 * 3600)
+        self.assertTrue(task.frames)
+        task.executor.submit.assert_called_once_with(communicate.quit.emit, name='quit after login timeout')
 
-        def wait(condition, time_out, **kwargs):
-            nonlocal now
-            now += time_out
-            task._last_update = now
-            task.login_screen_visible = True
-            return False
+    def test_stale_update_does_not_extend_ordinary_login(self):
+        phone = [TextBox('登录'), TextBox('+86 手机号')]
+        task = self.timed_login([[TextBox('正在下载')]] + [phone] * 10)
+        with self.assertRaisesRegex(CannotFindException, 'Timed out on the game login screen'):
+            BaseWWTask.ensure_main(task)
+        self.assertLessEqual(self.now, 2 * LOGIN_TIMEOUT)
+        self.assertFalse(task.clicked)
 
-        task.wait_until = wait
-        with patch('src.task.BaseWWTask.time.monotonic', side_effect=lambda: now), \
-                patch('src.task.BaseWWTask.UPDATE_TIMEOUT', 900):
-            with self.assertRaises(CannotFindException):
-                BaseWWTask.ensure_main(task)
-        self.assertEqual(now, 900)
+    def test_update_wait_remains_cancellable(self):
+        task = self.timed_login([[TextBox('正在下载')]] * 3)
+        task.executor.next_frame.side_effect = [None, TaskDisabledException()]
+        with self.assertRaises(TaskDisabledException):
+            BaseWWTask.ensure_main(task)
+        task.executor.submit.assert_not_called()
+        self.assertFalse(task.clicked)
 
     def test_transient_login_button_is_not_clicked(self):
         # Global server auto login: the login button disappears by itself,
