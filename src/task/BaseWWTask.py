@@ -39,6 +39,7 @@ RECHALLENGE_TEXT = re.compile(r'^\s*(?:重新挑战|重新挑戰|再次挑战|�
 CLOUD_DISCONNECT_TEXTS = re.compile(r'云服务错误|服务器断开|断开连接')
 CLOUD_EXIT_GAME_TEXTS = re.compile(r'^(退出游戏|确定)$')
 CLOUD_RELOGIN_TIMEOUT = 600
+NOTIFICATION_RED = {'r': (150, 255), 'g': (0, 100), 'b': (0, 150)}
 f_white_color = {
     'r': (235, 255),  # Red range
     'g': (235, 255),  # Green range
@@ -1137,12 +1138,30 @@ class BaseWWTask(BaseTask):
         redeem_task = self.get_task_by_class(RedeemCodeTask)
         return redeem_task.redeem_if_needed(claim_mail) if redeem_task else False
 
-    def claim_mail(self):
+    def claim_mail(self, only_if_new=False):
         self.info_set('current task', 'claim mail')
         self.back(after_sleep=1.5)
-        self.click(0.64, 0.95, after_sleep=1)
-        self.click(0.14, 0.9, after_sleep=1)
-        self.ensure_main(time_out=10)
+        # The new terminal added a clock in the old mail slot. The envelope
+        # has a solid white base, while the clock is hollow.
+        for x in (0.573, 0.64):
+            base = self.box_of_screen(x - 0.01, 0.962, x + 0.01, 0.972)
+            if self.calculate_color_percentage(f_white_color, base) < 0.65:
+                continue
+            # Claim All remains enabled even with no attachments left.
+            badge = self.box_of_screen(x + 0.011, 0.93, x + 0.02, 0.945)
+            if only_if_new and self.calculate_color_percentage(NOTIFICATION_RED, badge) < 0.12:
+                break
+            self.click(x, 0.958, after_sleep=1.2)
+            # The adjacent button deletes read mail. Require the exact label
+            # and a lit button before claiming any attachments.
+            buttons = self.ocr(0.03, 0.87, 0.21, 0.96, log=False, match=re.compile(
+                r'^(全部[领領]取|一[键鍵][领領]取|Claim\s*All|Collect\s*All|一括受取|すべて受け取る|'
+                r'모두\s*받기|Reclamar todo)$', re.I))
+            if len(buttons) == 1 and self.calculate_color_percentage(
+                    f_white_color, self.box_of_screen(0.07, 0.91, 0.086, 0.925)) > 0.6:
+                self.click(buttons[0], after_sleep=1.5)
+            break
+        self.ensure_main(time_out=20)
 
     def open_esc_menu(self):
         self.send_key_down('alt')

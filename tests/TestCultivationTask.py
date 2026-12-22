@@ -549,9 +549,10 @@ class TestCultivationTask(unittest.TestCase):
 class TestDailyCultivationTarget(unittest.TestCase):
 
     def make_daily(self, nightmare_enabled=True, used=0, ready=False):
-        from src.task.DailyTask import CULTIVATION_TARGET, DailyTask
+        from src.task.DailyTask import CLAIM_VERSION_REWARDS, CULTIVATION_TARGET, DailyTask
         daily = DailyTask.__new__(DailyTask)
-        daily.config = {'Which to Farm': CULTIVATION_TARGET, 'Farm Nightmare Nest for Daily Echo': True,
+        daily.config = {CLAIM_VERSION_REWARDS: False, 'Which to Farm': CULTIVATION_TARGET,
+                        'Farm Nightmare Nest for Daily Echo': True,
                         'Additional Tasks to Run After Daily Task': []}
         daily.tr = str
         daily.support_tasks = ["Tacet Suppression", "Forgery Challenge", "Simulation Challenge", CULTIVATION_TARGET]

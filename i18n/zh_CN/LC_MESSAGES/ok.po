@@ -2299,3 +2299,9 @@ msgstr "在云游戏页面隐藏光标。切换设备或关闭此选项后恢复
 
 msgid "Keep the pointer in place when centering the camera in cloud games."
 msgstr "在云游戏中重置视角时，保持鼠标指针位置不变。"
+
+msgid "Claim Version Rewards"
+msgstr "领取版本奖励"
+
+msgid "Check event gifts and collect all mail attachments at the start of each run."
+msgstr "每次开始日常任务时，检查并领取签到等活动赠礼和全部邮件附件。"

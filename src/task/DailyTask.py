@@ -13,6 +13,7 @@ from src.task.TacetTask import TacetTask
 from src.task.SimulationTask import SimulationTask
 from src.task.WWOneTimeTask import WWOneTimeTask
 from src.task.BaseCombatTask import BaseCombatTask
+from src.task.BaseWWTask import NOTIFICATION_RED
 from src.task.EchoBoxMixin import EchoBoxMixin
 from src.task.task_icons import task_icon
 
@@ -26,6 +27,15 @@ TELEPORT_AND_FARM_4C_ECHO = 'Teleport and Farm 4C Echo'
 ADDITIONAL_TASKS = 'Additional Tasks to Run After Daily Task'
 USE_ECHO_BOX_FOR_DAILY = 'Use Echo Box for Daily Echo'
 CULTIVATION_TARGET = 'Cultivation Target'
+CLAIM_VERSION_REWARDS = 'Claim Version Rewards'
+
+EVENTS_HEADER = re.compile(r'^(推荐活动|推薦活動|Featured Events|Recommended Events|Events)$', re.I)
+GIFT_EVENT = re.compile(r'赠礼|贈禮|签到|簽到|献礼|獻禮|\b(?:gifts?|check[ -]?in|log[ -]?in)\b', re.I)
+CLAIM_CARD = re.compile(r'^(可[领領]取|Claimable|Claim)$', re.I)
+CHECK_IN_STATE = re.compile(r'^(?:[待已](?:签到|簽到|[领領]取)|Claimed|Locked|Not Claimed)$', re.I)
+CLAIM_GIFT = re.compile(r'^(?:(?:免费|免費|全部|可)?[领領]取(?:[奖獎][励勵])?|Claim(?: All| Rewards?)?)$', re.I)
+GIFT_RESTRICTIONS = re.compile(r'购买|購買|消耗|充值|自选|自選|兑换|兌換|purchase|spend|select one|exchange', re.I)
+REWARD_POPUP = re.compile(r'^(?:获得|獲得|获得物品|獲得物品|获得奖励|獲得獎勵|Items Obtained|Rewards Obtained)$', re.I)
 
 
 class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
@@ -39,6 +49,7 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
         self.support_schedule_task = True
         self.support_tasks = ["Tacet Suppression", "Forgery Challenge", "Simulation Challenge", CULTIVATION_TARGET]
         self.default_config = {
+            CLAIM_VERSION_REWARDS: True,
             'Which to Farm': self.support_tasks[0],
             'Which Tacet Suppression to Farm': 1,  # starts with 1
             'Which Forgery Challenge to Farm': 1,  # starts with 1
@@ -48,6 +59,7 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
             ADDITIONAL_TASKS: [CHECK_WEEKLY_GARDEN],
         }
         self.config_description = {
+            CLAIM_VERSION_REWARDS: 'Check event gifts and collect all mail attachments at the start of each run.',
             'Which Tacet Suppression to Farm': 'The Tacet Suppression number in the F2 list.',
             'Which Forgery Challenge to Farm': 'The Forgery Challenge number in the F2 list.',
             'Which to Farm': 'Cultivation Target follows the Guidebook cultivation target and the '
@@ -96,6 +108,9 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
         self.ensure_main(time_out=180)
         self.leave_realm_after_login()
         self.redeem_codes_once()
+        version_rewards = self.config.get(CLAIM_VERSION_REWARDS, True)
+        if version_rewards:
+            self.claim_version_rewards()
 
         used_stamina, daily_reward_ready = self.open_daily()
         need_stamina = not daily_reward_ready and used_stamina < 180
@@ -167,7 +182,8 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
         if not tacet_farmed:
             self.claim_daily()
 
-        self.claim_mail()
+        if not version_rewards:
+            self.claim_mail()
         self.sleep(1)
         battle_pass_opened = self.claim_battle_pass()
         self.run_additional_tasks()
@@ -402,6 +418,73 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
             self.info_set('total daily points', result[0])
             return result[0]
         return None
+
+    def claim_version_rewards(self):
+        self.info_set('current task', 'check version rewards')
+        try:
+            self.send_key('f1', after_sleep=1.5)
+            self.check_event_gifts()
+        except TaskDisabledException:
+            raise
+        except Exception as e:
+            self.log_warning(f'Skipping event gifts: {e}')
+        self.ensure_main(time_out=20)
+
+        # Version launch gifts and maintenance compensation arrive by mail.
+        # Move the usual daily mail collection here on enabled runs.
+        try:
+            self.claim_mail(only_if_new=True)
+        except TaskDisabledException:
+            raise
+        except Exception as e:
+            self.log_warning(f'Skipping version mail: {e}')
+            self.ensure_main(time_out=20)
+
+    def check_event_gifts(self):
+        # F1 opens the recommended list. Pages overlap, and claiming a gift
+        # can remove its notification without removing the event.
+        visited = set()
+        for _ in range(3):
+            texts = self.ocr(log=False)
+            if not self.find_boxes(texts, EVENTS_HEADER, self.box_of_screen(0, 0, 0.3, 0.12)):
+                return
+            sidebar = self.box_of_screen(0.078, 0.12, 0.21, 0.95)
+            for event in self.find_boxes(texts, GIFT_EVENT, sidebar):
+                if event.name in visited:
+                    continue
+                visited.add(event.name)
+                self.click(event, after_sleep=1.2)
+                if not self.claim_event_gift(event.name):
+                    return
+            # The red overflow arrow jumps to the next group of notifications.
+            arrow = self.box_of_screen(0.135, 0.925, 0.153, 0.945)
+            if self.calculate_color_percentage(NOTIFICATION_RED, arrow) < 0.25:
+                return
+            self.click(arrow, after_sleep=1)
+
+    def claim_event_gift(self, name):
+        texts = self.ocr(log=False)
+        title = self.box_of_screen(0.5, 0.09, 1, 0.25)
+        if not any(b.name == name for b in self.find_boxes(texts, boundary=title)):
+            return True
+        if self.find_boxes(texts, GIFT_RESTRICTIONS, self.box_of_screen(0.22, 0.1, 1, 0.96)):
+            return True
+        # A check-in card must have sibling day states. A one-off gift has a
+        # standalone claim button at the bottom. Never follow previews or links.
+        cards = self.box_of_screen(0.5, 0.3, 1, 0.86)
+        if self.find_boxes(texts, CHECK_IN_STATE, cards):
+            targets = self.find_boxes(texts, CLAIM_CARD, cards)
+        else:
+            targets = self.find_boxes(texts, CLAIM_GIFT, self.box_of_screen(0.74, 0.87, 0.98, 0.96))
+        if len(targets) != 1:
+            return True
+        self.log_info(f'Claiming event gift: {name}')
+        self.click(targets[0], after_sleep=1.5)
+        if not self.ocr(0.3, 0.15, 0.7, 0.35, match=REWARD_POPUP, log=False):
+            # Stop on an unexpected dialog. Returning to the world will cancel it.
+            return False
+        self.back(after_sleep=1)
+        return True
 
     def claim_daily(self):
         self.info_set('current task', 'claim daily')

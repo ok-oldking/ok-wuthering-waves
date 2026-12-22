@@ -2248,3 +2248,9 @@ msgstr "クラウドゲームの画面でカーソルを隠します。デバイ
 
 msgid "Keep the pointer in place when centering the camera in cloud games."
 msgstr "クラウドゲームでカメラを正面に戻すときにカーソルを動かしません。"
+
+msgid "Claim Version Rewards"
+msgstr "バージョン報酬を受け取る"
+
+msgid "Check event gifts and collect all mail attachments at the start of each run."
+msgstr "デイリータスクの開始時に毎回、ログインボーナスなどのイベント報酬を確認し、メールの添付品をすべて受け取ります。"

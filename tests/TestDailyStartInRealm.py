@@ -58,11 +58,13 @@ class TestDailyStartInRealm(unittest.TestCase):
     def test_daily_leaves_the_realm_between_login_and_guidebook(self):
         task = DailyTask.__new__(DailyTask)
         task.tr = str
+        task.config = {}
         task.validate_additional_tasks = Mock()
         order = Mock()
         task.ensure_main = order.ensure_main
         task.leave_realm_after_login = order.leave_realm_after_login
         task.redeem_codes_once = order.redeem_codes_once
+        task.claim_version_rewards = order.claim_version_rewards
         task.open_daily = order.open_daily
         order.open_daily.side_effect = RuntimeError('stop here')
 
@@ -72,7 +74,7 @@ class TestDailyStartInRealm(unittest.TestCase):
 
         self.assertEqual(order.mock_calls, [
             call.ensure_main(time_out=180), call.leave_realm_after_login(), call.redeem_codes_once(),
-            call.open_daily(),
+            call.claim_version_rewards(), call.open_daily(),
         ])
 
 
