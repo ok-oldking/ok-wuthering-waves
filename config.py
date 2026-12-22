@@ -172,8 +172,8 @@ cloud_config_option = ConfigOption('Cloud Game', {
     'Enable Cloud Game': 'Turn off to remove the browser from the device list. Restart OK-WW to apply.',
     'Compat Mode': 'Limit cloud ESC presses to 5 per 10 seconds and 3 per 15 seconds while returning to the main screen.',
     'Screen Resolution': 'Browser viewport size. Restart OK-WW to apply.',
-    'Hide System Cursor': 'Hide the cursor over the cloud game page. CDP clicks do not move the real Windows cursor, so an OS arrow stays on top of the game; this sets cursor:none in the browser page itself. Restored when leaving the browser device.',
-    'Middle Click Without Moving': 'Send middle click in place for camera centring. The original path moves the CDP mouse to the centre, which pointer-locked cloud games read as a camera turn.',
+    'Hide System Cursor': 'Hide the pointer over the cloud game until you switch devices or disable this option.',
+    'Middle Click Without Moving': 'Keep the pointer in place when centering the camera in cloud games.',
 })
 
 config = {

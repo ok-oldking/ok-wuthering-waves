@@ -1,80 +1,62 @@
-"""Device-switch path tests for the cloud input helpers.
-
-These tests drive the real ``Globals`` binding (not a rebuilt instance) and
-verify that switching back from the cloud browser to the local device stops
-the page-cursor watch through the wrapped ``set_preferred_device`` entry point.
-"""
-import types
+"""Follow the real preferred-device selection without replacing framework methods."""
+import asyncio
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from ok import og
-
+from ok.device.DeviceManager import DeviceManager
+from ok.device.capture_methods.browser import BrowserCaptureMethod
 from src import cloud_input
 from src.globals import Globals
 
 
-class FakeDeviceManager:
-    """Minimal stand-in for the framework DeviceManager."""
-
-    def __init__(self, preferred):
-        self.preferred = preferred
-        self.set_preferred_calls = []
-
-    def set_preferred_device(self, imei=None, index=-1):
-        self.set_preferred_calls.append((imei, index))
-        if imei is not None:
-            self.preferred = {'device': imei}
-
-    def get_preferred_device(self):
-        return self.preferred
-
-
 class TestGlobalsCloudSwitch(unittest.TestCase):
     def setUp(self):
-        self.manager = FakeDeviceManager({'device': 'browser'})
-        self.enterContext(patch.object(og, 'config', {'browser': {}}))
-        self.enterContext(patch.object(
-            og, 'global_config',
-            types.SimpleNamespace(get_config=lambda name: {})))
-        self.enterContext(patch.object(og, 'device_manager', self.manager))
-        # No real browser capture in these tests.
-        self.enterContext(patch.object(cloud_input, '_browser_capture', return_value=None))
+        self.manager = DeviceManager.__new__(DeviceManager)
+        self.manager.config = {'preferred': 'browser'}
+        self.manager.device_dict = {key: {'device': key, 'imei': key} for key in ('browser', 'windows')}
+        self.manager.start = Mock()
+        self.settings = {}
+        config = Mock()
+        config.get_config.return_value = self.settings
+        self.enterContext(patch.multiple(og, config={'browser': {'url': 'about:blank'}},
+                                         global_config=config, device_manager=self.manager))
+        self.capture = Mock(spec=BrowserCaptureMethod)
+        self.capture.loop = Mock()
+        self.capture.loop.is_closed.return_value = False
+        self.capture.run_in_loop = asyncio.run
+        self.capture.page = Mock()
+        self.capture.page.evaluate = AsyncMock(return_value=True)
+        self.capture.page.is_closed.return_value = False
+        self.manager.capture_method = self.capture
 
-        cloud_input._state['active'] = False
-        cloud_input._state['init_context'] = None
-        cloud_input._state['watch_thread'] = None
-        cloud_input._state['stop_event'] = None
+    def test_globals_starts_monitor_with_app_exit_signal(self):
+        exit_event = Mock()
+        with patch('src.cloud_window.monitor_cloud_window'), patch.object(cloud_input, 'monitor_cloud_cursor') as start:
+            Globals(exit_event)
+        start.assert_called_once_with(exit_event)
 
-    def tearDown(self):
-        cloud_input._stop_watch()
-
-    def test_switching_back_from_browser_marks_inactive(self):
-        # Browser device selected while Globals is constructed once.
-        Globals(None)
-        self.assertTrue(cloud_input._state['active'])
-        self.assertTrue(self.manager._cloud_input_switch_bound)
-
-        # The UI calls the wrapped entry to pick the local device. The same
-        # Globals instance is kept; only the preferred device changes.
+    def test_switch_to_local_restores_previous_page(self):
+        cursor = cloud_input.CloudCursor()
+        cursor.sync()
+        self.capture.page.evaluate.assert_awaited_once_with(cloud_input.HIDE_CURSOR_JS)
         self.manager.set_preferred_device(imei='windows')
+        self.manager.capture_method = None
+        cursor.sync()
+        self.capture.page.evaluate.assert_awaited_with(cloud_input.REMOVE_CURSOR_JS)
+        self.assertIsNone(cursor.current)
 
-        self.assertEqual([('windows', -1)], self.manager.set_preferred_calls)
-        self.assertFalse(cloud_input._state['active'])
-        self.assertIsNone(cloud_input._state['watch_thread'])
-
-    def test_wrapper_is_installed_only_once(self):
-        Globals(None)
-        first_wrapper = self.manager.set_preferred_device
-        # Re-running the binding must not replace the wrapper a second time.
-        Globals._bind_cloud_input_switch(self.manager, cloud_input)
-        self.assertIs(first_wrapper, self.manager.set_preferred_device)
-
-    def test_missing_device_manager_leaves_helper_unbound(self):
-        with patch.object(og, 'device_manager', None):
-            Globals(None)
-        self.assertFalse(hasattr(self.manager, '_cloud_input_switch_bound'))
-
-
-if __name__ == '__main__':
-    unittest.main()
+    def test_late_capture_and_live_setting_changes(self):
+        cursor = cloud_input.CloudCursor()
+        self.manager.capture_method = None
+        cursor.sync()
+        self.manager.capture_method = self.capture
+        self.settings[cloud_input.KEY_HIDE_CURSOR] = False
+        cursor.sync()
+        self.capture.page.evaluate.assert_not_called()
+        self.settings[cloud_input.KEY_HIDE_CURSOR] = True
+        cursor.sync()
+        self.capture.page.evaluate.assert_awaited_once_with(cloud_input.HIDE_CURSOR_JS)
+        self.settings[cloud_input.KEY_HIDE_CURSOR] = False
+        cursor.sync()
+        self.capture.page.evaluate.assert_awaited_with(cloud_input.REMOVE_CURSOR_JS)
