@@ -1,7 +1,10 @@
+from pathlib import Path
 import unittest
 from unittest.mock import Mock, call, patch
 
+import cv2
 from ok import og
+from ok.feature.FeatureSet import FeatureSet
 
 from config import key_config_option
 from src.Labels import Labels
@@ -9,12 +12,18 @@ from src.task.DailyTask import (
     ADDITIONAL_TASKS,
     AUTO_FARM_NIGHTMARE_NEST,
     CHECK_WEEKLY_GARDEN,
-    MERGE_ECHO_IF_DISCARDED_OVER_1000,
+    LEGACY_MERGE_ECHO_OPTION,
+    MERGE_UNLOCKED_ECHOES,
     TELEPORT_AND_FARM_4C_ECHO,
     DailyTask,
 )
 from src.task.FarmEchoTask import FarmEchoTask
-from src.task.MergeEchoTask import FULL_BATCH_PATTERN, MergeEchoTask
+from src.task.MergeEchoTask import (
+    DATA_BANK_MERGE_TAB_FEATURE,
+    ESC_DATA_BANK_FEATURE,
+    FULL_BATCH_PATTERN,
+    MergeEchoTask,
+)
 from src.task.NightmareNestTask import NightmareNestTask
 from src.task.TacetTask import TacetTask
 from src.task.WWOneTimeTask import WWOneTimeTask
@@ -34,6 +43,12 @@ class TestMergeEchoTask(unittest.TestCase):
 
         self.assertEqual('Echo Management', merge_task.group_name)
         self.assertEqual(task_icon('category-echo'), merge_task.group_icon)
+        self.assertEqual('♻️ Merge Unlocked Echoes', merge_task.name)
+        self.assertEqual(
+            'Merge all unlocked Echoes in full batches of 100 via Data Bank Standard Merge. '
+            'Lock Echoes you want to keep first!',
+            merge_task.description,
+        )
         self.assertEqual('Daily Activities', farm_task.group_name)
         self.assertEqual(task_icon('category-daily'), farm_task.group_icon)
         self.assertNotIn("Bag Key", merge_task.default_config)
@@ -43,18 +58,15 @@ class TestMergeEchoTask(unittest.TestCase):
     def setUp(self):
         self.task = MergeEchoTask.__new__(MergeEchoTask)
         self.task.tr = str
-        self.task.key_config = {"Bag Key": "v"}
         self.task.ensure_main = Mock()
         self.task.send_key = Mock()
-        self.task.in_team_and_world = Mock(return_value=False)
-        self.task.wait_until = Mock(
-            side_effect=lambda predicate, **kwargs: predicate()
-        )
-        self.task.click_dialog_left_button = Mock(return_value=True)
-        self.task.has_discard_merge_dialog = Mock(return_value=True)
-        self.task.sleep = Mock()
-        self.task.wait_click_skip_dialog_confirm = Mock(return_value=True)
+        self.task.open_esc_menu = Mock()
+        self.task.find_one = Mock(return_value=None)
+        self.task.wait_feature = Mock(return_value=True)
         self.task.wait_click_feature = Mock(return_value=True)
+        self.task.box_of_screen = Mock(side_effect=lambda *args: args)
+        self.task.sleep = Mock()
+        self.task.wait_click_skip_dialog_confirm = Mock(return_value=False)
         self.task.click_relative = Mock()
         self.task.ocr = Mock(return_value=[])
         self.task.log_info = Mock()
@@ -65,12 +77,11 @@ class TestMergeEchoTask(unittest.TestCase):
         self.task.run()
 
         self.assertEqual(self.task.ensure_main.call_count, 2)
-        self.task.send_key.assert_called_once_with("v")
-        predicate = self.task.wait_until.call_args.args[0]
-        self.assertTrue(predicate())
-        self.assertEqual(
-            self.task.wait_until.call_args.kwargs,
-            {"time_out": 5, "raise_if_not_found": False},
+        self.task.send_key.assert_called_once_with('esc', after_sleep=1)
+        self.task.wait_feature.assert_called_once_with(
+            Labels.esc_setting,
+            time_out=5,
+            raise_if_not_found=False,
         )
         self.task.ocr.assert_called_once_with(
             0.670,
@@ -79,99 +90,148 @@ class TestMergeEchoTask(unittest.TestCase):
             0.958,
             match=FULL_BATCH_PATTERN,
         )
-        self.task.wait_click_feature.assert_called_once_with(
-            Labels.echo_select_all,
-            horizontal_variance=0.3,
-            after_sleep=1,
+        self.assertEqual(
+            self.task.wait_click_feature.call_args_list,
+            [
+                call(
+                    ESC_DATA_BANK_FEATURE,
+                    box=(0.40, 0.10, 0.95, 0.85),
+                    time_out=5,
+                    raise_if_not_found=False,
+                    after_sleep=1.5,
+                ),
+                call(
+                    DATA_BANK_MERGE_TAB_FEATURE,
+                    box=(0.0, 0.35, 0.12, 0.75),
+                    time_out=5,
+                    raise_if_not_found=False,
+                    after_sleep=1.5,
+                ),
+                call(
+                    Labels.echo_select_all,
+                    horizontal_variance=0.3,
+                    after_sleep=1,
+                ),
+            ],
         )
         self.assertEqual(
             self.task.click_relative.call_args_list,
             [
-                call(0.034, 0.293, after_sleep=1),
-                call(0.580, 0.911, after_sleep=4),
                 call(0.602, 0.124, after_sleep=0.5, hcenter=True),
                 call(0.520, 0.904, after_sleep=2, hcenter=True),
-                call(0.041, 0.918, after_sleep=1),
-                call(0.826, 0.840, after_sleep=0.5),
-                call(0.717, 0.204, after_sleep=0.5),
-                call(0.041, 0.918, after_sleep=0.5),
                 call(0.310, 0.915, after_sleep=0.5),
             ],
         )
 
-    def test_merges_full_batches_until_less_than_100_remain(self):
-        self.task.wait_click_skip_dialog_confirm.side_effect = [
-            True,
-            False,
+    def test_merges_full_batches_handling_confirm_dialog_and_no_dialog(self):
+        self.task.wait_click_skip_dialog_confirm.side_effect = [True, False]
+        self.task.wait_click_feature.side_effect = [
+            True,   # esc_data_bank
+            True,   # data_bank_merge_tab
+            True,   # echo_select_all (batch 1)
+            True,   # echo_select_all (batch 2)
+            False,  # confirm fallback not present (batch 2)
+            True,   # echo_select_all (batch 3, < 100)
         ]
-        self.task.ocr.side_effect = [[object()], []]
+        self.task.ocr.side_effect = [[object()], [object()], []]
 
         self.task.run()
 
         self.assertEqual(
             self.task.wait_click_skip_dialog_confirm.call_args_list,
-            [call()],
+            [call(time_out=1.5), call(time_out=1.5)],
         )
         self.assertEqual(
             self.task.sleep.call_args_list,
-            [call(3), call(2), call(3)],
+            [call(0.5), call(3), call(3)],
         )
         self.assertEqual(
-            self.task.wait_click_feature.call_args_list,
+            self.task.click_relative.call_args_list,
             [
-                call(Labels.echo_select_all, horizontal_variance=0.3, after_sleep=1),
-                call(Labels.echo_select_all, horizontal_variance=0.3, after_sleep=1),
-            ],
-        )
-        self.assertEqual(
-            self.task.click_relative.call_args_list[-4:],
-            [
+                call(0.602, 0.124, after_sleep=0.5, hcenter=True),
+                call(0.520, 0.904, after_sleep=2, hcenter=True),
+                # Batch 1: confirm dialog shown -> click merge again
+                call(0.310, 0.915, after_sleep=0.5),
+                call(0.782, 0.910),
+                call(0.782, 0.910),
+                call(0.496, 0.972, after_sleep=1, hcenter=True),
+                # Batch 2: no dialog -> single merge click
                 call(0.310, 0.915, after_sleep=0.5),
                 call(0.782, 0.910),
                 call(0.496, 0.972, after_sleep=1, hcenter=True),
+                # Batch 3: < 100 -> stop
                 call(0.310, 0.915, after_sleep=0.5),
             ],
         )
-        self.assertEqual(self.task.ocr.call_count, 2)
+        self.assertEqual(self.task.ocr.call_count, 3)
         self.assertEqual(self.task.ensure_main.call_count, 2)
 
-    def test_alerts_and_stops_when_bag_hotkey_fails(self):
-        self.task.wait_until = Mock(return_value=False)
+    def test_alerts_and_stops_when_esc_menu_fails(self):
+        self.task.wait_feature = Mock(return_value=False)
+
+        self.task.run()
+
+        self.task.open_esc_menu.assert_called_once_with()
+        self.task.log_error.assert_called_once_with(
+            "Failed to open ESC menu",
+            notify=True,
+        )
+        self.task.wait_click_feature.assert_not_called()
+        self.task.click_relative.assert_not_called()
+        self.assertEqual(self.task.ensure_main.call_count, 2)
+
+    def test_alerts_and_stops_when_data_bank_icon_missing(self):
+        self.task.wait_click_feature = Mock(return_value=False)
 
         self.task.run()
 
         self.task.log_error.assert_called_once_with(
-            "can not open bag with hotkey v",
+            "Failed to open Data Bank",
             notify=True,
         )
-        self.task.sleep.assert_not_called()
-        self.task.wait_click_skip_dialog_confirm.assert_not_called()
         self.task.click_relative.assert_not_called()
-        self.assertEqual(self.task.ensure_main.call_count, 1)
+        self.task.ocr.assert_not_called()
+        self.assertEqual(self.task.ensure_main.call_count, 2)
 
-    def test_alerts_and_returns_to_main_when_1000_echo_dialog_is_absent(self):
-        self.task.has_discard_merge_dialog.return_value = False
+    def test_alerts_and_stops_when_data_merge_tab_missing(self):
+        self.task.wait_click_feature = Mock(side_effect=[True, False])
 
         self.task.run()
 
         self.task.log_error.assert_called_once_with(
-            "Must have 1000 discarded Echo to Run",
+            "Failed to open Data Merge tab",
             notify=True,
         )
-        self.assertEqual(self.task.ensure_main.call_count, 2)
         self.task.click_relative.assert_not_called()
         self.task.ocr.assert_not_called()
-
-    def test_quietly_returns_when_not_enough_notification_is_disabled(self):
-        self.task.has_discard_merge_dialog.return_value = False
-        self.task.notify_if_not_enough = False
-
-        self.task.run()
-
-        self.task.log_error.assert_not_called()
         self.assertEqual(self.task.ensure_main.call_count, 2)
-        self.task.click_relative.assert_not_called()
-        self.task.ocr.assert_not_called()
+
+    def test_data_bank_icon_templates_match_positive_and_reject_negative(self):
+        template_folder = str(Path('assets/templates').resolve())
+        features = FeatureSet(
+            False,
+            None,
+            0.002,
+            0.002,
+            default_threshold=0.85,
+            template_folder=template_folder,
+        )
+        esc_img = cv2.imread('ok_templates/esc_menu_data_bank.png')
+        db_img = cv2.imread('ok_templates/data_bank_overview.png')
+        self.assertIsNotNone(esc_img)
+        self.assertIsNotNone(db_img)
+
+        pos_esc = features.find_feature(esc_img, ESC_DATA_BANK_FEATURE, threshold=0.85)
+        pos_db = features.find_feature(db_img, DATA_BANK_MERGE_TAB_FEATURE, threshold=0.85)
+        self.assertEqual(len(pos_esc), 1)
+        self.assertLessEqual(abs(pos_esc[0].x - 1168), 1)
+        self.assertLessEqual(abs(pos_esc[0].y - 363), 1)
+        self.assertEqual(len(pos_db), 1)
+        self.assertLessEqual(abs(pos_db[0].x - 35), 1)
+        self.assertLessEqual(abs(pos_db[0].y - 470), 1)
+
+        self.assertEqual(features.find_feature(db_img, ESC_DATA_BANK_FEATURE, threshold=0.85), [])
+        self.assertEqual(features.find_feature(esc_img, DATA_BANK_MERGE_TAB_FEATURE, threshold=0.85), [])
 
 
 class TestDailyMergeEchoTask(unittest.TestCase):
@@ -234,7 +294,7 @@ class TestDailyMergeEchoTask(unittest.TestCase):
                 "options": [
                     CHECK_WEEKLY_GARDEN,
                     AUTO_FARM_NIGHTMARE_NEST,
-                    MERGE_ECHO_IF_DISCARDED_OVER_1000,
+                    MERGE_UNLOCKED_ECHOES,
                     TELEPORT_AND_FARM_4C_ECHO,
                 ],
             },
@@ -242,7 +302,23 @@ class TestDailyMergeEchoTask(unittest.TestCase):
         self.assertNotIn("Continue Farm After Daily", daily_task.default_config)
         self.assertNotIn(CHECK_WEEKLY_GARDEN, daily_task.default_config)
         self.assertNotIn(AUTO_FARM_NIGHTMARE_NEST, daily_task.default_config)
-        self.assertNotIn(MERGE_ECHO_IF_DISCARDED_OVER_1000, daily_task.default_config)
+        self.assertNotIn(MERGE_UNLOCKED_ECHOES, daily_task.default_config)
+
+    def test_daily_migrates_legacy_merge_echo_option_in_post_init(self):
+        executor = Mock()
+        executor.scene = None
+        executor.global_config.get_config.return_value = {}
+
+        daily_task = DailyTask(executor, Mock())
+        daily_task.config = {
+            ADDITIONAL_TASKS: [CHECK_WEEKLY_GARDEN, LEGACY_MERGE_ECHO_OPTION],
+        }
+        daily_task.post_init()
+
+        self.assertEqual(
+            daily_task.config[ADDITIONAL_TASKS],
+            [CHECK_WEEKLY_GARDEN, MERGE_UNLOCKED_ECHOES],
+        )
 
     def test_daily_runs_only_post_daily_selected_tasks(self):
         daily_task = DailyTask.__new__(DailyTask)
@@ -251,7 +327,7 @@ class TestDailyMergeEchoTask(unittest.TestCase):
             ADDITIONAL_TASKS: [
                 CHECK_WEEKLY_GARDEN,
                 AUTO_FARM_NIGHTMARE_NEST,
-                MERGE_ECHO_IF_DISCARDED_OVER_1000,
+                MERGE_UNLOCKED_ECHOES,
                 TELEPORT_AND_FARM_4C_ECHO,
             ],
         }

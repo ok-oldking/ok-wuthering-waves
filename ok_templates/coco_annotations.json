@@ -2381,6 +2381,18 @@
       "file_name": "echo_box.png",
       "width": 2560,
       "height": 1440
+    },
+    {
+      "id": 312,
+      "file_name": "esc_menu_data_bank.png",
+      "width": 1600,
+      "height": 900
+    },
+    {
+      "id": 313,
+      "file_name": "data_bank_overview.png",
+      "width": 1600,
+      "height": 900
     }
   ],
   "annotations": [
@@ -6808,6 +6820,32 @@
       ],
       "area": 23328.0,
       "iscrowd": 0
+    },
+    {
+      "id": 477,
+      "image_id": 312,
+      "category_id": 316,
+      "bbox": [
+        1168.0,
+        363.0,
+        54.0,
+        70.0
+      ],
+      "area": 3780.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 478,
+      "image_id": 313,
+      "category_id": 317,
+      "bbox": [
+        35.0,
+        470.0,
+        56.0,
+        53.0
+      ],
+      "area": 2968.0,
+      "iscrowd": 0
     }
   ],
   "categories": [
@@ -7612,11 +7650,6 @@
       "supercategory": ""
     },
     {
-      "id": 302,
-      "name": "has_target_cloud",
-      "supercategory": ""
-    },
-    {
       "id": 162,
       "name": "illusive_realm_exit",
       "supercategory": ""
@@ -7764,11 +7797,6 @@
     {
       "id": 191,
       "name": "no_target_169",
-      "supercategory": ""
-    },
-    {
-      "id": 303,
-      "name": "no_target_cloud",
       "supercategory": ""
     },
     {
@@ -8317,6 +8345,16 @@
       "supercategory": ""
     },
     {
+      "id": 302,
+      "name": "has_target_cloud",
+      "supercategory": ""
+    },
+    {
+      "id": 303,
+      "name": "no_target_cloud",
+      "supercategory": ""
+    },
+    {
       "id": 304,
       "name": "echo_box_item_1",
       "supercategory": ""
@@ -8374,6 +8412,16 @@
     {
       "id": 315,
       "name": "echo_box_item_1_selected",
+      "supercategory": ""
+    },
+    {
+      "id": 316,
+      "name": "esc_data_bank",
+      "supercategory": ""
+    },
+    {
+      "id": 317,
+      "name": "data_bank_merge_tab",
       "supercategory": ""
     }
   ]

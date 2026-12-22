@@ -2256,3 +2256,24 @@ msgstr "クラウドゲームの画面でカーソルを隠します。デバイ
 
 msgid "Keep the pointer in place when centering the camera in cloud games."
 msgstr "クラウドゲームでカメラを正面に戻すときにカーソルを動かしません。"
+
+msgid "♻️ Merge Unlocked Echoes"
+msgstr "♻️ 未ロック音骸を融合"
+
+msgid "Merge all unlocked Echoes in full batches of 100 via Data Bank Standard Merge. Lock Echoes you want to keep first!"
+msgstr "データドックの通常融合で、ロックされていない音骸を100個ずつ一括融合します。残したい音骸は事前にロックしてください！"
+
+msgid "All full batches of unlocked Echoes have been merged."
+msgstr "ロックされていない音骸の満バッチ融合がすべて完了しました。"
+
+msgid "Merge Unlocked Echoes"
+msgstr "未ロック音骸を融合"
+
+msgid "Failed to open ESC menu"
+msgstr "ESCメニューを開けませんでした"
+
+msgid "Failed to open Data Bank"
+msgstr "データドックを開けませんでした"
+
+msgid "Failed to open Data Merge tab"
+msgstr "データ融合タブを開けませんでした"

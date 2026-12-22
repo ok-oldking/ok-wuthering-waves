@@ -2307,3 +2307,24 @@ msgstr "在云游戏页面隐藏光标。切换设备或关闭此选项后恢复
 
 msgid "Keep the pointer in place when centering the camera in cloud games."
 msgstr "在云游戏中重置视角时，保持鼠标指针位置不变。"
+
+msgid "♻️ Merge Unlocked Echoes"
+msgstr "♻️ 合成未锁定声骸"
+
+msgid "Merge all unlocked Echoes in full batches of 100 via Data Bank Standard Merge. Lock Echoes you want to keep first!"
+msgstr "通过数据坞标准融合，按每批100个自动融合所有未锁定的声骸。运行前请先锁定需要保留的声骸！"
+
+msgid "All full batches of unlocked Echoes have been merged."
+msgstr "所有满批次的未锁定声骸均已融合。"
+
+msgid "Merge Unlocked Echoes"
+msgstr "融合未锁定声骸"
+
+msgid "Failed to open ESC menu"
+msgstr "无法打开ESC菜单"
+
+msgid "Failed to open Data Bank"
+msgstr "无法打开数据坞"
+
+msgid "Failed to open Data Merge tab"
+msgstr "无法打开数据融合选项卡"

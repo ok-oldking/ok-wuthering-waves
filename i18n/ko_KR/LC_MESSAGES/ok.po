@@ -2259,3 +2259,24 @@ msgstr "클라우드 게임 화면에서 커서를 숨깁니다. 기기를 전�
 
 msgid "Keep the pointer in place when centering the camera in cloud games."
 msgstr "클라우드 게임에서 카메라를 정면으로 돌릴 때 커서 위치를 유지합니다."
+
+msgid "♻️ Merge Unlocked Echoes"
+msgstr "♻️ 잠금 해제된 에코 융합"
+
+msgid "Merge all unlocked Echoes in full batches of 100 via Data Bank Standard Merge. Lock Echoes you want to keep first!"
+msgstr "데이터 스테이션 일반 융합으로 잠기지 않은 모든 에코를 100개 단위로 자동 융합합니다. 보관할 에코는 먼저 잠가 주세요!"
+
+msgid "All full batches of unlocked Echoes have been merged."
+msgstr "잠금 해제된 에코의 100개 단위 융합이 모두 완료되었습니다."
+
+msgid "Merge Unlocked Echoes"
+msgstr "잠금 해제된 에코 융합"
+
+msgid "Failed to open ESC menu"
+msgstr "ESC 메뉴를 열지 못했습니다"
+
+msgid "Failed to open Data Bank"
+msgstr "데이터 스테이션을 열지 못했습니다"
+
+msgid "Failed to open Data Merge tab"
+msgstr "데이터 융합 탭을 열지 못했습니다"

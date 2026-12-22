@@ -2384,3 +2384,24 @@ msgstr "在雲端遊戲頁面隱藏游標。切換裝置或關閉此選項後恢
 
 msgid "Keep the pointer in place when centering the camera in cloud games."
 msgstr "在雲端遊戲中重設視角時，保持滑鼠游標位置不變。"
+
+msgid "♻️ Merge Unlocked Echoes"
+msgstr "♻️ 合成未鎖定聲骸"
+
+msgid "Merge all unlocked Echoes in full batches of 100 via Data Bank Standard Merge. Lock Echoes you want to keep first!"
+msgstr "透過資料塢標準融合，按每批100個自動融合所有未鎖定的聲骸。執行前請先鎖定需要保留的聲骸！"
+
+msgid "All full batches of unlocked Echoes have been merged."
+msgstr "所有滿批次的未鎖定聲骸均已融合。"
+
+msgid "Merge Unlocked Echoes"
+msgstr "融合未鎖定聲骸"
+
+msgid "Failed to open ESC menu"
+msgstr "無法開啟ESC選單"
+
+msgid "Failed to open Data Bank"
+msgstr "無法開啟資料塢"
+
+msgid "Failed to open Data Merge tab"
+msgstr "無法開啟資料融合分頁"
