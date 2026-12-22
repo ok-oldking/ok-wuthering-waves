@@ -2,6 +2,9 @@
 
 Release history starts at v3.0.0.
 
+## v4.0.0 (2026-12-23)
+- Daily Task now dismisses the free Battle Pass reward popup with Confirm and checks that the Battle Pass page has returned before continuing. The paid track stays locked.
+
 ## v3.8.39 (2026-12-22)
 - Auto Combat now recognizes Anna and uses her Fusion support rotation.
 - Login waits through long game updates and reconnects to the restarted client without opening a second copy.

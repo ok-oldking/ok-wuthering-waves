@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   mirrorchyan_release_note:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
 
     steps:
       - id: uploading

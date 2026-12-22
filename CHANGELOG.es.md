@@ -2,6 +2,9 @@
 
 El historial comienza en v3.0.0.
 
+## v4.0.0 (2026-12-23)
+- La Tarea Diaria cierra el aviso de recompensa gratuita con «Confirmar» y comprueba que se haya vuelto al pase de batalla antes de continuar. La vía de pago permanece bloqueada.
+
 ## v3.8.39 (2026-12-22)
 - El combate automático reconoce a Anna y usa su rotación de apoyo de Fusión.
 - El inicio de sesión espera a que terminen las actualizaciones largas y se reanuda cuando el juego se reinicia, sin abrir una segunda instancia.
