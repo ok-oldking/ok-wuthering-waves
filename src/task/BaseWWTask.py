@@ -13,6 +13,7 @@ import cv2
 
 from src import cloud_compat
 from src.Labels import Labels
+from src.game_launcher import wait_for_update_restart
 from src.scene.WWScene import WWScene
 
 logger = Logger.get_logger(__name__)
@@ -22,6 +23,13 @@ LOGIN_TEXTS = ["登录", re.compile('Log|点击连接|Click to Connect', re.IGNO
 # OCR auto_simplify can turn 連線 and 連接 into 联线 and 联接.
 CONNECT_TEXT = re.compile(r'點擊連線|點擊連接|点击连接|点击联[线接]|Click\s+to\s+Connect', re.IGNORECASE)
 LOGIN_CLICK_SETTLE_TIME = 4  # seconds; keep below AutoLoginTask trigger_interval (5) so triggers don't overlap
+LOGIN_TIMEOUT = 600
+UPDATE_TIMEOUT = 2 * 60 * 60
+UPDATE_PROGRESS = re.compile(
+    r'正在(?:下[载載]|校[验驗]|[验驗][证證]|解[压壓]|更新|编译着色器|編譯著色器)|'
+    r'Downloading|Verifying (?:game files|resources)|Updating resources|Compiling shaders', re.IGNORECASE)
+UPDATE_RESTART = re.compile(r'游戏即将重启|遊戲即將重啟|game (?:will|is about to) restart', re.IGNORECASE)
+UPDATE_CONFIRM = re.compile(r'^(确认|確認|确定|確定|Confirm|OK)$', re.IGNORECASE)
 RECHALLENGE_TEXT = re.compile(r'^\s*(?:重新挑战|重新挑戰|再次挑战|再次挑戰|Rechallenge)\s*$', re.IGNORECASE)
 # 云游戏网页弹窗, 如 【云服务错误：1020】检测到您已长时间未进行操作，已和服务器断开连接。
 # 1020 弹窗按钮是"退出游戏", 4012 只有"确定"; 两者都会回到云游戏首页。
@@ -41,6 +49,30 @@ TEAM_SCREEN_FEATURES = ('team_start_challenge', 'team_close')
 BOOK_SCROLL_X = 0.973
 BOOK_SCROLL_BOTTOM = 0.8806
 BOOK_VISIBLE_ROWS = 4
+
+
+def _login_window(task):
+    manager = task.executor.device_manager
+    device = manager.get_preferred_device()
+    if device and device['device'] == 'windows' and manager.hwnd_window:
+        return manager.hwnd_window.capture_target_signature[0]
+
+
+def _resume_login(task, old_hwnd):
+    task._update_hwnd = None
+    if not wait_for_update_restart(task, old_hwnd):
+        _login_timeout(task, True)
+    task._last_update = time.monotonic()
+
+
+def _login_timeout(task, login_screen_visible):
+    # A nested DailyTask shares the outer scheduled task's executor. Let it
+    # report the failure and save its screenshot before quitting.
+    active_task = task.executor.current_task
+    if active_task is not None and active_task.exit_after_task:
+        task.executor.submit(communicate.quit.emit, name='quit after login timeout')
+    if login_screen_visible:
+        raise CannotFindException(task.tr('Timed out on the game login screen.'))
 
 
 class BaseWWTask(BaseTask):
@@ -761,22 +793,30 @@ class BaseWWTask(BaseTask):
             self._cloud_back_brake.start_return()
         self.info_set('current task', f'wait main esc={esc}')
         self.login_screen_visible = False
+        self._last_update = None
+        self._update_hwnd = None
         if not self.logged_in:
-            time_out = 600
-        if not self.wait_until(lambda: self.is_main(esc=esc), time_out=time_out, raise_if_not_found=False):
+            time_out = LOGIN_TIMEOUT
+        limit = time.monotonic() + UPDATE_TIMEOUT
+        while not self.wait_until(lambda: self.is_main(esc=esc), time_out=time_out, raise_if_not_found=False):
+            if not self.logged_in and self._last_update is not None and not self.exit_is_set():
+                # Give login its normal budget after the last update frame or restart.
+                time_out = min(limit, self._last_update + LOGIN_TIMEOUT) - time.monotonic()
+                if time_out > 0:
+                    logger.info(f'Game update in progress, extending login wait by {time_out:.0f}s')
+                    continue
             if not self.logged_in:
-                # A nested DailyTask shares the outer scheduled task's executor.
-                active_task = self.executor.current_task
-                if active_task is not None and active_task.exit_after_task:
-                    # Let the executor report the failure and save its screenshot first.
-                    self.executor.submit(communicate.quit.emit, name='quit after login timeout')
-                if self.login_screen_visible:
-                    raise CannotFindException(self.tr('Timed out on the game login screen.'))
+                _login_timeout(self, self.login_screen_visible)
             raise Exception(self.tr('Please start in game world and in team!'))
         self.sleep(0.5)
         self.info_set('current task', f'in main esc={esc}')
 
     def is_main(self, esc=True):
+        # An update can also close the client without a confirmation dialog.
+        old_hwnd = getattr(self, '_update_hwnd', None)
+        if old_hwnd and not self.logged_in and _login_window(self) != old_hwnd:
+            _resume_login(self, old_hwnd)
+            return False
         if self.in_team_and_world():
             self.logged_in = True
             if self.in_realm():
@@ -829,6 +869,27 @@ class BaseWWTask(BaseTask):
                 return False
             texts = self.ocr(log=self.debug)
 
+            if self.find_boxes(texts, match=UPDATE_RESTART):
+                self.login_screen_visible = True
+                confirm = self.find_boxes(texts, match=UPDATE_CONFIRM)
+                if not confirm:
+                    return False
+                self.log_info(self.tr('Game update completed; the game will restart'))
+                old_hwnd = _login_window(self)
+                if self.click(confirm) and old_hwnd:
+                    _resume_login(self, old_hwnd)
+                return False
+            if progress := self.find_boxes(texts, match=UPDATE_PROGRESS):
+                self.login_screen_visible = True
+                now = time.monotonic()
+                if now >= getattr(self, '_next_update_log', 0):
+                    logger.info(f'Waiting for game update: {progress[0].name}')
+                    self._next_update_log = now + 60
+                self._last_update = now
+                self._update_hwnd = _login_window(self)
+                self.sleep(3)
+                return False
+
             login_box = self.box_of_screen(0.3, 0.3, 0.7, 0.7, hcenter=True, vcenter=True)
             if login := self.find_boxes(texts,
                                         boundary=login_box,
@@ -853,15 +914,6 @@ class BaseWWTask(BaseTask):
                     self.click(agree, after_sleep=1)
                     self.log_info(self.tr('Click the Agree button!'))
                 return False
-            if self.find_boxes(texts, match=[re.compile("游戏即将重启"), re.compile('遊戲即將重啟')]):
-                self.sleep(0.2)
-                self.log_info(self.tr('Game update completed; the game will restart'))
-                self.click(self.find_boxes(texts, match=["确认", "確認"]), after_sleep=60)
-                result = self.start_device()
-                self.log_info(self.tr('start_device end {result}').format(result=result))
-                self.sleep(30)
-                return False
-
             if start := self.find_boxes(texts, boundary='bottom_right', match=["开始游戏", re.compile("进入游戏")]):
                 if not self.find_boxes(texts, boundary='bottom_right', match=LOGIN_TEXTS):
                     self.click(start)
