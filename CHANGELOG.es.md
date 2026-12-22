@@ -2,6 +2,11 @@
 
 El historial comienza en v3.0.0.
 
+## v3.8.38 (2026-12-22)
+- Al obtener Ecos del Explorador sin nombre en el desafío de F2, la tarea confirma el reintento y espera a que aparezca el jefe antes de acercarse. Si la arena sigue vacía, se detiene.
+- En el navegador del juego en la nube se oculta el cursor sobre el juego y ya no se mueve al centrar la cámara. Puedes desactivar cada opción por separado en los ajustes del juego en la nube.
+- Se añadió un módulo para transferir la configuración local con copias de seguridad. Exportar e importar los datos de inicio de sesión del navegador requiere permisos independientes. Aún no hay un botón en la interfaz.
+
 ## v3.8.37 (2026-12-21)
 - La ventana del navegador del juego en la nube se ajusta una vez para compensar los bordes y la barra de herramientas. Después puedes cambiar su tamaño manualmente.
 - En el navegador, las tareas diarias comprueban el título y el nivel del pase de batalla para evitar que la barra de experiencia impida recoger las recompensas.

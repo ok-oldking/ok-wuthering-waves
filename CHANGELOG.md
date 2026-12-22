@@ -2,6 +2,11 @@
 
 Release history starts at v3.0.0.
 
+## v3.8.38 (2026-12-22)
+- When farming Nameless Explorer Echoes in the F2 challenge, the task now verifies Rechallenge and waits for the boss before moving. It stops if the arena stays empty.
+- In the cloud browser, the pointer is hidden over the game and centering the camera no longer moves it. You can turn either option off in Cloud Game settings.
+- Added a local configuration transfer module with backups. Transferring browser login data requires separate permission on export and import. There is no in-app button yet.
+
 ## v3.8.37 (2026-12-21)
 - The cloud browser now adjusts its window once to fit the game around the toolbar and borders, then respects manual resizing.
 - Daily tasks in the browser now check the Battle Pass title and level so the XP bar no longer causes rewards to be skipped.
