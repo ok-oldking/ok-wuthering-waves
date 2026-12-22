@@ -1785,16 +1785,6 @@ msgid "Edit account order, enabled accounts, tasks and task settings."
 msgstr ""
 "Edita el orden de las cuentas, su activación, las tareas y sus ajustes."
 
-msgid "Rahai Blocks (Score Mode)"
-msgstr "Bloques de Rahai (modo de puntuación)"
-
-msgid ""
-"Open the score board before starting. Keep the PC game in the foreground "
-"while the task plays."
-msgstr ""
-"Abre el tablero de puntuación antes de empezar. Mantén el juego de PC en "
-"primer plano durante la tarea."
-
 #: src/task/CultivationTask.py
 msgid "Combat exceeded {seconds} seconds. Stopped. Check the team and retry."
 msgstr "Combate superior a {seconds} segundos. Detenido. Revisa el equipo y vuelve a intentarlo."
