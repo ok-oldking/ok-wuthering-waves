@@ -5,6 +5,7 @@ import shutil
 import tempfile
 import unittest
 import zipfile
+from unittest.mock import patch
 from pathlib import Path
 
 from src import user_data_transfer as udt
@@ -63,6 +64,56 @@ class UserDataTransferTest(unittest.TestCase):
         result = udt.import_config(self.working, archive)
         self.assertTrue((Path(result['backup']) / 'configs').is_dir())
 
+    def test_rapid_restores_keep_separate_backups(self):
+        archive = self.working.parent / 'export.zip'
+        udt.export_config(self.working, archive)
+        target = self.working / 'configs' / 'MultiAccountConfig.json'
+        with patch.object(udt.datetime, 'datetime') as clock:
+            clock.now.return_value.strftime.return_value = 'same-second'
+            target.write_bytes(b'first')
+            first = udt.import_config(self.working, archive)
+            target.write_bytes(b'second')
+            second = udt.import_config(self.working, archive)
+        self.assertNotEqual(first['backup'], second['backup'])
+        for result, data in [(first, b'first'), (second, b'second')]:
+            self.assertEqual((Path(result['backup']) / 'configs' / target.name).read_bytes(), data)
+
+    def test_corrupt_last_member_does_not_partially_restore(self):
+        archive = self.working.parent / 'corrupt.zip'
+        with zipfile.ZipFile(archive, 'w') as zf:
+            zf.writestr(udt.MANIFEST_NAME, json.dumps({'dirs': ['configs']}))
+            zf.writestr('configs/early.txt', 'first')
+            zf.writestr('configs/late.txt', 'PAYLOAD')
+        archive.write_bytes(archive.read_bytes().replace(b'PAYLOAD', b'CHANGED'))
+        with self.assertRaises(zipfile.BadZipFile):
+            udt.import_config(self.working, archive)
+        self.assertFalse((self.working / 'configs' / 'early.txt').exists())
+        self.assertFalse(list(self.working.rglob('*.okww-tmp')))
+
+    def test_failed_replace_keeps_both_original_and_existing_temp(self):
+        archive = self.working.parent / 'export.zip'
+        udt.export_config(self.working, archive)
+        target = self.working / 'configs' / 'MultiAccountConfig.json'
+        target.write_bytes(b'first')
+        sibling = target.with_name(target.name + '.okww-tmp')
+        sibling.write_bytes(b'second')
+        with patch.object(udt.os, 'replace', side_effect=PermissionError('locked')):
+            result = udt.import_config(self.working, archive)
+        self.assertTrue(result['skipped'])
+        self.assertEqual(b'first', target.read_bytes())
+        self.assertEqual(b'second', sibling.read_bytes())
+        self.assertEqual([sibling], list(target.parent.glob('*.okww-tmp')))
+
+    def test_rejects_profile_link_inside_configs(self):
+        archive = self.working.parent / 'export.zip'
+        link = self.working / 'configs' / 'linked'
+        with patch.object(Path, 'is_junction', lambda path: path == link):
+            with zipfile.ZipFile(archive, 'w') as zf:
+                zf.writestr(udt.MANIFEST_NAME, json.dumps({'dirs': ['configs']}))
+                zf.writestr('configs/linked/state.txt', 'profile')
+            with self.assertRaises(ValueError):
+                udt.import_config(self.working, archive)
+
     def test_logs_not_exported(self):
         archive = self.working.parent / 'export.zip'
         udt.export_config(self.working, archive, include_login=True)
@@ -100,7 +151,6 @@ class UserDataTransferTest(unittest.TestCase):
     def test_import_survives_locked_files(self):
         """A running browser locks Cookies/Sessions; a locked file must not
         abort the whole import (configs must still be restored)."""
-        from unittest.mock import patch
         archive = self.working.parent / 'locked.zip'
         # Include login state so cache/playwright is in the archive.
         udt.export_config(self.working, archive, include_login=True)
@@ -130,7 +180,6 @@ class UserDataTransferTest(unittest.TestCase):
     def test_backup_failure_leaves_original_unchanged(self):
         """A file that could not be backed up must not be overwritten on restore,
         even if the original file itself is still writable."""
-        from unittest.mock import patch
         archive = self.working.parent / 'backup-fail.zip'
         udt.export_config(self.working, archive)
         target = self.working / 'configs' / 'MultiAccountConfig.json'
@@ -155,7 +204,6 @@ class UserDataTransferTest(unittest.TestCase):
     def test_mid_write_failure_leaves_original_bytes(self):
         """A restore write that fails halfway must not truncate the original:
         the temp file is removed and the original bytes are untouched."""
-        from unittest.mock import patch
         archive = self.working.parent / 'partial.zip'
         udt.export_config(self.working, archive)
         target = self.working / 'configs' / 'MultiAccountConfig.json'
@@ -196,7 +244,6 @@ class UserDataTransferTest(unittest.TestCase):
     def test_preexisting_tmp_file_survives_mid_write_failure(self):
         """A mid-write failure must remove only this run's unique temp file;
         a pre-existing leftover *.okww-tmp keeps its bytes and stays in place."""
-        from unittest.mock import patch
         archive = self.working.parent / 'partial-leftover.zip'
         udt.export_config(self.working, archive)
         target = self.working / 'configs' / 'MultiAccountConfig.json'

@@ -24,6 +24,7 @@ import os
 import shutil
 import tempfile
 import zipfile
+from contextlib import contextmanager
 from pathlib import Path
 
 CONFIG_DIRS = ('configs',)
@@ -31,23 +32,33 @@ LOGIN_DIRS = ('cache/playwright',)
 MANIFEST_NAME = 'userdata-manifest.json'
 
 
-def _unique_tmp(target: Path, suffix: str) -> tuple[int, Path]:
-    """Create an exclusive, uniquely named temp file next to ``target``.
+@contextmanager
+def _staged_write(target: Path, suffix: str):
+    """Replace only after the exclusive sibling has been flushed and closed."""
+    dst = tempfile.NamedTemporaryFile(dir=target.parent, suffix=suffix, delete=False)
+    try:
+        with dst:
+            yield dst
+        os.replace(dst.name, target)
+    except BaseException:
+        Path(dst.name).unlink(missing_ok=True)
+        raise
 
-    The name carries a random suffix and is created with ``O_EXCL``, so an
-    existing ``*.okww-tmp`` / ``*.zip.tmp`` leftover in the directory is
-    never truncated, moved, or deleted by this run. Returns ``(fd, path)``;
-    the caller owns closing the file and removing it on failure.
-    """
-    fd, tmp = tempfile.mkstemp(
-        dir=target.parent, prefix=f'{target.name}.', suffix=suffix)
-    return fd, Path(tmp)
+
+def _check_local_path(working: Path, rel: Path):
+    # Neither a junction nor a symlink under configs may redirect into the
+    # browser profile (or outside the application) without consent.
+    path = working
+    for part in rel.parts:
+        path /= part
+        if path.is_symlink() or path.is_junction():
+            raise ValueError(f'linked user data path: {rel}')
 
 
 def _allowed(rel: str, dirs) -> bool:
     """True only for paths inside one of the allowlisted directories."""
     path = Path(rel)
-    if path.is_absolute() or '..' in path.parts:
+    if path.anchor or any(part.endswith((' ', '.')) or ':' in part for part in path.parts):
         return False
     parts = path.parts
     for d in dirs:
@@ -88,16 +99,18 @@ def export_config(working: Path, archive_path: Path, *, include_login=False,
     dirs = [rel for rel in dirs if (working / rel).is_dir()]
     files = 0
     total = 0
-    fd, tmp = _unique_tmp(archive_path, '.zip.tmp')
-    dst = None
-    try:
-        dst = os.fdopen(fd, 'wb')
+    for rel in dirs:
+        _check_local_path(working, Path(rel))
+        if archive_path.resolve().is_relative_to((working / rel).resolve()):
+            raise ValueError('choose an export destination outside the data directories')
+    with _staged_write(archive_path, '.zip.tmp') as dst:
         with zipfile.ZipFile(dst, 'w', compression=zipfile.ZIP_DEFLATED,
                              compresslevel=6) as zf:
             for rel in dirs:
                 for path in sorted((working / rel).rglob('*')):
                     if not path.is_file() or path.is_symlink():
                         continue
+                    _check_local_path(working, path.relative_to(working))
                     zf.write(path, path.relative_to(working).as_posix())
                     files += 1
                     total += path.stat().st_size
@@ -107,23 +120,6 @@ def export_config(working: Path, archive_path: Path, *, include_login=False,
                 'dirs': dirs, 'files': files, 'bytes': total,
                 'includes_login': bool(include_login),
             }, ensure_ascii=False, indent=2))
-        # ZipFile does not close a file object it was handed; close it before
-        # moving the temp file into place (Windows holds an exclusive lock).
-        dst.close()
-        dst = None
-        os.replace(tmp, archive_path)
-    except OSError:
-        if dst is not None:
-            try:
-                dst.close()
-            except OSError:
-                pass
-        # Only remove the temp file this run created.
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
     if progress:
         progress(f'exported {files} files')
     return {'files': files, 'bytes': total, 'dirs': dirs,
@@ -170,6 +166,9 @@ def import_config(working: Path, archive_path: Path, *, include_login: bool = Fa
     effective_dirs = [d for d in dirs if include_login or not _is_login_dir(d)]
     _validate_dirs(effective_dirs, include_login)
 
+    for rel in effective_dirs:
+        _check_local_path(working, Path(rel))
+
     # Phase 1: validate every archive member against the allowlist before any
     # existing file is touched. A bad member later in the archive must not
     # leave earlier configs partially overwritten.
@@ -181,10 +180,13 @@ def import_config(working: Path, archive_path: Path, *, include_login: bool = Fa
             rel = Path(member.filename)
             if not _allowed(rel.as_posix(), effective_dirs):
                 raise ValueError(f'archive member outside allowlist: {member.filename!r}')
+            _check_local_path(working, rel)
             members.append(member)
+        if zf.testzip() is not None:
+            raise zipfile.BadZipFile('damaged export member')
 
     stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
-    backup_root = working.parent / f'_userdata_backup_{stamp}'
+    backup_root = Path(tempfile.mkdtemp(dir=working.parent, prefix=f'_userdata_backup_{stamp}_'))
     # Phase 2: back up existing files one by one. A running browser locks
     # Cookies/Sessions/BrowserMetrics (WinError 32); those files are skipped
     # and recorded. Only originals successfully backed up may be overwritten
@@ -201,6 +203,7 @@ def import_config(working: Path, archive_path: Path, *, include_login: bool = Fa
             for path in target.rglob('*'):
                 if not path.is_file():
                     continue
+                _check_local_path(working, path.relative_to(working))
                 dst = keeper / path.relative_to(target)
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 try:
@@ -231,32 +234,12 @@ def import_config(working: Path, archive_path: Path, *, include_login: bool = Fa
             if target.exists() and target.resolve() not in backed_up:
                 skipped.append(f'{member.filename} (no backup, left unchanged)')
                 continue
-            target.parent.mkdir(parents=True, exist_ok=True)
-            fd, tmp = _unique_tmp(target, '.okww-tmp')
-            dst = None
-            # A locked target must not abort the import.
             try:
-                dst = os.fdopen(fd, 'wb')
-                with zf.open(member) as src, dst:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with zf.open(member) as src, _staged_write(target, '.okww-tmp') as dst:
                     shutil.copyfileobj(src, dst)
-                # Close the handed file before replacing the temp file
-                # (Windows holds an exclusive lock while it is open).
-                dst.close()
-                dst = None
-                os.replace(tmp, target)
                 files += 1
             except OSError as exc:
-                if dst is not None:
-                    try:
-                        dst.close()
-                    except OSError:
-                        pass
-                # Only remove the temp file this run created; a pre-existing
-                # leftover *.okww-tmp must stay untouched.
-                try:
-                    os.unlink(tmp)
-                except OSError:
-                    pass
                 skipped.append(f'{member.filename} (restore: {exc.strerror or exc})')
     if progress:
         progress(f'imported {files} files')
