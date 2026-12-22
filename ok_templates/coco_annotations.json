@@ -2384,12 +2384,36 @@
     },
     {
       "id": 312,
+      "file_name": "anna-start.png",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": 313,
+      "file_name": "anna-pyre.png",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": 314,
+      "file_name": "anna-phantom.png",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": 315,
+      "file_name": "anna-eclipse.png",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": 316,
       "file_name": "esc_menu_data_bank.png",
       "width": 1600,
       "height": 900
     },
     {
-      "id": 313,
+      "id": 317,
       "file_name": "data_bank_overview.png",
       "width": 1600,
       "height": 900
@@ -6826,6 +6850,58 @@
       "image_id": 312,
       "category_id": 316,
       "bbox": [
+        1773.0,
+        236.0,
+        43.0,
+        39.0
+      ],
+      "area": 1677.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 478,
+      "image_id": 313,
+      "category_id": 317,
+      "bbox": [
+        1602.0,
+        939.0,
+        42.0,
+        47.0
+      ],
+      "area": 1974.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 479,
+      "image_id": 314,
+      "category_id": 318,
+      "bbox": [
+        928.0,
+        964.0,
+        44.0,
+        46.0
+      ],
+      "area": 2024.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 480,
+      "image_id": 315,
+      "category_id": 319,
+      "bbox": [
+        1601.0,
+        942.0,
+        44.0,
+        47.0
+      ],
+      "area": 2068.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 481,
+      "image_id": 316,
+      "category_id": 320,
+      "bbox": [
         1168.0,
         363.0,
         54.0,
@@ -6835,9 +6911,9 @@
       "iscrowd": 0
     },
     {
-      "id": 478,
-      "image_id": 313,
-      "category_id": 317,
+      "id": 482,
+      "image_id": 317,
+      "category_id": 321,
       "bbox": [
         35.0,
         470.0,
@@ -8416,11 +8492,31 @@
     },
     {
       "id": 316,
-      "name": "esc_data_bank",
+      "name": "char_anna",
       "supercategory": ""
     },
     {
       "id": 317,
+      "name": "anna_pyre",
+      "supercategory": ""
+    },
+    {
+      "id": 318,
+      "name": "anna_phantom",
+      "supercategory": ""
+    },
+    {
+      "id": 319,
+      "name": "anna_eclipse",
+      "supercategory": ""
+    },
+    {
+      "id": 320,
+      "name": "esc_data_bank",
+      "supercategory": ""
+    },
+    {
+      "id": 321,
       "name": "data_bank_merge_tab",
       "supercategory": ""
     }

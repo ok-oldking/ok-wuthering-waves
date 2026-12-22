@@ -13,6 +13,7 @@ import cv2
 
 from src import cloud_compat
 from src.Labels import Labels
+from src.game_launcher import wait_for_update_restart
 from src.scene.WWScene import WWScene
 
 logger = Logger.get_logger(__name__)
@@ -22,12 +23,23 @@ LOGIN_TEXTS = ["登录", re.compile('Log|点击连接|Click to Connect', re.IGNO
 # OCR auto_simplify can turn 連線 and 連接 into 联线 and 联接.
 CONNECT_TEXT = re.compile(r'點擊連線|點擊連接|点击连接|点击联[线接]|Click\s+to\s+Connect', re.IGNORECASE)
 LOGIN_CLICK_SETTLE_TIME = 4  # seconds; keep below AutoLoginTask trigger_interval (5) so triggers don't overlap
+LOGIN_TIMEOUT = 600
+UPDATE_PROGRESS = re.compile(
+    r'正在(?:下[载載]|校[验驗]|[验驗][证證]|解[压壓]|更新|编译着色器|編譯著色器)|'
+    r'Downloading|Verifying (?:game files|resources)|Updating resources|Compiling shaders', re.IGNORECASE)
+UPDATE_ERROR = re.compile(
+    r'(?:下[载載]|更新|校[验驗]|[验驗][证證]|网络|網路).{0,12}(?:失[败敗]|错误|錯誤|异常|異常|超[时時])|'
+    r'(?:download|update|verification|network|connection).{0,20}(?:failed|error|timed out)|'
+    r'failed to (?:download|update|verify)', re.IGNORECASE)
+UPDATE_RESTART = re.compile(r'游戏即将重启|遊戲即將重啟|game (?:will|is about to) restart', re.IGNORECASE)
+UPDATE_CONFIRM = re.compile(r'^(确认|確認|确定|確定|Confirm|OK)$', re.IGNORECASE)
 RECHALLENGE_TEXT = re.compile(r'^\s*(?:重新挑战|重新挑戰|再次挑战|再次挑戰|Rechallenge)\s*$', re.IGNORECASE)
 # 云游戏网页弹窗, 如 【云服务错误：1020】检测到您已长时间未进行操作，已和服务器断开连接。
 # 1020 弹窗按钮是"退出游戏", 4012 只有"确定"; 两者都会回到云游戏首页。
 CLOUD_DISCONNECT_TEXTS = re.compile(r'云服务错误|服务器断开|断开连接')
 CLOUD_EXIT_GAME_TEXTS = re.compile(r'^(退出游戏|确定)$')
 CLOUD_RELOGIN_TIMEOUT = 600
+NOTIFICATION_RED = {'r': (150, 255), 'g': (0, 100), 'b': (0, 150)}
 f_white_color = {
     'r': (235, 255),  # Red range
     'g': (235, 255),  # Green range
@@ -41,6 +53,30 @@ TEAM_SCREEN_FEATURES = ('team_start_challenge', 'team_close')
 BOOK_SCROLL_X = 0.973
 BOOK_SCROLL_BOTTOM = 0.8806
 BOOK_VISIBLE_ROWS = 4
+
+
+def _login_window(task):
+    manager = task.executor.device_manager
+    device = manager.get_preferred_device()
+    if device and device['device'] == 'windows' and manager.hwnd_window:
+        return manager.hwnd_window.capture_target_signature[0]
+
+
+def _resume_login(task, old_hwnd):
+    task._update_hwnd = None
+    if not wait_for_update_restart(task, old_hwnd):
+        _login_timeout(task, True)
+    task._update_seen = True
+
+
+def _login_timeout(task, login_screen_visible):
+    # A nested DailyTask shares the outer scheduled task's executor. Let it
+    # report the failure and save its screenshot before quitting.
+    active_task = task.executor.current_task
+    if active_task is not None and active_task.exit_after_task:
+        task.executor.submit(communicate.quit.emit, name='quit after login timeout')
+    if login_screen_visible:
+        raise CannotFindException(task.tr('Timed out on the game login screen.'))
 
 
 class BaseWWTask(BaseTask):
@@ -761,22 +797,29 @@ class BaseWWTask(BaseTask):
             self._cloud_back_brake.start_return()
         self.info_set('current task', f'wait main esc={esc}')
         self.login_screen_visible = False
+        self._update_hwnd = None
         if not self.logged_in:
-            time_out = 600
-        if not self.wait_until(lambda: self.is_main(esc=esc), time_out=time_out, raise_if_not_found=False):
-            if not self.logged_in:
-                # A nested DailyTask shares the outer scheduled task's executor.
-                active_task = self.executor.current_task
-                if active_task is not None and active_task.exit_after_task:
-                    # Let the executor report the failure and save its screenshot first.
-                    self.executor.submit(communicate.quit.emit, name='quit after login timeout')
-                if self.login_screen_visible:
-                    raise CannotFindException(self.tr('Timed out on the game login screen.'))
-            raise Exception(self.tr('Please start in game world and in team!'))
+            time_out = LOGIN_TIMEOUT
+        # Finish each wait on an update frame so the framework never reports a
+        # timeout during an update. Once progress disappears, login has its full budget.
+        while True:
+            self._update_seen = False
+            if not self.wait_until(lambda: self.is_main(esc=esc) or self._update_seen,
+                                   time_out=time_out, raise_if_not_found=False):
+                if not self.logged_in:
+                    _login_timeout(self, self.login_screen_visible)
+                raise Exception(self.tr('Please start in game world and in team!'))
+            if not self._update_seen:
+                break
         self.sleep(0.5)
         self.info_set('current task', f'in main esc={esc}')
 
     def is_main(self, esc=True):
+        # An update can also close the client without a confirmation dialog.
+        old_hwnd = getattr(self, '_update_hwnd', None)
+        if old_hwnd and not self.logged_in and _login_window(self) != old_hwnd:
+            _resume_login(self, old_hwnd)
+            return False
         if self.in_team_and_world():
             self.logged_in = True
             if self.in_realm():
@@ -829,6 +872,32 @@ class BaseWWTask(BaseTask):
                 return False
             texts = self.ocr(log=self.debug)
 
+            if self.find_boxes(texts, match=UPDATE_RESTART):
+                self.login_screen_visible = True
+                confirm = self.find_boxes(texts, match=UPDATE_CONFIRM)
+                if not confirm:
+                    return False
+                self.log_info(self.tr('Game update completed; the game will restart'))
+                old_hwnd = _login_window(self)
+                if self.click(confirm) and old_hwnd:
+                    _resume_login(self, old_hwnd)
+                return False
+            # An error dialog can leave the download bar visible underneath.
+            if self.find_boxes(texts, match=UPDATE_ERROR):
+                self.login_screen_visible = True
+                self.sleep(3)
+                return False
+            if progress := self.find_boxes(texts, match=UPDATE_PROGRESS):
+                self.login_screen_visible = True
+                now = time.monotonic()
+                if now >= getattr(self, '_next_update_log', 0):
+                    logger.info(f'Waiting for game update: {progress[0].name}')
+                    self._next_update_log = now + 60
+                self._update_seen = True
+                self._update_hwnd = _login_window(self)
+                self.sleep(3)
+                return False
+
             login_box = self.box_of_screen(0.3, 0.3, 0.7, 0.7, hcenter=True, vcenter=True)
             if login := self.find_boxes(texts,
                                         boundary=login_box,
@@ -853,15 +922,6 @@ class BaseWWTask(BaseTask):
                     self.click(agree, after_sleep=1)
                     self.log_info(self.tr('Click the Agree button!'))
                 return False
-            if self.find_boxes(texts, match=[re.compile("游戏即将重启"), re.compile('遊戲即將重啟')]):
-                self.sleep(0.2)
-                self.log_info(self.tr('Game update completed; the game will restart'))
-                self.click(self.find_boxes(texts, match=["确认", "確認"]), after_sleep=60)
-                result = self.start_device()
-                self.log_info(self.tr('start_device end {result}').format(result=result))
-                self.sleep(30)
-                return False
-
             if start := self.find_boxes(texts, boundary='bottom_right', match=["开始游戏", re.compile("进入游戏")]):
                 if not self.find_boxes(texts, boundary='bottom_right', match=LOGIN_TEXTS):
                     self.click(start)
@@ -1078,12 +1138,30 @@ class BaseWWTask(BaseTask):
         redeem_task = self.get_task_by_class(RedeemCodeTask)
         return redeem_task.redeem_if_needed(claim_mail) if redeem_task else False
 
-    def claim_mail(self):
+    def claim_mail(self, only_if_new=False):
         self.info_set('current task', 'claim mail')
         self.back(after_sleep=1.5)
-        self.click(0.64, 0.95, after_sleep=1)
-        self.click(0.14, 0.9, after_sleep=1)
-        self.ensure_main(time_out=10)
+        # The new terminal added a clock in the old mail slot. The envelope
+        # has a solid white base, while the clock is hollow.
+        for x in (0.573, 0.64):
+            base = self.box_of_screen(x - 0.01, 0.962, x + 0.01, 0.972)
+            if self.calculate_color_percentage(f_white_color, base) < 0.65:
+                continue
+            # Claim All remains enabled even with no attachments left.
+            badge = self.box_of_screen(x + 0.011, 0.93, x + 0.02, 0.945)
+            if only_if_new and self.calculate_color_percentage(NOTIFICATION_RED, badge) < 0.12:
+                break
+            self.click(x, 0.958, after_sleep=1.2)
+            # The adjacent button deletes read mail. Require the exact label
+            # and a lit button before claiming any attachments.
+            buttons = self.ocr(0.03, 0.87, 0.21, 0.96, log=False, match=re.compile(
+                r'^(全部[领領]取|一[键鍵][领領]取|Claim\s*All|Collect\s*All|一括受取|すべて受け取る|'
+                r'모두\s*받기|Reclamar todo)$', re.I))
+            if len(buttons) == 1 and self.calculate_color_percentage(
+                    f_white_color, self.box_of_screen(0.07, 0.91, 0.086, 0.925)) > 0.6:
+                self.click(buttons[0], after_sleep=1.5)
+            break
+        self.ensure_main(time_out=20)
 
     def open_esc_menu(self):
         self.send_key_down('alt')

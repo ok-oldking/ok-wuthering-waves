@@ -2,6 +2,12 @@
 
 El historial comienza en v3.0.0.
 
+## v3.8.39 (2026-12-22)
+- El combate automático reconoce a Anna y usa su rotación de apoyo de Fusión.
+- El inicio de sesión espera a que terminen las actualizaciones largas y se reanuda cuando el juego se reinicia, sin abrir una segunda instancia.
+- Al iniciar cada Tarea Diaria se comprueban los regalos de inicio de sesión y se recogen los adjuntos del correo. Puedes desactivar «Reclamar recompensas de versión», que viene activado de forma predeterminada.
+- Se eliminaron las tareas de los eventos ya finalizados GalGame y Rahai Blocks de la versión 3.8.
+
 ## v3.8.38 (2026-12-22)
 - Al obtener Ecos del Explorador sin nombre en el desafío de F2, la tarea confirma el reintento y espera a que aparezca el jefe antes de acercarse. Si la arena sigue vacía, se detiene.
 - En el navegador del juego en la nube se oculta el cursor sobre el juego y ya no se mueve al centrar la cámara. Puedes desactivar cada opción por separado en los ajustes del juego en la nube.

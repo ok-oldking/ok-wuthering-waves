@@ -1785,16 +1785,6 @@ msgid "Edit account order, enabled accounts, tasks and task settings."
 msgstr ""
 "Edita el orden de las cuentas, su activación, las tareas y sus ajustes."
 
-msgid "Rahai Blocks (Score Mode)"
-msgstr "Bloques de Rahai (modo de puntuación)"
-
-msgid ""
-"Open the score board before starting. Keep the PC game in the foreground "
-"while the task plays."
-msgstr ""
-"Abre el tablero de puntuación antes de empezar. Mantén el juego de PC en "
-"primer plano durante la tarea."
-
 #: src/task/CultivationTask.py
 msgid "Combat exceeded {seconds} seconds. Stopped. Check the team and retry."
 msgstr "Combate superior a {seconds} segundos. Detenido. Revisa el equipo y vuelve a intentarlo."
@@ -2236,6 +2226,12 @@ msgstr "Oculta el cursor en el juego en la nube hasta que cambies de dispositivo
 
 msgid "Keep the pointer in place when centering the camera in cloud games."
 msgstr "Mantiene el cursor en su sitio al centrar la cámara en el juego en la nube."
+
+msgid "Claim Version Rewards"
+msgstr "Reclamar recompensas de versión"
+
+msgid "Check event gifts and collect all mail attachments at the start of each run."
+msgstr "Al iniciar cada tarea diaria, busca regalos de eventos y recoge todos los adjuntos del correo."
 
 msgid "♻️ Merge Unlocked Echoes"
 msgstr "♻️ Fusionar Ecos desbloqueados"
