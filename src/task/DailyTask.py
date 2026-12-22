@@ -20,6 +20,8 @@ from src.task.task_icons import task_icon
 logger = Logger.get_logger(__name__)
 
 BATTLE_PASS_TITLE = re.compile(r'^(?:先[约約][电電][台臺]|Pioneer\s*Podcast|先駆ラジオ)$', re.I)
+BATTLE_PASS_UNLOCK = re.compile(r'^(?:立即解[锁鎖]|Unlock Now)$', re.I)
+BATTLE_PASS_CONFIRM = re.compile(r'^(?:确定|確定|Confirm|OK)$', re.I)
 CHECK_WEEKLY_GARDEN = 'Check Weekly Garden'
 AUTO_FARM_NIGHTMARE_NEST = 'Auto Farm all Nightmare Nest'
 MERGE_ECHO_IF_DISCARDED_OVER_1000 = 'Merge Echo If discarded > 1000'
@@ -357,6 +359,36 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
                 self.send_key_up('alt')
         return self.wait_until(self.battle_pass_open, time_out=10, settle_time=1)
 
+    def _battle_pass_reward_confirm(self):
+        # Read a single frame. The paid unlock and free dismissal share a row.
+        texts = self.ocr(0.16, 0.18, 0.84, 0.96, threshold=0.8)
+        if not self.find_boxes(texts, REWARD_POPUP, self.box_of_screen(0.35, 0.19, 0.65, 0.34)):
+            return None
+        if self.find_boxes(texts, GIFT_RESTRICTIONS):
+            return None
+        unlock = self.find_boxes(texts, BATTLE_PASS_UNLOCK)
+        confirm = self.find_boxes(texts, BATTLE_PASS_CONFIRM)
+        if len(unlock) != 1 or len(confirm) != 1:
+            return None
+        if not self.find_boxes(unlock, boundary=self.box_of_screen(0.21, 0.85, 0.46, 0.96)):
+            return None
+        if self.find_boxes(confirm, boundary=self.box_of_screen(0.54, 0.85, 0.79, 0.96)):
+            return confirm[0]
+
+    def _wait_for_battle_pass_rewards(self):
+        confirmed = False
+
+        def page_ready():
+            nonlocal confirmed
+            if button := self._battle_pass_reward_confirm():
+                if not confirmed:
+                    self.click(button, after_sleep=0.5)
+                    confirmed = True
+                return False
+            return self.battle_pass_open()
+
+        return self.wait_until(page_ready, time_out=10, settle_time=1)
+
     def claim_battle_pass(self):
         self.log_info(self.tr('battle pass'))
         opened = self._open_battle_pass()
@@ -364,9 +396,12 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
             self.click_relative(0.04, 0.3, after_sleep=1)
             self.click_relative(0.68, 0.91, hcenter=True, after_sleep=3)
             self.click_relative(0.04, 0.17, after_sleep=2)
-            self.click_relative(0.68, 0.91, hcenter=True, after_sleep=2)
-            self.wait_until(self.battle_pass_open, time_out=10, settle_time=1)
-        else:
+            # Never send the claim coordinate through a dialog left by the first tab.
+            opened = self._wait_for_battle_pass_rewards()
+            if opened:
+                self.click_relative(0.68, 0.91, hcenter=True, after_sleep=2)
+                opened = self._wait_for_battle_pass_rewards()
+        if not opened:
             self.log_warning(self.tr('Battle Pass page not detected. Skipping rewards.'), screenshot=True)
         self.ensure_main()
         return bool(opened)
