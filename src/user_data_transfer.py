@@ -22,12 +22,26 @@ import datetime
 import json
 import os
 import shutil
+import tempfile
 import zipfile
 from pathlib import Path
 
 CONFIG_DIRS = ('configs',)
 LOGIN_DIRS = ('cache/playwright',)
 MANIFEST_NAME = 'userdata-manifest.json'
+
+
+def _unique_tmp(target: Path, suffix: str) -> tuple[int, Path]:
+    """Create an exclusive, uniquely named temp file next to ``target``.
+
+    The name carries a random suffix and is created with ``O_EXCL``, so an
+    existing ``*.okww-tmp`` / ``*.zip.tmp`` leftover in the directory is
+    never truncated, moved, or deleted by this run. Returns ``(fd, path)``;
+    the caller owns closing the file and removing it on failure.
+    """
+    fd, tmp = tempfile.mkstemp(
+        dir=target.parent, prefix=f'{target.name}.', suffix=suffix)
+    return fd, Path(tmp)
 
 
 def _allowed(rel: str, dirs) -> bool:
@@ -74,22 +88,42 @@ def export_config(working: Path, archive_path: Path, *, include_login=False,
     dirs = [rel for rel in dirs if (working / rel).is_dir()]
     files = 0
     total = 0
-    tmp = archive_path.with_suffix('.zip.tmp')
-    with zipfile.ZipFile(tmp, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
-        for rel in dirs:
-            for path in sorted((working / rel).rglob('*')):
-                if not path.is_file() or path.is_symlink():
-                    continue
-                zf.write(path, path.relative_to(working).as_posix())
-                files += 1
-                total += path.stat().st_size
-        zf.writestr(MANIFEST_NAME, json.dumps({
-            'version': 2,
-            'created_at': datetime.datetime.now().isoformat(timespec='seconds'),
-            'dirs': dirs, 'files': files, 'bytes': total,
-            'includes_login': bool(include_login),
-        }, ensure_ascii=False, indent=2))
-    tmp.replace(archive_path)
+    fd, tmp = _unique_tmp(archive_path, '.zip.tmp')
+    dst = None
+    try:
+        dst = os.fdopen(fd, 'wb')
+        with zipfile.ZipFile(dst, 'w', compression=zipfile.ZIP_DEFLATED,
+                             compresslevel=6) as zf:
+            for rel in dirs:
+                for path in sorted((working / rel).rglob('*')):
+                    if not path.is_file() or path.is_symlink():
+                        continue
+                    zf.write(path, path.relative_to(working).as_posix())
+                    files += 1
+                    total += path.stat().st_size
+            zf.writestr(MANIFEST_NAME, json.dumps({
+                'version': 2,
+                'created_at': datetime.datetime.now().isoformat(timespec='seconds'),
+                'dirs': dirs, 'files': files, 'bytes': total,
+                'includes_login': bool(include_login),
+            }, ensure_ascii=False, indent=2))
+        # ZipFile does not close a file object it was handed; close it before
+        # moving the temp file into place (Windows holds an exclusive lock).
+        dst.close()
+        dst = None
+        os.replace(tmp, archive_path)
+    except OSError:
+        if dst is not None:
+            try:
+                dst.close()
+            except OSError:
+                pass
+        # Only remove the temp file this run created.
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
     if progress:
         progress(f'exported {files} files')
     return {'files': files, 'bytes': total, 'dirs': dirs,
@@ -198,19 +232,31 @@ def import_config(working: Path, archive_path: Path, *, include_login: bool = Fa
                 skipped.append(f'{member.filename} (no backup, left unchanged)')
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
-            tmp = target.with_name(f'{target.name}.okww-tmp')
+            fd, tmp = _unique_tmp(target, '.okww-tmp')
+            dst = None
             # A locked target must not abort the import.
             try:
-                with zf.open(member) as src, open(tmp, 'wb') as dst:
+                dst = os.fdopen(fd, 'wb')
+                with zf.open(member) as src, dst:
                     shutil.copyfileobj(src, dst)
+                # Close the handed file before replacing the temp file
+                # (Windows holds an exclusive lock while it is open).
+                dst.close()
+                dst = None
                 os.replace(tmp, target)
                 files += 1
             except OSError as exc:
-                if tmp.exists():
+                if dst is not None:
                     try:
-                        tmp.unlink()
+                        dst.close()
                     except OSError:
                         pass
+                # Only remove the temp file this run created; a pre-existing
+                # leftover *.okww-tmp must stay untouched.
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
                 skipped.append(f'{member.filename} (restore: {exc.strerror or exc})')
     if progress:
         progress(f'imported {files} files')

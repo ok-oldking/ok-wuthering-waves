@@ -173,6 +173,53 @@ class UserDataTransferTest(unittest.TestCase):
         self.assertFalse(list(target.parent.glob('*.okww-tmp')))
         self.assertTrue(any('restore' in s for s in result['skipped']))
 
+    def test_preexisting_tmp_file_survives_successful_restore(self):
+        """A leftover *.okww-tmp already in the directory must survive a
+        successful restore: the run's temp file is uniquely named and the
+        leftover is never truncated, moved, or deleted."""
+        archive = self.working.parent / 'ok-leftover.zip'
+        udt.export_config(self.working, archive)
+        target = self.working / 'configs' / 'MultiAccountConfig.json'
+        target.write_text('{"accounts": ["ORIGINAL"]}', encoding='utf-8')
+        leftover = target.with_name(f'{target.name}.okww-tmp')
+        leftover.write_text('LEFTOVER-TMP-CONTENT', encoding='utf-8')
+
+        result = udt.import_config(self.working, archive)
+
+        self.assertGreater(result['files'], 0)
+        self.assertEqual(
+            target.read_text(encoding='utf-8'), '{"accounts": []}')
+        self.assertTrue(leftover.exists())
+        self.assertEqual(
+            leftover.read_text(encoding='utf-8'), 'LEFTOVER-TMP-CONTENT')
+
+    def test_preexisting_tmp_file_survives_mid_write_failure(self):
+        """A mid-write failure must remove only this run's unique temp file;
+        a pre-existing leftover *.okww-tmp keeps its bytes and stays in place."""
+        from unittest.mock import patch
+        archive = self.working.parent / 'partial-leftover.zip'
+        udt.export_config(self.working, archive)
+        target = self.working / 'configs' / 'MultiAccountConfig.json'
+        original = b'ORIGINAL-CONTENT'
+        target.write_bytes(original)
+        leftover = target.with_name(f'{target.name}.okww-tmp')
+        leftover.write_text('LEFTOVER-TMP-CONTENT', encoding='utf-8')
+
+        def fail_copy(src, dst, *a, **kw):
+            dst.write(b'PARTIAL-DATA')
+            raise OSError('mid-write failure')
+
+        with patch.object(udt.shutil, 'copyfileobj', side_effect=fail_copy):
+            result = udt.import_config(self.working, archive)
+
+        self.assertEqual(target.read_bytes(), original)
+        self.assertTrue(leftover.exists())
+        self.assertEqual(
+            leftover.read_text(encoding='utf-8'), 'LEFTOVER-TMP-CONTENT')
+        leftovers = [p for p in target.parent.glob('*.okww-tmp') if p != leftover]
+        self.assertFalse(leftovers)
+        self.assertTrue(any('restore' in s for s in result['skipped']))
+
     def test_later_member_validation_failure_keeps_earlier_config(self):
         """A bad member later in the archive must not have rewritten earlier
         configs: validation runs before any restore write."""
