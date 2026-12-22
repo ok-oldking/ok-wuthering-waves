@@ -44,7 +44,25 @@ KEY_MIDDLE_NO_MOVE = 'Middle Click Without Moving'
 # is set after success, and the script retries on DOMContentLoaded /
 # readystatechange / pointerlockchange. A light MutationObserver re-attaches the
 # style if game UI / the framework resets the cursor or rebuilds nodes.
+#
+# The observer instance and the readiness/lock handlers are retained on
+# ``window`` so the revert script can disconnect/remove them; otherwise the
+# style removal itself fires the observer callback and re-adds the style. The
+# disabled state survives reloads in ``localStorage``: the context init script
+# is registered once and still runs on the next navigation, so it must bail
+# out when the user/device switched away.
 HIDE_CURSOR_JS = '''() => {
+  let disabled = false;
+  try {
+    disabled = localStorage.getItem('__okHideCursorDisabled') === '1';
+  } catch (e) {}
+  if (disabled) {
+    return false;
+  }
+  try {
+    localStorage.removeItem('__okHideCursorDisabled');
+  } catch (e) {}
+
   const install = () => {
     const root = document.documentElement;
     if (!root) {
@@ -61,39 +79,86 @@ HIDE_CURSOR_JS = '''() => {
     }
     return true;
   };
+
   const watch = () => {
     if (window.__okHideCursorObserved || !document.documentElement) {
       return;
     }
-    window.__okHideCursorObserved = true;
-    // Observe childList only: setting body.style.cursor must not retrigger us.
-    new MutationObserver(install).observe(document.documentElement, {
+    const observer = new MutationObserver(install);
+    observer.observe(document.documentElement, {
       childList: true, subtree: true,
     });
+    window.__okHideCursorObserver = observer;
+    window.__okHideCursorObserved = true;
   };
-  if (install()) {
-    window.__okHideCursor = true;
-  }
+
+  const handlers = ['DOMContentLoaded', 'readystatechange', 'pointerlockchange'];
   if (!window.__okHideCursorListening) {
     window.__okHideCursorListening = true;
-    document.addEventListener('DOMContentLoaded', () => { install(); watch(); });
-    document.addEventListener('readystatechange', () => { install(); watch(); });
-    document.addEventListener('pointerlockchange', () => { install(); watch(); });
+    const onReady = () => { install(); watch(); };
+    window.__okHideCursorHandlers = {
+      DOMContentLoaded: onReady,
+      readystatechange: onReady,
+      pointerlockchange: onReady,
+    };
+    handlers.forEach((type) => document.addEventListener(type, onReady));
+  }
+
+  if (install()) {
+    window.__okHideCursor = true;
   }
   watch();
   return install();
 }'''
 
-# Best-effort removal when leaving the browser device: drop the injected style
-# and reset the body cursor. The browser page is not captured for local devices,
-# so this only matters if that window is brought forward again later.
+# Best-effort removal when leaving the browser device: disconnect the watcher,
+# detach the retained listeners, drop the injected style, reset the body cursor,
+# and persist the disabled state across reloads. The browser page is not
+# captured for local devices, so this only matters if that window is brought
+# forward again later.
 REMOVE_CURSOR_JS = '''() => {
-  window.__okHideCursor = undefined;
-  window.__okHideCursorObserved = undefined;
-  window.__okHideCursorListening = undefined;
+  // 1. Disconnect the watcher before touching the DOM: removing the style node
+  //    is itself a childList mutation, and without disconnecting its install()
+  //    callback would immediately re-add the style.
+  if (window.__okHideCursorObserver) {
+    try {
+      window.__okHideCursorObserver.disconnect();
+    } catch (e) {}
+    window.__okHideCursorObserver = null;
+  }
+
+  // 2. Detach the retained readiness/lock handlers so later events do not
+  //    re-install the style.
+  if (window.__okHideCursorHandlers) {
+    for (const type of Object.keys(window.__okHideCursorHandlers)) {
+      document.removeEventListener(type, window.__okHideCursorHandlers[type]);
+    }
+    window.__okHideCursorHandlers = null;
+  }
+
+  // 3. Drop the injected style and reset the body cursor.
   const style = document.getElementById('__okHideCursorStyle');
   if (style) style.remove();
   if (document.body) document.body.style.cursor = '';
+
+  // 4. Clear in-page guards and persist the disabled state across reloads and
+  //    future navigation init scripts.
+  window.__okHideCursor = undefined;
+  window.__okHideCursorObserved = undefined;
+  window.__okHideCursorListening = undefined;
+  try {
+    localStorage.setItem('__okHideCursorDisabled', '1');
+  } catch (e) {}
+  return true;
+}'''
+
+# Clears the persisted disabled flag on a deliberate apply. The context init
+# script still honors the flag on future navigation; the automation selects
+# the browser device again via this explicit path, so it opts back in.
+CLEAR_DISABLED_JS = '''() => {
+  try {
+    localStorage.removeItem('__okHideCursorDisabled');
+  } catch (e) {}
   return true;
 }'''
 
@@ -153,6 +218,9 @@ def _apply_cursor_hide(capture):
     page = getattr(capture, 'page', None)
     if page is not None and not page.is_closed():
         async def _eval():
+            # An explicit apply opts back in: drop the persisted disabled flag
+            # before the hide script reads it.
+            await page.evaluate(CLEAR_DISABLED_JS)
             await page.evaluate(HIDE_CURSOR_JS)
         _run(capture, _eval())
         return True

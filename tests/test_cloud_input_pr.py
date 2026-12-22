@@ -10,7 +10,7 @@ import sys
 import types
 import unittest
 from pathlib import Path
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, Mock, call, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -92,6 +92,28 @@ class CursorInjectTest(CloudInputTestBase):
         self.assertIn('readystatechange', js)
         self.assertIn('cursor: none !important', js)
 
+    def test_hide_script_honors_persisted_disabled_flag(self):
+        # The context init script still runs on future navigation. After the
+        # user/device switched away, the persisted disabled flag must make it
+        # bail out instead of re-installing cursor:none.
+        js = self.ci.HIDE_CURSOR_JS
+        self.assertIn('__okHideCursorDisabled', js)
+        self.assertIn('localStorage.getItem', js)
+        self.assertIn('localStorage.removeItem', js)
+
+    def test_remove_script_disconnects_watcher_and_detaches_listeners(self):
+        js = self.ci.REMOVE_CURSOR_JS
+        # The watcher is disconnected before the DOM is touched, so its own
+        # mutation cannot re-add the style.
+        self.assertIn('__okHideCursorObserver', js)
+        self.assertIn('disconnect()', js)
+        # Retained readiness/lock handlers are actually removed.
+        self.assertIn('__okHideCursorHandlers', js)
+        self.assertIn('removeEventListener', js)
+        # The disabled state persists across reloads / future init scripts.
+        self.assertIn('__okHideCursorDisabled', js)
+        self.assertIn('localStorage.setItem', js)
+
     def test_remove_script_clears_all_guard_flags(self):
         js = self.ci.REMOVE_CURSOR_JS
         self.assertIn('__okHideCursor = undefined', js)
@@ -105,7 +127,10 @@ class CursorInjectTest(CloudInputTestBase):
 
         self.assertTrue(state['cursor_active'])
         cap.browser.add_init_script.assert_called_once()
-        cap.page.evaluate.assert_any_call(self.ci.HIDE_CURSOR_JS)
+        # An explicit apply clears the persisted disabled flag, then installs.
+        cap.page.evaluate.assert_has_calls(
+            [call(self.ci.CLEAR_DISABLED_JS), call(self.ci.HIDE_CURSOR_JS)],
+            any_order=False)
         self.assertTrue(self.ci._state['active'])
 
     def test_init_script_registered_once_per_context(self):
