@@ -7,8 +7,7 @@ from ok.core.events import communicate
 from ok.task.exceptions import TaskDisabledException
 from ok.task.TaskExecutor import TaskExecutor
 from src.Labels import Labels
-from src.task.BaseWWTask import BaseWWTask, CONNECT_TEXT, LOGIN_CLICK_SETTLE_TIME, LOGIN_TEXTS, LOGIN_TIMEOUT
-
+from src.task.BaseWWTask import BaseWWTask, LOGIN_CLICK_SETTLE_TIME, LOGIN_TEXTS, LOGIN_TIMEOUT
 
 
 class TextBox:

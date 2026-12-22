@@ -2,6 +2,12 @@
 
 Release history starts at v3.0.0.
 
+## v3.8.39 (2026-12-22)
+- Auto Combat now recognizes Anna and uses her Fusion support rotation.
+- Login waits through long game updates and reconnects to the restarted client without opening a second copy.
+- Daily Task now checks for check-in gifts and collects mail attachments at the start of each run. You can turn off Claim Version Rewards, which is enabled by default.
+- Removed the expired version 3.8 GalGame and Rahai Blocks tasks.
+
 ## v3.8.38 (2026-12-22)
 - When farming Nameless Explorer Echoes in the F2 challenge, the task now verifies Rechallenge and waits for the boss before moving. It stops if the arena stays empty.
 - In the cloud browser, the pointer is hidden over the game and centering the camera no longer moves it. You can turn either option off in Cloud Game settings.
