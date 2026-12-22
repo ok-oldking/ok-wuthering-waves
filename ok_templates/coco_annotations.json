@@ -2381,6 +2381,30 @@
       "file_name": "echo_box.png",
       "width": 2560,
       "height": 1440
+    },
+    {
+      "id": 312,
+      "file_name": "anna-start.png",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": 313,
+      "file_name": "anna-pyre.png",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": 314,
+      "file_name": "anna-phantom.png",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": 315,
+      "file_name": "anna-eclipse.png",
+      "width": 1920,
+      "height": 1080
     }
   ],
   "annotations": [
@@ -6808,6 +6832,58 @@
       ],
       "area": 23328.0,
       "iscrowd": 0
+    },
+    {
+      "id": 477,
+      "image_id": 312,
+      "category_id": 316,
+      "bbox": [
+        1773.0,
+        236.0,
+        43.0,
+        39.0
+      ],
+      "area": 1677.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 478,
+      "image_id": 313,
+      "category_id": 317,
+      "bbox": [
+        1602.0,
+        939.0,
+        42.0,
+        47.0
+      ],
+      "area": 1974.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 479,
+      "image_id": 314,
+      "category_id": 318,
+      "bbox": [
+        928.0,
+        964.0,
+        44.0,
+        46.0
+      ],
+      "area": 2024.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 480,
+      "image_id": 315,
+      "category_id": 319,
+      "bbox": [
+        1601.0,
+        942.0,
+        44.0,
+        47.0
+      ],
+      "area": 2068.0,
+      "iscrowd": 0
     }
   ],
   "categories": [
@@ -8374,6 +8450,26 @@
     {
       "id": 315,
       "name": "echo_box_item_1_selected",
+      "supercategory": ""
+    },
+    {
+      "id": 316,
+      "name": "char_anna",
+      "supercategory": ""
+    },
+    {
+      "id": 317,
+      "name": "anna_pyre",
+      "supercategory": ""
+    },
+    {
+      "id": 318,
+      "name": "anna_phantom",
+      "supercategory": ""
+    },
+    {
+      "id": 319,
+      "name": "anna_eclipse",
       "supercategory": ""
     }
   ]
