@@ -2247,3 +2247,15 @@ msgstr "재도전 버튼을 확인할 수 없어 중지했습니다."
 
 msgid "Rechallenge did not finish loading. Stopped."
 msgstr "재도전 로딩이 완료되지 않아 중지했습니다."
+
+msgid "Hide System Cursor"
+msgstr "시스템 커서 숨기기"
+
+msgid "Middle Click Without Moving"
+msgstr "커서를 움직이지 않고 가운데 버튼 클릭"
+
+msgid "Hide the pointer over the cloud game until you switch devices or disable this option."
+msgstr "클라우드 게임 화면에서 커서를 숨깁니다. 기기를 전환하거나 이 옵션을 끄면 커서가 다시 표시됩니다."
+
+msgid "Keep the pointer in place when centering the camera in cloud games."
+msgstr "클라우드 게임에서 카메라를 정면으로 돌릴 때 커서 위치를 유지합니다."

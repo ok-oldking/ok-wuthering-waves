@@ -20,6 +20,8 @@ class Globals:
             if og.config['browser']:
                 from src.cloud_window import monitor_cloud_window
                 monitor_cloud_window(exit_event)
+                from src.cloud_input import monitor_cloud_cursor
+                monitor_cloud_cursor(exit_event)
 
     @property
     def yolo_model(self):
