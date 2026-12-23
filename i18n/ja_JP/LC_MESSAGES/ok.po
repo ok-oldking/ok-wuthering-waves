@@ -2254,3 +2254,24 @@ msgstr "バージョン報酬を受け取る"
 
 msgid "Check event gifts and collect all mail attachments at the start of each run."
 msgstr "デイリータスクの開始時に毎回、ログインボーナスなどのイベント報酬を確認し、メールの添付品をすべて受け取ります。"
+
+msgid "♻️ Merge Unlocked Echoes"
+msgstr "♻️ 未ロック音骸を融合"
+
+msgid "Merge all unlocked Echoes in full batches of 100 via Data Bank Standard Merge. Lock Echoes you want to keep first!"
+msgstr "データドックの通常融合で、ロックされていない音骸を100個ずつ一括融合します。残したい音骸は事前にロックしてください！"
+
+msgid "All full batches of unlocked Echoes have been merged."
+msgstr "ロックされていない音骸の満バッチ融合がすべて完了しました。"
+
+msgid "Merge Unlocked Echoes"
+msgstr "未ロック音骸を融合"
+
+msgid "Failed to open ESC menu"
+msgstr "ESCメニューを開けませんでした"
+
+msgid "Failed to open Data Bank"
+msgstr "データドックを開けませんでした"
+
+msgid "Failed to open Data Merge tab"
+msgstr "データ融合タブを開けませんでした"

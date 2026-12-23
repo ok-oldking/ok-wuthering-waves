@@ -2232,3 +2232,24 @@ msgstr "Reclamar recompensas de versión"
 
 msgid "Check event gifts and collect all mail attachments at the start of each run."
 msgstr "Al iniciar cada tarea diaria, busca regalos de eventos y recoge todos los adjuntos del correo."
+
+msgid "♻️ Merge Unlocked Echoes"
+msgstr "♻️ Fusionar Ecos desbloqueados"
+
+msgid "Merge all unlocked Echoes in full batches of 100 via Data Bank Standard Merge. Lock Echoes you want to keep first!"
+msgstr "Fusiona todos los Ecos desbloqueados en lotes completos de 100 mediante la Fusión estándar del Banco de datos. ¡Bloquea primero los Ecos que quieras conservar!"
+
+msgid "All full batches of unlocked Echoes have been merged."
+msgstr "Se han fusionado todos los lotes completos de Ecos desbloqueados."
+
+msgid "Merge Unlocked Echoes"
+msgstr "Fusionar Ecos desbloqueados"
+
+msgid "Failed to open ESC menu"
+msgstr "No se pudo abrir el menú ESC"
+
+msgid "Failed to open Data Bank"
+msgstr "No se pudo abrir el Banco de datos"
+
+msgid "Failed to open Data Merge tab"
+msgstr "No se pudo abrir la pestaña de Fusión de datos"

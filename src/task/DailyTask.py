@@ -24,7 +24,8 @@ BATTLE_PASS_UNLOCK = re.compile(r'^(?:立即解[锁鎖]|Unlock Now)$', re.I)
 BATTLE_PASS_CONFIRM = re.compile(r'^(?:确定|確定|Confirm|OK)$', re.I)
 CHECK_WEEKLY_GARDEN = 'Check Weekly Garden'
 AUTO_FARM_NIGHTMARE_NEST = 'Auto Farm all Nightmare Nest'
-MERGE_ECHO_IF_DISCARDED_OVER_1000 = 'Merge Echo If discarded > 1000'
+MERGE_UNLOCKED_ECHOES = 'Merge Unlocked Echoes'
+LEGACY_MERGE_ECHO_OPTION = 'Merge Echo If discarded > 1000'
 TELEPORT_AND_FARM_4C_ECHO = 'Teleport and Farm 4C Echo'
 ADDITIONAL_TASKS = 'Additional Tasks to Run After Daily Task'
 USE_ECHO_BOX_FOR_DAILY = 'Use Echo Box for Daily Echo'
@@ -94,13 +95,23 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
                 'options': [
                     CHECK_WEEKLY_GARDEN,
                     AUTO_FARM_NIGHTMARE_NEST,
-                    MERGE_ECHO_IF_DISCARDED_OVER_1000,
+                    MERGE_UNLOCKED_ECHOES,
                     TELEPORT_AND_FARM_4C_ECHO,
                 ],
             },
         }
         self.add_exit_after_config()
         self.description = "Login, claim monthly card, farm echo, and claim daily reward"
+
+    def post_init(self):
+        super().post_init()
+        additional_tasks = self.config.get(ADDITIONAL_TASKS)
+        if isinstance(additional_tasks, list) and LEGACY_MERGE_ECHO_OPTION in additional_tasks:
+            migrated = [
+                MERGE_UNLOCKED_ECHOES if item == LEGACY_MERGE_ECHO_OPTION else item
+                for item in additional_tasks
+            ]
+            self.config[ADDITIONAL_TASKS] = list(dict.fromkeys(migrated))
 
     def run(self):
         self.validate_additional_tasks()
@@ -281,7 +292,7 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
         additional_tasks = self.config.get(ADDITIONAL_TASKS) or []
         if CHECK_WEEKLY_GARDEN in additional_tasks:
             self.check_weekly_garden()
-        if MERGE_ECHO_IF_DISCARDED_OVER_1000 in additional_tasks:
+        if MERGE_UNLOCKED_ECHOES in additional_tasks or LEGACY_MERGE_ECHO_OPTION in additional_tasks:
             self.check_discarded_echo()
         if TELEPORT_AND_FARM_4C_ECHO in additional_tasks:
             self.log_info(self.tr('Daily task completed, start teleport to farm 4C echo'), notify=True)
