@@ -2305,3 +2305,9 @@ msgstr "领取版本奖励"
 
 msgid "Check event gifts and collect all mail attachments at the start of each run."
 msgstr "每次开始日常任务时，检查并领取签到等活动赠礼和全部邮件附件。"
+
+msgid "Mouse Lock Mode"
+msgstr "锁定鼠标模式"
+
+msgid "How the cloud game page is allowed to lock the mouse. Real Pointer Lock: let the page lock it, so the platform hides its in-game pointer and camera input is exact; the window must stay in the foreground. Absolute Coordinates: refuse the lock, the pointer always follows the page coordinates and the in-game pointer stays visible. Fake Lock (legacy): report a lock without taking the mouse, which makes the pointer drift."
+msgstr "云游戏页面请求锁定鼠标时的处理方式。真实锁定：允许页面锁定鼠标，平台会隐藏游戏内指针，视角输入精确，窗口需要保持在前台。绝对坐标：拒绝锁定，指针始终跟随页面坐标，游戏内指针仍然可见。伪锁定（旧）：只伪造锁定状态但不接管鼠标，会导致指针漂移。"

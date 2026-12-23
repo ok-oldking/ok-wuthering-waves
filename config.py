@@ -163,10 +163,15 @@ cloud_config_option = ConfigOption('Cloud Game', {
     'Screen Resolution': '1920x1080',
     'Hide System Cursor': True,
     'Middle Click Without Moving': True,
+    'Mouse Lock Mode': 'Real Pointer Lock',
 }, config_type={
     'Screen Resolution': {
         'type': 'drop_down',
         'options': ['1920x1080', '1600x900', '1280x720'],
+    },
+    'Mouse Lock Mode': {
+        'type': 'drop_down',
+        'options': ['Real Pointer Lock', 'Absolute Coordinates', 'Fake Lock (legacy)'],
     },
 }, config_description={
     'Enable Cloud Game': 'Turn off to remove the browser from the device list. Restart OK-WW to apply.',
@@ -174,6 +179,7 @@ cloud_config_option = ConfigOption('Cloud Game', {
     'Screen Resolution': 'Browser viewport size. Restart OK-WW to apply.',
     'Hide System Cursor': 'Hide the pointer over the cloud game until you switch devices or disable this option.',
     'Middle Click Without Moving': 'Keep the pointer in place when centering the camera in cloud games.',
+    'Mouse Lock Mode': 'How the cloud game page is allowed to lock the mouse. Real Pointer Lock: let the page lock it, so the platform hides its in-game pointer and camera input is exact; the window must stay in the foreground. Absolute Coordinates: refuse the lock, the pointer always follows the page coordinates and the in-game pointer stays visible. Fake Lock (legacy): report a lock without taking the mouse, which makes the pointer drift.',
 })
 
 config = {

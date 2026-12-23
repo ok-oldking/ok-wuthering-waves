@@ -2382,3 +2382,9 @@ msgstr "領取版本獎勵"
 
 msgid "Check event gifts and collect all mail attachments at the start of each run."
 msgstr "每次開始日常任務時，檢查並領取簽到等活動贈禮和全部郵件附件。"
+
+msgid "Mouse Lock Mode"
+msgstr "鎖定滑鼠模式"
+
+msgid "How the cloud game page is allowed to lock the mouse. Real Pointer Lock: let the page lock it, so the platform hides its in-game pointer and camera input is exact; the window must stay in the foreground. Absolute Coordinates: refuse the lock, the pointer always follows the page coordinates and the in-game pointer stays visible. Fake Lock (legacy): report a lock without taking the mouse, which makes the pointer drift."
+msgstr "雲端遊戲頁面要求鎖定滑鼠時的處理方式。真實鎖定：允許頁面鎖定滑鼠，平台會隱藏遊戲內指標，視角輸入精確，視窗需要保持在前景。絕對座標：拒絕鎖定，指標始終跟隨頁面座標，遊戲內指標仍然可見。偽鎖定（舊）：只偽造鎖定狀態但不接管滑鼠，會導致指標漂移。"
