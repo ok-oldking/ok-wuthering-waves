@@ -2232,3 +2232,9 @@ msgstr "Reclamar recompensas de versión"
 
 msgid "Check event gifts and collect all mail attachments at the start of each run."
 msgstr "Al iniciar cada tarea diaria, busca regalos de eventos y recoge todos los adjuntos del correo."
+
+msgid "Mouse Lock Mode"
+msgstr "Modo de bloqueo del ratón"
+
+msgid "How the cloud game page is allowed to lock the mouse. Real Pointer Lock: let the page lock it, so the platform hides its in-game pointer and camera input is exact; the window must stay in the foreground. Absolute Coordinates: refuse the lock, the pointer always follows the page coordinates and the in-game pointer stays visible. Fake Lock (legacy): report a lock without taking the mouse, which makes the pointer drift."
+msgstr "Cómo se permite que la página del juego en la nube bloquee el ratón. Bloqueo real: se permite el bloqueo, la plataforma oculta su puntero y la cámara responde con exactitud; la ventana debe permanecer en primer plano. Coordenadas absolutas: se rechaza el bloqueo, el puntero sigue siempre las coordenadas de la página y el puntero del juego sigue visible. Bloqueo falso (heredado): simula el bloqueo sin tomar el ratón, lo que hace que el puntero se desvíe."

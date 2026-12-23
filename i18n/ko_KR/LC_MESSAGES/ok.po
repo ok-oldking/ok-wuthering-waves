@@ -2257,3 +2257,9 @@ msgstr "버전 보상 수령"
 
 msgid "Check event gifts and collect all mail attachments at the start of each run."
 msgstr "매일 임무를 시작할 때마다 출석 등 이벤트 선물을 확인하고 우편 첨부 보상을 모두 받습니다."
+
+msgid "Mouse Lock Mode"
+msgstr "마우스 잠금 모드"
+
+msgid "How the cloud game page is allowed to lock the mouse. Real Pointer Lock: let the page lock it, so the platform hides its in-game pointer and camera input is exact; the window must stay in the foreground. Absolute Coordinates: refuse the lock, the pointer always follows the page coordinates and the in-game pointer stays visible. Fake Lock (legacy): report a lock without taking the mouse, which makes the pointer drift."
+msgstr "클라우드 게임 페이지가 마우스 잠금을 요청할 때의 처리 방식. 실제 잠금: 페이지의 잠금을 허용하여 플랫폼이 게임 내 포인터를 숨기고 시점 입력이 정확해진다. 창이 전면에 있어야 한다. 절대 좌표: 잠금을 거부하여 포인터가 항상 페이지 좌표를 따르고 게임 내 포인터는 계속 보인다. 가짜 잠금(구): 잠금 상태만 위조하고 마우스를 가져오지 않아 포인터가 어긋난다."

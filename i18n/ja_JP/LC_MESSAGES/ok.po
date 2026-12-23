@@ -2254,3 +2254,9 @@ msgstr "バージョン報酬を受け取る"
 
 msgid "Check event gifts and collect all mail attachments at the start of each run."
 msgstr "デイリータスクの開始時に毎回、ログインボーナスなどのイベント報酬を確認し、メールの添付品をすべて受け取ります。"
+
+msgid "Mouse Lock Mode"
+msgstr "マウスロックモード"
+
+msgid "How the cloud game page is allowed to lock the mouse. Real Pointer Lock: let the page lock it, so the platform hides its in-game pointer and camera input is exact; the window must stay in the foreground. Absolute Coordinates: refuse the lock, the pointer always follows the page coordinates and the in-game pointer stays visible. Fake Lock (legacy): report a lock without taking the mouse, which makes the pointer drift."
+msgstr "クラウドゲームのページがマウスロックを要求したときの扱い。リアルロック: ページにロックを許可し、プラットフォームがゲーム内ポインタを隠してカメラ入力が正確になる。ウィンドウは前面に保つ必要がある。絶対座標: ロックを拒否し、ポインタは常にページ座標に従い、ゲーム内ポインタは表示されたままになる。偽ロック（旧）: ロックしたように見せかけてマウスを取得しないため、ポインタがずれる。"
