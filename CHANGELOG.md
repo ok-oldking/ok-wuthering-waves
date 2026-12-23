@@ -2,6 +2,10 @@
 
 Release history starts at v3.0.0.
 
+## v4.0.1 (2026-12-23)
+- When paired with just a healer, Aemeath now stays on the field and attacks whether or not she triggers her Intro Skill.
+- Fixed a crash that could occur when restarting Windows Graphics Capture (WGC).
+
 ## v4.0.0 (2026-12-23)
 - Daily Task now dismisses the free Battle Pass reward popup with Confirm and checks that the Battle Pass page has returned before continuing. The paid track stays locked.
 
