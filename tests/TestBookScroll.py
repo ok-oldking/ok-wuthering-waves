@@ -102,3 +102,55 @@ class TestBookScroll(unittest.TestCase):
         task = self.make_task((1920, 1080), [150])
         self.assertTrue(task.click_on_book_target(5, 21, [4, 5, 5, 7]))
         self.assertAlmostEqual(task.selected[0], 881, delta=3)
+
+    def test_field_boss_scrolls_past_the_first_three_rows_and_checks_the_target(self):
+        task = self.make_task((1920, 1080), [])
+        frame = task.executor.frame
+        frame[:, 1867:1871] = 0
+        frame[214:339, 1867:1871] = 255
+        task.next_frame = lambda: frame
+        buttons = [Box(1800, y - 30, 32, 60) for y in (425, 578, 730, 883)]
+        task.find_feature = Mock(return_value=buttons)
+        selected = []
+
+        def click(target, y=None, **kwargs):
+            if y is None:
+                selected.append(target)
+                return
+            self.assertAlmostEqual(target, .973)
+            self.assertTrue(.54 < y < .60)
+            frame[:, 1867:1871] = 0
+            frame[460:585, 1867:1871] = 255
+
+        task.click = Mock(side_effect=click)
+        self.assertTrue(task.click_on_book_target(11, 25))
+        self.assertEqual(task.click.call_count, 2)
+        self.assertEqual(selected, [buttons[2]])
+
+    def test_field_boss_bottom_row_and_failure_modes(self):
+        for case in ('last', 'missing', 'moving', 'no_thumb'):
+            with self.subTest(case=case):
+                task = self.make_task((1920, 1080), [])
+                frame = task.executor.frame
+                frame[:, 1867:1871] = 0
+                if case != 'no_thumb':
+                    frame[824:950, 1867:1871] = 255
+                task.next_frame = lambda: frame.copy()
+                rows = [Box(1800, y - 30, 32, 60) for y in (294, 447, 600, 753, 906)]
+                task.find_feature = Mock(return_value=rows)
+                if case == 'last':
+                    self.assertTrue(task.click_on_book_target(25, 25))
+                    self.assertEqual(task.selected, [906])
+                    continue
+                if case == 'missing':
+                    task.find_feature.return_value = rows[:-1]
+                    task.click = Mock()
+                if case == 'moving':
+                    task.find_feature.side_effect = [rows, [Box(1800, 866, 32, 60)]]
+                with self.assertRaisesRegex(Exception, 'boss_proceed'):
+                    task.click_on_book_target(25, 25)
+                task.wait_feature.assert_not_called()
+                self.assertFalse(task.selected)
+                if case == 'missing':
+                    for args, _ in task.click.call_args_list:
+                        self.assertIsInstance(args[0], float)

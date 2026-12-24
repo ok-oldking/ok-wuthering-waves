@@ -53,6 +53,7 @@ TEAM_SCREEN_FEATURES = ('team_start_challenge', 'team_close')
 BOOK_SCROLL_X = 0.973
 BOOK_SCROLL_BOTTOM = 0.8806
 BOOK_VISIBLE_ROWS = 4
+FIELD_BOSS_COUNT = 25
 
 
 def _login_window(task):
@@ -1331,6 +1332,48 @@ class BaseWWTask(BaseTask):
         self.draw_boxes(boxes=bar, color="red")
         return bar.y / self.height
 
+    def _field_boss_target(self, serial_number):
+        # F2 4.0.1, normalized to 1080p. Section breaks add ~68px to the
+        # usual 153px pitch. A track click aligns the near edge of the thumb.
+        headers = sum(serial_number >= row for row in (2, 3, 5, 9, 16, 17))
+        row_y = 357 + (serial_number - 1) * 153 + headers * 68
+
+        def locate(frame):
+            if frame is None:
+                return None, None
+            height, width = frame.shape[:2]
+            if abs(width / height - 16 / 9) > .02:
+                return None, None
+            track = cv2.resize(frame[:, :, :3], (1920, 1080))[214:951, 1867:1871]
+            bright = np.flatnonzero(track.min(axis=2).mean(axis=1) > 165)
+            if not 120 <= len(bright) <= 129 or bright[-1] - bright[0] > len(bright) + 3:
+                return None, None
+            # Moving the thumb ~612px scrolls the list ~3555px.
+            expected = row_y - bright[0] * 5.81
+            if 240 <= expected <= 950:
+                buttons = self.find_feature('boss_proceed', box=self.box_of_screen(.9113, .217, .9613, .881),
+                                            threshold=.8, frame=frame)
+                matches = [b for b in buttons if abs((b.y + b.height / 2) * 1080 / height - expected) < 53]
+                if len(matches) == 1:
+                    return matches[0], None
+                if len(matches) > 1:
+                    return None, None
+            edge = bright[-1] if expected > 590 else bright[0]
+            return None, float(np.clip(214 + edge + (expected - 590) / 5.81, 216, 950))
+
+        frame = self.frame
+        button, destination = locate(frame)
+        if destination is not None:
+            self.click(BOOK_SCROLL_X, destination / 1080, move=True, after_sleep=.5)
+            frame = self.frame
+            button, _ = locate(frame)
+        if button is not None:
+            fresh = self.next_frame()
+            confirmed, _ = locate(fresh)
+            if confirmed is not None and frame.shape == fresh.shape and abs(button.y - confirmed.y) <= 3:
+                return confirmed
+        raise Exception(self.tr("can't find boss_proceed after scroll"))
+
     def _book_proceed_buttons(self, frame=None):
         buttons = self.find_feature('boss_proceed', box=self.box_of_screen(0.9113, 0.229, 0.9613, 0.861),
                                     threshold=0.8, frame=frame)
@@ -1399,7 +1442,9 @@ class BaseWWTask(BaseTask):
         item_h = (BOOK_SCROLL_BOTTOM - bar_top - headers * header_h) / total_number
         scroll_y = min(bar_top + item_h * serial_number + cross * header_h, BOOK_SCROLL_BOTTOM)
         target = None
-        if serial_number <= BOOK_VISIBLE_ROWS:
+        if structure is None and total_number == FIELD_BOSS_COUNT:
+            target = self._field_boss_target(serial_number)
+        elif serial_number <= BOOK_VISIBLE_ROWS:
             buttons = self._book_proceed_buttons()
             if serial_number <= len(buttons):
                 target = buttons[serial_number - 1]

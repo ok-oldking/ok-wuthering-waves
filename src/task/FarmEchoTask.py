@@ -6,7 +6,7 @@ import numpy as np
 
 from ok import Logger, TaskDisabledException, WaitFailedException, color_range_to_bound
 from src.task.BaseCombatTask import BaseCombatTask, CharDeadException, CharRevivedException, white_color
-from src.task.BaseWWTask import RECHALLENGE_TEXT
+from src.task.BaseWWTask import FIELD_BOSS_COUNT, RECHALLENGE_TEXT
 from src.task.WWOneTimeTask import WWOneTimeTask
 from ok import find_boxes_by_name
 from src.task.task_icons import task_icon
@@ -70,7 +70,7 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
         self.config_type['Boss'] = {'type': "drop_down", 'options': self.boss_list}
         self.combat_end_condition = self.find_echos
         self.total_weekly_number = 9
-        self.total_boss_number = 20
+        self.total_boss_number = FIELD_BOSS_COUNT
         # F2 Nightmare Purification list: nightmare nests, then special nightmares
         self.nightmare_structure = [5, 10]
         self.add_exit_after_config()
