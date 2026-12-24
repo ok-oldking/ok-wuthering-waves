@@ -1,5 +1,8 @@
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, call, patch
+
+import numpy as np
 
 from ok import og
 
@@ -14,7 +17,8 @@ from src.task.DailyTask import (
     DailyTask,
 )
 from src.task.FarmEchoTask import FarmEchoTask
-from src.task.MergeEchoTask import FULL_BATCH_PATTERN, MergeEchoTask
+from src.task.MergeEchoTask import FULL_BATCH_PATTERN, MANUAL_STANDARD_FUSION, MergeEchoTask
+from src.task import standard_fusion as fusion
 from src.task.NightmareNestTask import NightmareNestTask
 from src.task.TacetTask import TacetTask
 from src.task.WWOneTimeTask import WWOneTimeTask
@@ -42,6 +46,7 @@ class TestMergeEchoTask(unittest.TestCase):
 
     def setUp(self):
         self.task = MergeEchoTask.__new__(MergeEchoTask)
+        self.task.config = {}
         self.task.tr = str
         self.task.key_config = {"Bag Key": "v"}
         self.task.ensure_main = Mock()
@@ -377,6 +382,164 @@ class TestDailyMergeEchoTask(unittest.TestCase):
             daily_task.run()
 
         daily_task.ensure_main.assert_not_called()
+
+
+class TestStandardFusion(unittest.TestCase):
+    def setUp(self):
+        self.task = Mock()
+        self.task.frame = np.full((180, 320, 3), 245, dtype=np.uint8)
+        self.task.wait_until.side_effect = lambda check, **kwargs: check()
+
+    def test_manual_mode_uses_data_bank_only_when_enabled(self):
+        class Chinese(MergeEchoTask):
+            game_lang = 'zh_CN'
+
+        task = Chinese.__new__(Chinese)
+        task.notify_if_not_enough = True
+        task.config = {MANUAL_STANDARD_FUSION: True}
+        with patch.object(fusion.StandardFusion, 'run') as standard:
+            task.run()
+            standard.assert_called_once_with(task)
+
+    def test_daily_keeps_bag_threshold(self):
+        task = MergeEchoTask.__new__(MergeEchoTask)
+        task.config = {MANUAL_STANDARD_FUSION: True}
+        task.notify_if_not_enough = False
+        task.ensure_main = Mock()
+        task.send_key = Mock()
+        task.key_config = {}
+        task.wait_until = Mock(return_value=True)
+        task.sleep = Mock()
+        task.has_discard_merge_dialog = Mock(return_value=False)
+        task.run()
+        task.send_key.assert_called_once_with('b')
+
+    def test_cross_check_batch_count(self):
+        for qty, times, valid in ((4, 0, True), (5, 1, True), (35, 7, True), (99, 19, True),
+                                  (100, 20, True), (35, 8, False), (101, 20, False)):
+            with self.subTest(qty=qty, times=times):
+                self.task.ocr.return_value = self.boxes(f'材料（{qty}/100）', f'融合次数：{times}', '标准融合')
+                result = fusion.state(self.task)
+                self.assertEqual(result[:2] if result else None, (qty, times) if valid else None)
+
+    @staticmethod
+    def boxes(*names):
+        return [SimpleNamespace(name=name) for name in names]
+
+    def batch(self, qty, visible=True):
+        button = object()
+        panel = (qty, qty // 5, button)
+        self.task.ocr.return_value = self.boxes('已弃置优先', '全选')
+        with patch.object(fusion, 'state', side_effect=[(0, 0, button), panel, panel]), \
+                patch.object(fusion, 'visible_discarded', return_value=visible), \
+                patch.object(fusion, 'finish_batch', return_value=(0, 0, button)):
+            return fusion.StandardFusion.batch(self.task)
+
+    def test_tail_batch_submits_once_and_checks_again(self):
+        self.assertTrue(self.batch(35))
+        self.task.click.assert_called_once()
+
+    def test_continue_after_short_batch_and_stay_on_fusion_page(self):
+        button = object()
+
+        def panel(qty):
+            return qty, qty // 5, button
+
+        # Three reads per batch: before selection, after selection, before submit.
+        # The last batch gets a fresh read instead of submitting.
+        pages = [panel(n) for qty in (100, 46, 10, 2) for n in (0, qty, qty)]
+        self.task.ocr.return_value = self.boxes('已弃置优先', '全选')
+        with patch.object(fusion, 'navigate'), patch.object(fusion, 'state', side_effect=pages), \
+                patch.object(fusion, 'visible_discarded', return_value=True), \
+                patch.object(fusion, 'finish_batch', return_value=panel(0)) as finish:
+            fusion.StandardFusion.run(self.task)
+        self.assertEqual(4, self.task.click_relative.call_count)
+        self.assertEqual(3, self.task.click.call_count)
+        self.assertEqual(3, finish.call_count)
+        self.task.ensure_main.assert_not_called()
+        self.task.send_key.assert_not_called()
+
+    def test_clear_remainder_and_reselect(self):
+        self.task.ocr.return_value = self.boxes('已弃置优先', '全选')
+        with patch.object(fusion, 'state', side_effect=[(0, 0, None), (0, 0, None), (11, 2, None)]):
+            self.assertEqual((11, 2), fusion.select_materials(self.task, (1, 0, None))[:2])
+        self.assertEqual(2, self.task.click_relative.call_count)
+
+    def test_empty_after_retry_does_not_loop(self):
+        self.task.ocr.return_value = self.boxes('已弃置优先', '全选')
+        with patch.object(fusion, 'state', return_value=(0, 0, None)):
+            self.assertFalse(fusion.StandardFusion.batch(self.task))
+        self.assertEqual(2, self.task.click_relative.call_count)
+        self.task.click.assert_not_called()
+
+    def test_delayed_material_count(self):
+        self.task.ocr.return_value = self.boxes('已弃置优先', '全选')
+        with patch.object(fusion, 'state', side_effect=[(2, 0, None), (8, 1, None)]):
+            self.assertEqual((8, 1), fusion.select_materials(self.task, (0, 0, None))[:2])
+        self.task.click_relative.assert_called_once()
+
+    def test_full_batch_requests_next_page(self):
+        self.assertTrue(self.batch(100))
+        self.task.click.assert_called_once()
+
+    def test_below_five_never_submits(self):
+        self.assertFalse(self.batch(4))
+        self.task.click.assert_not_called()
+
+    def test_unverified_discard_marks_stop_submission(self):
+        with self.assertRaises(RuntimeError):
+            self.batch(35, visible=False)
+        self.task.click.assert_not_called()
+
+    def test_missing_confirmation_never_clicks(self):
+        self.task.ocr.return_value = self.boxes('是否消耗材料')
+        with self.assertRaises(RuntimeError):
+            fusion.finish_batch(self.task)
+        self.task.click.assert_not_called()
+        self.task.click_relative.assert_not_called()
+
+    def test_disappearing_button_stops_without_clicking(self):
+        with patch.object(fusion, 'after_submit', side_effect=[object(), None, None]):
+            with self.assertRaises(RuntimeError):
+                fusion.finish_batch(self.task)
+        self.task.click.assert_not_called()
+
+    def test_confirmation_requires_light_panel_and_unique_button(self):
+        self.task.ocr.return_value = self.boxes('确认', '确认')
+        self.assertIsNone(fusion.after_submit(self.task))
+        self.task.frame.fill(0)
+        self.task.ocr.return_value = self.boxes('确认')
+        self.assertIsNone(fusion.after_submit(self.task))
+
+    def test_repeated_confirmation_is_bounded(self):
+        self.task.ocr.return_value = self.boxes('确认')
+        with self.assertRaisesRegex(RuntimeError, '反复出现'):
+            fusion.finish_batch(self.task)
+        self.assertEqual(4, self.task.click.call_count)
+        self.task.click_relative.assert_not_called()
+
+    def test_consecutive_prompts_ignore_body_and_result_then_escape(self):
+        right = self.boxes('确认')
+
+        def read(*area):
+            if area == fusion.RESULT_AREA:
+                return self.boxes('获得声骸') if self.task.click.call_count == 2 else []
+            self.assertEqual(fusion.CONFIRM_AREA, area)
+            return right
+
+        self.task.ocr.side_effect = read
+        with patch.object(fusion, 'state', side_effect=[None, (0, 0, object())]):
+            self.assertEqual(fusion.finish_batch(self.task)[:2], (0, 0))
+        self.assertEqual([call(right[0], after_sleep=.8)] * 2, self.task.click.call_args_list)
+        self.task.send_key.assert_called_once_with('esc', after_sleep=1)
+
+    def test_result_without_dialog(self):
+        self.task.ocr.return_value = self.boxes('获得声骸')
+        with patch.object(fusion, 'state', return_value=(0, 0, object())):
+            fusion.finish_batch(self.task)
+        self.task.click.assert_not_called()
+        self.task.click_relative.assert_called_once()
+        self.task.send_key.assert_not_called()
 
 
 if __name__ == "__main__":

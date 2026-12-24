@@ -3,6 +3,9 @@ import re
 from src.Labels import Labels
 from src.task.BaseWWTask import BaseWWTask
 from src.task.task_icons import task_icon
+from src.task.standard_fusion import StandardFusion
+
+MANUAL_STANDARD_FUSION = "手动标准融合（简中，已锁定所有要保留的声骸）"
 
 FULL_BATCH_PATTERN = re.compile(r"100\s*/\s*100")
 
@@ -20,8 +23,19 @@ class MergeEchoTask(BaseWWTask):
             "Merge discarded Echoes in full batches of 100."
         )
         self.notify_if_not_enough = True
+        self.default_config[MANUAL_STANDARD_FUSION] = False
+        self.config_description[MANUAL_STANDARD_FUSION] = (
+            "仅手动运行。通过数据坞连续标准融合，全选后不足 5 件时停在融合页。"
+            "提交后自动点击弹窗中的确认按钮，不核对提示正文。"
+            "已弃置优先是排序，可能消耗未锁定且未弃置的声骸。请先锁定要保留的声骸。"
+        )
 
     def run(self):
+        # DailyTask suppresses this notification and keeps its existing bag threshold.
+        if self.notify_if_not_enough and self.config.get(MANUAL_STANDARD_FUSION, False):
+            if self.game_lang != 'zh_CN':
+                raise RuntimeError('Standard fusion requires a Simplified Chinese game client')
+            return StandardFusion.run(self)
         self.ensure_main()
         hotkey = self.key_config.get("Bag Key", "b")
         self.send_key(hotkey)
