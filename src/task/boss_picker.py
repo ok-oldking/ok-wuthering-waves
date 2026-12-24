@@ -5,8 +5,10 @@ from pathlib import Path
 import cv2
 import numpy as np
 from ok import Config
+from ok.feature.FeatureSet import read_feature_crops
+from src.Labels import Labels
 
-DATA = Path(__file__).resolve().parents[2] / 'assets' / 'boss_picker'
+TEMPLATES = Path(__file__).resolve().parents[2] / 'assets' / 'templates'
 CUSTOM = Path(Config.config_folder) / 'boss_picker'
 WEEKLY, FIELD = 'Weekly Challenge', 'Boss Challenge'
 KEYS = {WEEKLY: 'Which Weekly Boss to Teleport', FIELD: 'Which Boss Challenge to Teleport'}
@@ -27,21 +29,22 @@ PROFILES = {'芬莱克': 'Fenrico', '无铭探索者': 'Nameless Explorer', '海
             '无归的谬误': 'Fallacy of No Return'}
 
 
-@lru_cache(maxsize=8)
-def asset(name):
-    image = cv2.imdecode(np.frombuffer((DATA / (name+'.png')).read_bytes(), np.uint8), 1)
-    if image is None:
-        raise RuntimeError('本地识别图片损坏，请检查图鉴文件')
-    return image
+@lru_cache(maxsize=3)
+def _templates(names):
+    features, *_ = read_feature_crops(TEMPLATES, adjust=False, target_category_name=names)
+    missing = [name for name in names if name not in features]
+    if missing:
+        raise RuntimeError(f'缺少 F2 图鉴模板 {missing[0]}，请检查图鉴文件')
+    return tuple(features[name].mat for name in names)
 
 
 def catalog(mode):
-    strip = asset('boss_rows')
-    if strip.shape != (37*112, 448, 3):
+    group = 'weekly' if mode == WEEKLY else 'field'
+    labels = tuple(f'boss_picker_{group}_{i:02}' for i in range(1, len(NAMES[mode]) + 1))
+    samples = _templates(labels)
+    if any(sample.shape != (112, 448, 3) for sample in samples):
         raise RuntimeError('Boss 图鉴尺寸异常，请检查图鉴文件')
-    start = 0 if mode == WEEKLY else 12
-    entries = {i+1: (name, strip[(start+i)*112:(start+i+1)*112])
-               for i, name in enumerate(NAMES[mode])}
+    entries = dict(enumerate(zip(NAMES[mode], samples), start=1))
     for path in sorted(CUSTOM.glob(('weekly' if mode == WEEKLY else 'field') + '_*.png')):
         parts = path.stem.split('_', 2)
         if len(parts) == 3 and parts[1].isdigit() and int(parts[1]) >= 1000:
@@ -217,10 +220,10 @@ def import_rows(path):
     else:
         raise ValueError('请选择 16:9 游戏窗口完整截图')
     image = normal(frame)
-    template = asset('proceed')
+    template, = _templates((Labels.boss_proceed.value,))
     values = cv2.matchTemplate(image[225:935,1798:1853],template,cv2.TM_CCOEFF_NORMED)
     ys,_ = np.where((values > .80) & (values == cv2.dilate(values,np.ones((25,25),np.uint8))))
-    return [image[y-56:y+56,750:1198].copy() for y in (ys+255) if 265 <= y <= 905]
+    return [image[y-56:y+56,750:1198].copy() for y in (ys + 225 + template.shape[0] // 2) if 265 <= y <= 905]
 
 
 def add_entry(mode, name, sample):

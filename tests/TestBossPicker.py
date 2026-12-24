@@ -29,6 +29,26 @@ class TestBossPicker(unittest.TestCase):
                 self.assertEqual(icon[-1, -1, 3], 0)
                 self.assertGreater(np.mean(icon[:, :, 3] == 255), .25)
 
+    def test_missing_template_stops_instead_of_shifting_the_catalog(self):
+        picker._templates.cache_clear()
+        with patch.object(picker, 'read_feature_crops', return_value=({}, {}, None, False, set())):
+            with self.assertRaisesRegex(RuntimeError, 'boss_picker_weekly_01'):
+                picker.catalog(picker.WEEKLY)
+
+    def test_import_uses_the_existing_book_button(self):
+        button, = picker._templates((picker.Labels.boss_proceed.value,))
+        frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+        sample = picker.catalog(picker.WEEKLY)[4][1]
+        frame[444:556, 750:1198] = sample
+        height, width = button.shape[:2]
+        top = 500 - height // 2
+        frame[top:top+height, 1800:1800+width] = button
+        path = picker.CUSTOM / 'book.png'
+        path.write_bytes(picker.cv2.imencode('.png', frame)[1].tobytes())
+        rows = picker.import_rows(path)
+        self.assertEqual(len(rows), 1)
+        self.assertTrue(np.array_equal(rows[0], sample))
+
     def test_legacy_serial_does_not_enable_a_profile(self):
         config = {'Teleport to Boss': picker.FIELD, picker.KEYS[picker.FIELD]: 11}
         self.assertIsNone(picker.selected(config))
