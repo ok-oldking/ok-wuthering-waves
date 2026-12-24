@@ -18,6 +18,22 @@ class RealmRestartError(WaitFailedException):
     """An unverified restart must bypass generic dialog and teleport recovery."""
 
 
+def _cloud_auto_restart_enabled(task) -> bool:
+    """云鸣潮 + 传送进本时才自动重启浏览器续刷。
+
+    传送关掉（自己走进副本）时，重启浏览器会退回大世界还得手动跑图进本，不如沿用
+    原来的「领奖/月卡/断线」轻量重试；本地客户端也不做重启。任务子类或测试替身
+    没有这两个能力时按不启用处理。
+    """
+    try:
+        teleport = getattr(task, 'teleport_to_boss_enabled', None)
+        is_browser = getattr(task, 'is_browser', None)
+        return bool(teleport and teleport() and is_browser and is_browser())
+    except Exception as error:  # 设备尚未就绪时取不到，按不启用处理
+        logger.debug(f'farm 4c cloud restart check failed: {error}')
+        return False
+
+
 class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
     owns_switch_healer_config = True
 
@@ -128,6 +144,19 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
         return True
 
     def run(self, retries=3):
+        """刷 4C 入口。
+
+        云鸣潮且开了传送时，异常交给 src.cloud_restart：重启浏览器、重新进入大世界，
+        再按配置传送回首领继续刷，而不是一次识别超时就停掉任务。
+        """
+        if _cloud_auto_restart_enabled(self):
+            from src.cloud_restart import run_with_cloud_restart
+            self.log_info('cloud game: on error the browser will restart and teleport back to the boss')
+            return run_with_cloud_restart(self, lambda: self.farm_once(retries),
+                                          name=getattr(self, 'name', None))
+        return self.farm_once(retries)
+
+    def farm_once(self, retries=3):
         # 一条龙经 run_task_by_class 调用时执行器不会设置 start_time, 每小时声骸数会按 1970 年起算而恒为 0;
         # 领奖/月卡重试会再次进入 run, 已有计数时不重新计时
         if not self.info.get('Echo Count'):
@@ -143,11 +172,12 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
         except Exception as e:
             logger.error('farm 4c error, try handle monthly card', e)
             # 有上限: 认不出的双按钮弹窗会被当成领奖弹窗关掉, 重进后又弹, 无限循环 (#1649)
+            # 重跑 farm_once 而不是 run: 云游戏自动重启由外层恢复链统一计次，否则
+            # 两层各自计数、重启次数会相乘。
             if retries > 0 and (self.handle_claim_button() or self.handle_monthly_card()
                                 or self.handle_cloud_disconnect()):
-                self.run(retries - 1)
-            else:
-                raise
+                return self.farm_once(retries - 1)
+            raise
 
     def do_run(self, max_recovery_retries=3):
         count = 0
