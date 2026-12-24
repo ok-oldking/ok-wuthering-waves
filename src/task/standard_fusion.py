@@ -5,7 +5,10 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-DATA = Path(__file__).resolve().parents[2] / 'assets' / 'echo_fusion'
+from ok.feature.FeatureSet import read_feature_crops
+from src.Labels import Labels
+
+TEMPLATES = Path(__file__).resolve().parents[2] / 'assets' / 'templates'
 PANEL = (.655, .778, .92, .983)
 LEFT = (.01, .873, .34, .985)
 
@@ -32,11 +35,15 @@ def visible_discarded(frame):
     # Check the red discard badge next to each fully visible selected stack.
     if frame is None or abs(frame.shape[1] / frame.shape[0] - 16 / 9) > .02:
         return False
-    image = cv2.resize(frame[:, :, :3], (1920, 1080))[:963, :1125]
-    minus, badge = [cv2.imdecode(np.frombuffer((DATA / f'{name}.png').read_bytes(), np.uint8), 1)
-                    for name in ('minus', 'discard')]
-    if minus is None or badge is None:
+    # Preserve the small red badge when scaling up a low-resolution frame.
+    interpolation = cv2.INTER_CUBIC if frame.shape[1] < 1920 else cv2.INTER_LINEAR
+    image = cv2.resize(frame[:, :, :3], (1920, 1080), interpolation=interpolation)[:963, :1125]
+    # Load by label so re-exporting from a different position still works.
+    names = (Labels.echo_fusion_minus.value, Labels.echo_fusion_discard.value)
+    features, *_ = read_feature_crops(TEMPLATES, adjust=False, target_category_name=names)
+    if not all(name in features for name in names):
         return False
+    minus, badge = (features[name].mat for name in names)
     scores = cv2.matchTemplate(image, minus, cv2.TM_CCOEFF_NORMED)
     y, x = np.where((scores > .78) & (scores == cv2.dilate(scores, np.ones((15, 15), np.uint8))))
     seen = 0

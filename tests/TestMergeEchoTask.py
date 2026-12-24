@@ -2,6 +2,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, call, patch
 
+import cv2
 import numpy as np
 
 from ok import og
@@ -389,6 +390,32 @@ class TestStandardFusion(unittest.TestCase):
         self.task = Mock()
         self.task.frame = np.full((180, 320, 3), 245, dtype=np.uint8)
         self.task.wait_until.side_effect = lambda check, **kwargs: check()
+
+    def test_visible_discarded_requires_badge_for_each_visible_selection(self):
+        names = (Labels.echo_fusion_minus.value, Labels.echo_fusion_discard.value)
+        features, *_ = fusion.read_feature_crops(fusion.TEMPLATES, adjust=False, target_category_name=names)
+        minus, badge = (features[name].mat for name in names)
+        frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+        self.assertFalse(fusion.visible_discarded(frame))
+
+        def place(tile, x, y):
+            h, w = tile.shape[:2]
+            frame[y:y+h, x:x+w] = tile
+
+        place(minus, 147, 72)
+        place(badge, 149, 134)
+        self.assertTrue(fusion.visible_discarded(frame))
+        place(minus, 347, 72)
+        self.assertFalse(fusion.visible_discarded(frame))
+        self.assertFalse(fusion.visible_discarded(cv2.resize(frame, (1280, 720))))
+        place(badge, 349, 134)
+        self.assertTrue(fusion.visible_discarded(frame))
+        self.assertTrue(fusion.visible_discarded(cv2.resize(frame, (1280, 720))))
+
+    def test_missing_fusion_templates_prevent_submission(self):
+        frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+        with patch.object(fusion, 'read_feature_crops', return_value=({}, {}, None, False, set())):
+            self.assertFalse(fusion.visible_discarded(frame))
 
     def test_manual_mode_uses_data_bank_only_when_enabled(self):
         class Chinese(MergeEchoTask):

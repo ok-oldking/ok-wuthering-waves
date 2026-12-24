@@ -2405,6 +2405,12 @@
       "file_name": "anna-eclipse.png",
       "width": 1920,
       "height": 1080
+    },
+    {
+      "id": 316,
+      "file_name": "echo-fusion-selected.png",
+      "width": 1920,
+      "height": 1080
     }
   ],
   "annotations": [
@@ -6884,6 +6890,32 @@
       ],
       "area": 2068.0,
       "iscrowd": 0
+    },
+    {
+      "id": 194,
+      "image_id": 316,
+      "category_id": 161,
+      "bbox": [
+        147,
+        72,
+        30,
+        30
+      ],
+      "area": 900,
+      "iscrowd": 0
+    },
+    {
+      "id": 195,
+      "image_id": 316,
+      "category_id": 192,
+      "bbox": [
+        149,
+        134,
+        17,
+        17
+      ],
+      "area": 289,
+      "iscrowd": 0
     }
   ],
   "categories": [
@@ -8470,6 +8502,16 @@
     {
       "id": 319,
       "name": "anna_eclipse",
+      "supercategory": ""
+    },
+    {
+      "id": 161,
+      "name": "echo_fusion_minus",
+      "supercategory": ""
+    },
+    {
+      "id": 192,
+      "name": "echo_fusion_discard",
       "supercategory": ""
     }
   ]
