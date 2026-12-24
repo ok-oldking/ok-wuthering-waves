@@ -6,12 +6,13 @@ import numpy as np
 
 from ok import Logger, TaskDisabledException, WaitFailedException, color_range_to_bound
 from src.task.BaseCombatTask import BaseCombatTask, CharDeadException, CharRevivedException, white_color
-from src.task.BaseWWTask import RECHALLENGE_TEXT
+from src.task.BaseWWTask import RECHALLENGE_TEXT, TEAM_SCREEN_FEATURES
 from src.task.WWOneTimeTask import WWOneTimeTask
 from ok import find_boxes_by_name
 from src.task.task_icons import task_icon
 
 logger = Logger.get_logger(__name__)
+DIRECT_REALM = object()
 
 
 class RealmRestartError(WaitFailedException):
@@ -321,6 +322,51 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
         self.init_parameters()
         self.log_info(self.tr('teleport_to_boss prepared as {walk_result}').format(walk_result=walk_result))
 
+    def _early_travel_confirm(self):
+        if not self.find_one('claim_cancel_button_hcenter_vcenter'):
+            return None
+        message = ''.join(b.name for b in self.ocr(0.286, 0.438, 0.714, 0.527))
+        if re.sub(r'[\s,，?？]', '', message) != '提前到达目标位置可能影响剧情体验是否确认前往':
+            return None
+        left = self.ocr(0.23, 0.59, 0.45, 0.67)
+        right = self.ocr(0.55, 0.59, 0.77, 0.67)
+        if len(left) == len(right) == 1 and left[0].name.strip() == '取消' and right[0].name.strip() == '确认':
+            return right[0]
+
+    def _wait_book_destination(self, serial_number, structure):
+        mode = self.config.get('Teleport to Boss')
+        if structure or serial_number != 1 or mode not in ('Weekly Challenge', 'Boss Challenge'):
+            return super()._wait_book_destination(serial_number, structure)
+
+        # The first Boss Challenge can load straight into the arena,
+        # skipping both the map and the team selection screen.
+        direct = mode == 'Boss Challenge'
+        features = ['fast_travel_custom', 'gray_teleport', 'remove_custom', *TEAM_SCREEN_FEATURES]
+
+        def destination(check_story):
+            if check_story and self._early_travel_confirm():
+                return 'story'
+            feature = self.find_one(features)
+            if feature:
+                return feature.name
+            if direct and self.in_team()[0] and self.in_realm():
+                return DIRECT_REALM
+
+        def wait(check_story):
+            return self.wait_until(lambda: destination(check_story), time_out=120 if direct else 10,
+                                   settle_time=0.5, raise_if_not_found=True)
+
+        state = wait(check_story=True)
+        if state == 'story':
+            self.next_frame()
+            button = self._early_travel_confirm()
+            if button:
+                self.click(button, after_sleep=0.6)
+            state = wait(check_story=False)
+        if state is DIRECT_REALM:
+            return DIRECT_REALM
+        return state in TEAM_SCREEN_FEATURES
+
     def teleport_to_configured_boss(self):
         teleport_to_boss = self.config.get('Teleport to Boss', 'No')
         self.ensure_main(time_out=180)
@@ -347,6 +393,8 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
         # special nightmares are listed after the nightmare nests
         book_serial = serial_number + sum(structure[:-1]) if structure else serial_number
         is_team = self.click_on_book_target(book_serial, total_number, structure)
+        if is_team is DIRECT_REALM:
+            return True
         if is_team:
             if teleport_to_boss == 'Weekly Challenge':
                 self.click_configured_boss_level()
