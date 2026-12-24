@@ -66,8 +66,16 @@ class ForgeryTask(DomainTask):
         self.info_set('Teleport to Forgery Challenge', serial_number - 1)
         if serial_number > self.total_number:
             raise IndexError(self.tr('Index out of range, max is {total_number}').format(total_number=self.total_number))
-        self.click_on_book_target(serial_number, self.total_number, self.structure)
-        self.click(0.891, 0.910, after_sleep=1)
+        if not self.click_on_book_target(serial_number, self.total_number, self.structure):
+            # gray_teleport also appears on usable maps. Only read a red warning above the button.
+            if self.game_lang in ('zh_CN', 'zh_TW') and self.find_one('gray_teleport'):
+                warning = self.box_of_screen(0.67, 0.833, 0.985, 0.895)
+                if self.calculate_color_percentage(travel_warning_color, warning) > 0.2:
+                    lines = self.ocr(box=warning, threshold=0.9)
+                    notice = ''.join(''.join(line.name.split()) for line in lines)
+                    if '附近信标无法快速到达' in notice or '附近信標無法快速到達' in notice:
+                        raise RuntimeError(self.tr('No fast travel to this beacon. Select another Forgery Challenge.'))
+            self.click(0.891, 0.910, after_sleep=1)
         self.click_team_challenge()
         self.wait_in_team_and_world(time_out=self.teleport_timeout)
 
@@ -88,6 +96,8 @@ class ForgeryTask(DomainTask):
             self.material_mat = cv2.resize(mat_box.crop_frame(self.frame), None,
                                            fx=1.1, fy=1.1, interpolation=cv2.INTER_LINEAR)
 
+
+travel_warning_color = {'r': (155, 255), 'g': (25, 135), 'b': (25, 135)}
 
 material_box_color = {
     'r': (45, 75),  # Red range
