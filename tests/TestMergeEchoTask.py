@@ -1,3 +1,4 @@
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, call, patch
 
@@ -14,7 +15,8 @@ from src.task.DailyTask import (
     DailyTask,
 )
 from src.task.FarmEchoTask import FarmEchoTask
-from src.task.MergeEchoTask import FULL_BATCH_PATTERN, MergeEchoTask
+from src.task.MergeEchoTask import FULL_BATCH_PATTERN, MANUAL_STANDARD_FUSION, MergeEchoTask
+from src.task import standard_fusion as fusion
 from src.task.NightmareNestTask import NightmareNestTask
 from src.task.TacetTask import TacetTask
 from src.task.WWOneTimeTask import WWOneTimeTask
@@ -42,6 +44,7 @@ class TestMergeEchoTask(unittest.TestCase):
 
     def setUp(self):
         self.task = MergeEchoTask.__new__(MergeEchoTask)
+        self.task.config = {}
         self.task.tr = str
         self.task.key_config = {"Bag Key": "v"}
         self.task.ensure_main = Mock()
@@ -377,6 +380,104 @@ class TestDailyMergeEchoTask(unittest.TestCase):
             daily_task.run()
 
         daily_task.ensure_main.assert_not_called()
+
+
+class TestStandardFusion(unittest.TestCase):
+    def setUp(self):
+        self.task = Mock()
+        self.task.wait_until.side_effect = lambda check, **kwargs: check()
+
+    def test_manual_mode_uses_data_bank_only_when_enabled(self):
+        class Chinese(MergeEchoTask):
+            game_lang = 'zh_CN'
+
+        task = Chinese.__new__(Chinese)
+        task.notify_if_not_enough = True
+        task.config = {MANUAL_STANDARD_FUSION: True}
+        with patch.object(fusion.StandardFusion, 'run') as standard:
+            task.run()
+            standard.assert_called_once_with(task)
+
+    def test_daily_keeps_bag_threshold(self):
+        task = MergeEchoTask.__new__(MergeEchoTask)
+        task.config = {MANUAL_STANDARD_FUSION: True}
+        task.notify_if_not_enough = False
+        task.ensure_main = Mock()
+        task.send_key = Mock()
+        task.key_config = {}
+        task.wait_until = Mock(return_value=True)
+        task.sleep = Mock()
+        task.has_discard_merge_dialog = Mock(return_value=False)
+        task.run()
+        task.send_key.assert_called_once_with('b')
+
+    def test_cross_check_batch_count(self):
+        for qty, times, valid in ((4, 0, True), (5, 1, True), (35, 7, True), (99, 19, True),
+                                  (100, 20, True), (35, 8, False), (101, 20, False)):
+            with self.subTest(qty=qty, times=times):
+                self.task.ocr.return_value = self.boxes(f'材料（{qty}/100）', f'融合次数：{times}', '标准融合')
+                result = fusion.state(self.task)
+                self.assertEqual(result[:2] if result else None, (qty, times) if valid else None)
+
+    @staticmethod
+    def boxes(*names):
+        return [SimpleNamespace(name=name) for name in names]
+
+    def batch(self, qty, visible=True):
+        button = object()
+        panel = (qty, qty // 5, button)
+        self.task.ocr.return_value = self.boxes('已弃置优先', '全选')
+        with patch.object(fusion, 'state', side_effect=[(0, 0, button), panel, panel]), \
+                patch.object(fusion, 'visible_discarded', return_value=visible), \
+                patch.object(fusion, 'finish_batch', return_value=(0, 0, button)):
+            return fusion.StandardFusion.batch(self.task)
+
+    def test_tail_batch_submits_once(self):
+        self.assertFalse(self.batch(35))
+        self.task.click.assert_called_once()
+
+    def test_full_batch_requests_next_page(self):
+        self.assertTrue(self.batch(100))
+        self.task.click.assert_called_once()
+
+    def test_below_five_never_submits(self):
+        self.assertFalse(self.batch(4))
+        self.task.click.assert_not_called()
+
+    def test_unverified_discard_marks_stop_submission(self):
+        with self.assertRaises(RuntimeError):
+            self.batch(35, visible=False)
+        self.task.click.assert_not_called()
+
+    def test_unknown_dialog_never_clicks(self):
+        self.task.ocr.return_value = self.boxes('是否消耗材料')
+        with self.assertRaises(RuntimeError):
+            fusion.finish_batch(self.task)
+        self.task.click.assert_not_called()
+        self.task.click_relative.assert_not_called()
+
+    def test_changed_quality_prompt_stops(self):
+        with patch.object(fusion, 'after_submit', side_effect=[object(), None]):
+            with self.assertRaises(RuntimeError):
+                fusion.finish_batch(self.task)
+        self.task.click.assert_not_called()
+
+    def test_exact_quality_prompt_and_result_then_escape(self):
+        right = self.boxes('确认')
+        self.task.ocr.side_effect = [[], self.boxes(fusion.QUALITY), right, self.boxes('取消')] * 2 + [
+            self.boxes('获得声骸')] * 3
+        with patch.object(fusion, 'state', side_effect=[None, (0, 0, object())]):
+            self.assertEqual(fusion.finish_batch(self.task)[:2], (0, 0))
+        self.task.click.assert_called_once_with(right[0], after_sleep=.5)
+        self.task.send_key.assert_called_once_with('esc', after_sleep=1)
+
+    def test_result_without_dialog(self):
+        self.task.ocr.return_value = self.boxes('获得声骸')
+        with patch.object(fusion, 'state', return_value=(0, 0, object())):
+            fusion.finish_batch(self.task)
+        self.task.click.assert_not_called()
+        self.task.click_relative.assert_called_once()
+        self.task.send_key.assert_not_called()
 
 
 if __name__ == "__main__":
