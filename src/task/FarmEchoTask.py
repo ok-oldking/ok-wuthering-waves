@@ -215,7 +215,7 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
                         dropped = self.run_in_circle_to_find_echo(circle_count=2)
                         logger.info(f'farm echo walk_circle_find_echo {dropped}')
                     else:
-                        dropped = self.walk_find_echo()
+                        dropped = self._walk_for_farm_echo()
                         logger.info(f'farm echo walk_find_echo {dropped}')
                 self.incr_drop(dropped)
                 if not self.bypass_end_wait:
@@ -247,6 +247,60 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
                     self.teleport_to_configured_boss_and_prepare()
                     continue
                 raise
+
+    def _walk_for_farm_echo(self):
+        if not self._in_realm or self.config.get('Boss') != 'Fenrico':
+            return self.walk_find_echo()
+        target = self.absorb_echo_text()
+        if target is None:
+            return self.walk_find_echo()
+
+        deadline = time.monotonic() + 10
+
+        def check():
+            if time.monotonic() >= deadline:
+                return 'timeout'
+            if self.in_combat():
+                return 'combat'
+            if self.find_f_with_text(target_text=target):
+                return 'absorb'
+
+        def wait(seconds):
+            # A zero timeout means the framework default, not an immediate return.
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return 'timeout'
+            return self.wait_until(check, time_out=min(seconds, remaining), settle_time=0)
+
+        # do_run has already checked for a nearby echo and centered the camera.
+        for key, seconds in (('w', 7), ('s', 2)):
+            state = check()
+            if not state and time.monotonic() < deadline:
+                logger.info(f'Fenrico: searching for Absorb, {key} for up to {seconds}s')
+                self.send_key_down(key)
+                try:
+                    state = wait(seconds)
+                finally:
+                    try:
+                        self.send_key_up(key)
+                    except TaskDisabledException:
+                        # The normal key-up path checks cancellation before sending.
+                        self.executor.interaction.send_key_up(key)
+                        raise
+            # Recheck after releasing the key, including at the end of each leg.
+            if state not in ('combat', 'timeout'):
+                state = wait(.5)
+            if state == 'combat':
+                logger.info('Fenrico: back in combat, stop searching')
+                return False
+            if state == 'timeout' or time.monotonic() >= deadline:
+                break
+            if state == 'absorb':
+                self.send_key('f')
+                if not self.handle_claim_button():
+                    return True
+        logger.info('Fenrico: no Echo collected within the search window')
+        return False
 
     def realm_restart_state(self, *, allow_realm=True):
         if self.ocr(0.25, 0.48, 0.75, 0.63, match=re.compile(
