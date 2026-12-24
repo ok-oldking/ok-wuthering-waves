@@ -1,6 +1,7 @@
 import unittest
 from unittest.mock import Mock, call, patch
 
+from ok import Box
 from src.task.FarmEchoTask import FarmEchoTask
 from src.task.WWOneTimeTask import WWOneTimeTask
 
@@ -22,6 +23,107 @@ def make_task(config, is_team):
 
 
 class TestFarmEchoTeleport(unittest.TestCase):
+
+    def make_entry(self, mode, screens):
+        task = make_task({'Teleport to Boss': mode}, is_team=False)
+        del task.click_on_book_target
+        task._find_book_scroll_top = lambda: 0.25
+        task._book_proceed_buttons = lambda: [Mock()]
+        task.draw_boxes = Mock()
+        task.click_solo_challenge = Mock()
+        task.in_team = lambda: (task.screen == 'realm', 0, 3)
+        task.in_realm = lambda: task.screen == 'realm'
+
+        def find_one(features, *args, **kwargs):
+            if isinstance(features, str):
+                return task.screen == 'story'
+            if task.screen in ('team', 'map'):
+                name = 'team_close' if task.screen == 'team' else 'gray_teleport'
+                return Box(0, 0, 10, 10, name=name)
+
+        task.find_one = find_one
+        task.next_frame = Mock()
+        task.ocr = Mock()
+        task.init_parameters = Mock()
+        task.tr = str
+        task.log_info = Mock()
+        task.walk_after_boss_teleport = Mock()
+
+        def wait_until(check, **kwargs):
+            while screens:
+                task.screen = screens.pop(0)
+                result = check()
+                if result:
+                    return result
+            raise TimeoutError()
+
+        task.wait_until = wait_until
+        return task
+
+    def test_story_then_loading_directly_into_boss_realm(self):
+        task = self.make_entry('Boss Challenge', ['story', 'loading', 'realm'])
+        second_read = self.story_boxes()
+        task.ocr.side_effect = self.story_boxes() + second_read
+        task.teleport_to_configured_boss_and_prepare()
+        self.assertIs(task.click.call_args.args[0], second_read[-1][0])
+        self.assertTrue(task._in_realm)
+        self.assertTrue(task._just_entered_boss_realm)
+        self.assertEqual(task._teleport_walk_result, 'realm')
+        self.assertEqual(task.click.call_count, 2)
+        task.click_team_challenge.assert_not_called()
+        task.wait_click_travel.assert_not_called()
+        task.walk_after_boss_teleport.assert_not_called()
+
+    @staticmethod
+    def story_boxes():
+        return [[Box(0, 0, 10, 10, name=text)] for text in
+                ('提前到达目标位置可能影响剧情体验，是否确认前往？', '取消', '确认')]
+
+    def test_weekly_story_still_opens_level_selection(self):
+        task = self.make_entry('Weekly Challenge', ['story', 'team'])
+        task.ocr.side_effect = self.story_boxes() + self.story_boxes()
+        self.assertTrue(task.teleport_to_configured_boss())
+        task.click_configured_boss_level.assert_called_once()
+        task.click_solo_challenge.assert_called_once()
+        task.click_team_challenge.assert_called_once()
+
+    def test_ordinary_map_without_story_does_not_confirm(self):
+        task = self.make_entry('Boss Challenge', ['map'])
+        self.assertFalse(task.teleport_to_configured_boss())
+        task.wait_click_travel.assert_called_once()
+        task.ocr.assert_not_called()
+        self.assertEqual(task.click.call_count, 1)
+
+    def test_direct_realm_without_a_story_prompt(self):
+        task = self.make_entry('Boss Challenge', ['loading', 'realm'])
+        task.teleport_to_configured_boss_and_prepare()
+        self.assertTrue(task._just_entered_boss_realm)
+        task.click_team_challenge.assert_not_called()
+        task.wait_click_travel.assert_not_called()
+        task.ocr.assert_not_called()
+
+    def test_story_with_ambiguous_confirm_is_not_clicked(self):
+        task = self.make_entry('Boss Challenge', ['story'])
+        boxes = self.story_boxes()
+        boxes[-1] *= 2
+        task.ocr.side_effect = boxes
+        with self.assertRaises(TimeoutError):
+            task.teleport_to_configured_boss()
+        self.assertEqual(task.click.call_count, 1)
+
+    def test_unrelated_dialog_is_not_clicked(self):
+        task = self.make_entry('Boss Challenge', ['story'])
+        task.ocr.return_value = [Box(0, 0, 10, 10, name='是否消耗材料？')]
+        with self.assertRaises(TimeoutError):
+            task.teleport_to_configured_boss()
+        self.assertEqual(task.click.call_count, 1)
+
+    def test_changed_story_dialog_is_not_clicked(self):
+        task = self.make_entry('Boss Challenge', ['story'])
+        task.ocr.side_effect = self.story_boxes() + [[]]
+        with self.assertRaises(TimeoutError):
+            task.teleport_to_configured_boss()
+        self.assertEqual(task.click.call_count, 1)
 
     def test_special_nightmare_is_found_after_the_nightmare_nests(self):
         task = make_task({'Teleport to Boss': 'Special Nightmare', 'Which Special Nightmare to Teleport': 3},

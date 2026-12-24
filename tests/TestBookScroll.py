@@ -93,6 +93,36 @@ class TestBookScroll(unittest.TestCase):
                     task.click_on_book_target(number, 9)
                 task.click.assert_not_called()
 
+    def test_three_visible_boss_rows_track_fourth_across_a_header(self):
+        # First frame has rows 1/2/3. After the scroll, rows 2/3/4/5 are visible.
+        task = self.make_task((1920, 1080), [])
+        before = task.frame.copy()
+        after = np.zeros_like(before)
+        after[405:543] = before[720:858]
+
+        def buttons(frame=None):
+            centers = (416, 636, 789) if task.frame is before else (321, 474, 695, 848)
+            return [Box(1800, y - 10, 20, 20) for y in centers]
+
+        def scroll(target, y=None, **kwargs):
+            if y is not None:
+                task.executor.frame = after
+            else:
+                task.selected.append(target.y + target.height // 2)
+
+        task.executor.frame = before
+        task._book_proceed_buttons = buttons
+        task.click = scroll
+        self.assertTrue(task.click_on_book_target(4, 12))
+        self.assertEqual(task.selected, [695])
+
+    def test_missing_middle_button_is_not_a_three_row_layout(self):
+        task = self.make_task((1920, 1080), [150])
+        task.executor.frame[540:630, 1750:1840] = 0
+        with self.assertRaisesRegex(Exception, 'boss_proceed'):
+            task.click_on_book_target(4, 12)
+        self.assertFalse(task.selected)
+
     def test_first_page_needs_no_scroll(self):
         task = self.make_task((1920, 1080), [])
         self.assertTrue(task.click_on_book_target(4, 20, [5] * 4))
@@ -102,3 +132,55 @@ class TestBookScroll(unittest.TestCase):
         task = self.make_task((1920, 1080), [150])
         self.assertTrue(task.click_on_book_target(5, 21, [4, 5, 5, 7]))
         self.assertAlmostEqual(task.selected[0], 881, delta=3)
+
+    def test_field_boss_scrolls_past_the_first_three_rows_and_checks_the_target(self):
+        task = self.make_task((1920, 1080), [])
+        frame = task.executor.frame
+        frame[:, 1867:1871] = 0
+        frame[214:339, 1867:1871] = 255
+        task.next_frame = lambda: frame
+        buttons = [Box(1800, y - 30, 32, 60) for y in (425, 578, 730, 883)]
+        task.find_feature = Mock(return_value=buttons)
+        selected = []
+
+        def click(target, y=None, **kwargs):
+            if y is None:
+                selected.append(target)
+                return
+            self.assertAlmostEqual(target, .973)
+            self.assertTrue(.54 < y < .60)
+            frame[:, 1867:1871] = 0
+            frame[460:585, 1867:1871] = 255
+
+        task.click = Mock(side_effect=click)
+        self.assertTrue(task.click_on_book_target(11, 25))
+        self.assertEqual(task.click.call_count, 2)
+        self.assertEqual(selected, [buttons[2]])
+
+    def test_field_boss_bottom_row_and_failure_modes(self):
+        for case in ('last', 'missing', 'moving', 'no_thumb'):
+            with self.subTest(case=case):
+                task = self.make_task((1920, 1080), [])
+                frame = task.executor.frame
+                frame[:, 1867:1871] = 0
+                if case != 'no_thumb':
+                    frame[824:950, 1867:1871] = 255
+                task.next_frame = lambda: frame.copy()
+                rows = [Box(1800, y - 30, 32, 60) for y in (294, 447, 600, 753, 906)]
+                task.find_feature = Mock(return_value=rows)
+                if case == 'last':
+                    self.assertTrue(task.click_on_book_target(25, 25))
+                    self.assertEqual(task.selected, [906])
+                    continue
+                if case == 'missing':
+                    task.find_feature.return_value = rows[:-1]
+                    task.click = Mock()
+                if case == 'moving':
+                    task.find_feature.side_effect = [rows, [Box(1800, 866, 32, 60)]]
+                with self.assertRaisesRegex(Exception, 'boss_proceed'):
+                    task.click_on_book_target(25, 25)
+                task.wait_feature.assert_not_called()
+                self.assertFalse(task.selected)
+                if case == 'missing':
+                    for args, _ in task.click.call_args_list:
+                        self.assertIsInstance(args[0], float)
