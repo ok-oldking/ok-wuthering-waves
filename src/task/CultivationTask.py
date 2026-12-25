@@ -74,7 +74,7 @@ class CultivationTask(DomainTask):
     TACET_OPTION = 'Echo Set Tacet Suppression'
     NIGHTMARE_OPTION = 'Echo Set Nightmare Nest'
     DEFEATED_PATTERN = re.compile(r'已击败残象[:：]?(\d+)/(\d+)')
-    ECHO_SCROLLS = 3
+    ECHO_SCROLLS = 6
     WEEKLY_MATERIAL = '技能升级材料'
     WEEKLY_PATTERN = re.compile(r'本周剩余可收取次数[:：]?(\d+)/\d+')
     CLAIM_COST_PATTERN = re.compile(r'领取奖励需消耗\s*(\d+)\s*点结晶波片')
@@ -620,20 +620,42 @@ class CultivationTask(DomainTask):
         rows = []
         for label in right:
             text = compact_text(label.name)
-            if text.endswith('无音区'):
+            cy = label.center()[1]
+            y_anchor = label.y
+            if text.endswith('无音区') and len(text) > 3:
                 kind = 'tacet'
-            elif text.endswith('聚落') and not text.startswith('产出'):
+            elif text.endswith('聚落') and len(text) > 2 and not text.startswith('产出'):
                 kind = 'nightmare'  # OCR may read 梦魇 as 梦魔, so match the suffix only
             else:
-                continue
-            cy = label.center()[1]
+                # Long echo row names (e.g. 加拉尔冠阶无音\n区) can wrap onto two OCR boxes.
+                continuations = [
+                    b for b in right
+                    if b is not label
+                    and 0 < b.y - label.y < self.height * 0.065
+                    and abs(b.x - label.x) < self.width * 0.05
+                    and compact_text(b.name) != '直接挑战'
+                    and not self.DEFEATED_PATTERN.search(compact_text(b.name))
+                ]
+                if not continuations:
+                    continue
+                next_box = min(continuations, key=lambda b: b.y - label.y)
+                merged = text + compact_text(next_box.name)
+                if merged.endswith('无音区'):
+                    kind = 'tacet'
+                elif merged.endswith('聚落') and not merged.startswith('产出'):
+                    kind = 'nightmare'
+                else:
+                    continue
+                text = merged
+                cy = (cy + next_box.center()[1]) / 2
+                y_anchor = next_box.y
             near = [b for b in buttons if abs(b.center()[1] - cy) < self.height * 0.06]
             if not near:
                 continue
             row = EchoRow(kind, text, min(near, key=lambda b: abs(b.center()[1] - cy)))
             if kind == 'nightmare':
                 for box in right:
-                    if 0 < box.y - label.y < self.height * 0.08:
+                    if 0 < box.y - y_anchor < self.height * 0.08:
                         if match := self.DEFEATED_PATTERN.search(compact_text(box.name)):
                             row.defeated, row.total = int(match[1]), int(match[2])
             rows.append(row)
