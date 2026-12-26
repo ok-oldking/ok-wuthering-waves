@@ -515,6 +515,7 @@ class TestMultiAccountConfig(unittest.TestCase):
                 with patch.object(og, 'my_app', state, create=True), patch.object(WWOneTimeTask, 'run'):
                     runner.run()
                     runner.run()
+                    runner._monthly_card_deadline = 0  # AutoLoginTask state on a borrowed runner
                     AutoLoginTask.run(runner)
 
                 self.assertEqual(runner._login_target_account.call_count, 2)
