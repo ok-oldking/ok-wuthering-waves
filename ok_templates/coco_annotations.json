@@ -265,6 +265,12 @@
       "id": 29
     },
     {
+      "id": 415,
+      "file_name": "guide-targets.png",
+      "width": 1920,
+      "height": 1080
+    },
+    {
       "license": 0,
       "url": null,
       "file_name": "414deda1-BitBlt_True_3840x2160_1749693744291.2446_original.png",
@@ -2825,6 +2831,45 @@
       "iscrowd": 0,
       "ignore": 0,
       "segmentation": []
+    },
+    {
+      "id": 580,
+      "image_id": 415,
+      "category_id": 419,
+      "bbox": [
+        12,
+        10,
+        672,
+        288
+      ],
+      "area": 193536,
+      "iscrowd": 0
+    },
+    {
+      "id": 581,
+      "image_id": 415,
+      "category_id": 420,
+      "bbox": [
+        12,
+        560,
+        672,
+        288
+      ],
+      "area": 193536,
+      "iscrowd": 0
+    },
+    {
+      "id": 582,
+      "image_id": 415,
+      "category_id": 421,
+      "bbox": [
+        700,
+        10,
+        672,
+        1056
+      ],
+      "area": 709632,
+      "iscrowd": 0
     },
     {
       "id": 30,
@@ -7035,6 +7080,21 @@
     {
       "id": 30,
       "name": "box_extra_action",
+      "supercategory": ""
+    },
+    {
+      "id": 419,
+      "name": "guide_discord",
+      "supercategory": ""
+    },
+    {
+      "id": 420,
+      "name": "guide_nightmare",
+      "supercategory": ""
+    },
+    {
+      "id": 421,
+      "name": "guide_tacet",
       "supercategory": ""
     },
     {
