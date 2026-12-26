@@ -466,6 +466,19 @@ class TestCultivationTask(unittest.TestCase):
         self.task.leave_challenge.assert_not_called()
         self.assertEqual(44, self.task.goals[0].owned)
 
+    def test_material_name_ignores_traditional_glyphs_from_ocr(self):
+        def detail(title, owned):
+            return [Box(800, 300, 200, 30, name=title), Box(800, 350, 100, 30, name='技能升级材料'),
+                    Box(800, 500, 100, 30, name=f'拥有{owned}')]
+
+        with patch.object(CultivationTask, 'height', new_callable=PropertyMock, return_value=1080), \
+                patch.object(CultivationTask, 'width', new_callable=PropertyMock, return_value=1920):
+            names = []
+            for title in ('不熄的裁決', '不熄的裁决'):
+                self.task.ocr = Mock(return_value=detail(title, 21))
+                names.append(self.task.read_item_detail('技能升级材料'))
+        self.assertEqual([('不熄的裁决', 21)] * 2, names)
+
     def test_read_reward_inventory_rejects_other_material(self):
         self.task.goals = [MaterialGoal('甲', 0, 5, '共鸣者突破材料')]
         self.task.read_reward_slot = Mock(return_value=(0.5878, 5))

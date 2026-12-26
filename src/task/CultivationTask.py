@@ -2,6 +2,9 @@ import re
 import time
 import unicodedata
 from dataclasses import dataclass, replace
+from functools import cache
+
+from opencc import OpenCC
 
 from ok import CannotFindException, TaskDisabledException, WaitFailedException
 from src.task.BaseCombatTask import NotInCombatException
@@ -13,6 +16,16 @@ from src.task.task_icons import task_icon
 
 def compact_text(text):
     return re.sub(r'\s+', '', unicodedata.normalize('NFKC', text))
+
+
+@cache
+def _simplifier():
+    return OpenCC('t2s')
+
+
+def material_name(text):
+    """OCR may read the same glyph as 決 on one page and 决 on another; compare one form."""
+    return _simplifier().convert(compact_text(text))
 
 
 def parse_quantity(text):
@@ -235,7 +248,7 @@ class CultivationTask(DomainTask):
         if not titles or len(owned) != 1:
             return None
         title = max(titles, key=lambda b: b.y)
-        return compact_text(title.name), owned[0]
+        return material_name(title.name), owned[0]
 
     def close_item_detail(self):
         self.click(0.5, 0.94, after_sleep=0.3)
