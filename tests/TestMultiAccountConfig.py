@@ -764,6 +764,8 @@ class TestMultiAccountConfigUI(unittest.TestCase):
                     window.resize(width, height)
                     self.app.processEvents()
                     bounds = dialog.panel.geometry()
+                    # Dialog._fit used to shrink the panel to its default 440 (#1979).
+                    self.assertEqual(min(1040, width - 48), bounds.width())
                     self.assertGreaterEqual(bounds.x(), 0)
                     self.assertLess(bounds.right(), window.width())
                     self.assertLess(bounds.bottom(), window.height())
