@@ -189,6 +189,13 @@ class TestCloudCompat(unittest.TestCase):
         Globals(None)
         self.assertEqual(self.config['browser']['pointer_lock_mode'], 'real')
 
+    def test_shipped_default_keeps_the_legacy_lock(self):
+        # A real lock takes the system cursor for as long as it is held, so the new option must
+        # not change what existing cloud users get after the update: legacy stays opt-out only.
+        self.assertEqual(cloud_config_option.default_config['Mouse Lock Mode'], 'Fake Lock (legacy)')
+        Globals(None)
+        self.assertEqual(self.config['browser']['pointer_lock_mode'], 'fake')
+
     def test_unknown_mouse_lock_mode_leaves_the_framework_default(self):
         self.config['browser']['pointer_lock_mode'] = 'stale'
         self.settings['Mouse Lock Mode'] = 'something else'
