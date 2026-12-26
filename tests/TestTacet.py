@@ -1,12 +1,14 @@
 import os
 import tempfile
 import unittest
+from types import SimpleNamespace
 
 import cv2
 import numpy as np
 
 from config import config
 from ok.test.TaskTestCase import TaskTestCase
+from src.task.EchoBoxMixin import EchoBoxMixin
 from src.task.TacetTask import TacetTask
 
 config['debug'] = True
@@ -39,6 +41,16 @@ class TestTacet(TaskTestCase):
                     cv2.imwrite(path, frame)
                     self.set_image(path)
                     self.assertIsNotNone(self.task.find_treasure_icon())
+
+
+class TestEchoBoxBagTitle(unittest.TestCase):
+
+    def test_english_bag_tab_titles(self):
+        # The English client titles this tab "Valuables" (#1922).
+        for title, expected in (('Valuables 54/1000', True), ('Special', True), ('Weapons 12/1000', False)):
+            task = SimpleNamespace(game_lang='en_US', GAME_TEXT=EchoBoxMixin.GAME_TEXT,
+                                   ocr=lambda *_, match: match.search(title))
+            self.assertEqual(expected, EchoBoxMixin.is_special_inventory(task), title)
 
 
 if __name__ == '__main__':
