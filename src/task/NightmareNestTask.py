@@ -3,6 +3,8 @@ import cv2
 from dataclasses import dataclass
 
 from ok import Logger
+from ok.task.exceptions import WaitFailedException
+from src.task import guide_targets as guide
 from src.task.BaseCombatTask import BaseCombatTask, CharRevivedException
 from src.task.BaseWWTask import TEAM_SCREEN_FEATURES
 from src.task.WWOneTimeTask import WWOneTimeTask
@@ -20,6 +22,7 @@ class NestTarget:
 
 
 class NightmareNestTask(WWOneTimeTask, BaseCombatTask):
+    _use_named_nests = False
     max_nest_deaths = 3
     max_entry_interactions = 5
     max_zero_progress_visits = 3
@@ -29,7 +32,7 @@ class NightmareNestTask(WWOneTimeTask, BaseCombatTask):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.default_config = {'_enabled': True}
+        self.default_config = {'_enabled': True, guide.TARGETS: {}}
         self.trigger_interval = 0.1
         self.target_enemy_time_out = 10
         self.name = "🌙 Nightmare Nest Task"
@@ -48,6 +51,16 @@ class NightmareNestTask(WWOneTimeTask, BaseCombatTask):
         self.default_config.update({'Which to Farm': ['Nightmare Purification', 'Tacet Discord Nest']})
         self.config_type['Which to Farm'] = {'type': "multi_selection",
                                              'options': ['Nightmare Purification', 'Tacet Discord Nest']}
+
+    def post_init(self):
+        super().post_init()
+        locale = self.executor.locale
+        if (locale.name() if hasattr(locale, 'name') else str(locale)) == 'zh_CN':
+            try:
+                from src.gui.GuideTargetPicker import install_ui
+                install_ui()
+            except (ImportError, AttributeError) as exc:
+                logger.info(f'F2 target editor unavailable: {exc}')
 
     def run(self):
         self._capture_mode = False
@@ -92,11 +105,30 @@ class NightmareNestTask(WWOneTimeTask, BaseCombatTask):
         return self._capture_success
 
     def combat_nest(self, nest):
+        if not self._use_named_nests:
+            return self._combat_nest(nest)
+        try:
+            return self._combat_nest(nest)
+        except WaitFailedException:
+            if not isinstance(nest, NestTarget) or nest.cache_key in self._unreachable_nests:
+                raise
+            text = guide.map_text(self)
+            if guide.locked(text):
+                return guide.skip_locked_nest(self, nest)
+            if '切换地图' in text:
+                guide.return_to_world(self, '仅识别到地图，未确认聚落是否开放')
+                return
+            raise
+
+    def _combat_nest(self, nest):
         target_box = nest.box if isinstance(nest, NestTarget) else nest
         self.click(target_box, after_sleep=2)
         feature = self.wait_feature(['fast_travel_custom', 'gray_teleport', 'remove_custom', *TEAM_SCREEN_FEATURES],
                                     time_out=10, settle_time=0.5, raise_if_not_found=True)
         is_team = feature.name in TEAM_SCREEN_FEATURES
+        if self._use_named_nests and feature.name == 'team_close':
+            # The world map also has an X in this corner.
+            is_team = bool(self.find_one('team_start_challenge'))
         if is_team:
             self.click_team_challenge()
             self.wait_in_team_and_world(time_out=120)
@@ -189,6 +221,8 @@ class NightmareNestTask(WWOneTimeTask, BaseCombatTask):
             target=True, time_out=3, raise_if_not_found=False)
 
     def _travel_to_nest_or_skip(self, nest):
+        if self._use_named_nests and guide.locked(guide.map_text(self)):
+            return guide.skip_locked_nest(self, nest)
         travel = self.wait_until(self._find_travel_button, raise_if_not_found=False, time_out=1)
         if travel:
             self.click(travel, after_sleep=1)
@@ -206,6 +240,10 @@ class NightmareNestTask(WWOneTimeTask, BaseCombatTask):
         else:
             self.log_info(self.tr('nightmare nest unreachable, skip this run'))
         self.back(after_sleep=1)
+        if self._use_named_nests:
+            if isinstance(nest, NestTarget) and self._nest_visits.get(nest.cache_key) == 1:
+                self._unreachable_nests.discard(nest.cache_key)
+            guide.return_to_world(self, '聚落传送未确认')
         return False
 
     def _find_travel_button(self):
@@ -228,7 +266,13 @@ class NightmareNestTask(WWOneTimeTask, BaseCombatTask):
 
     def _init_queue(self):
         self._nest_visits = {}
-        quests = self.config.get('Which to Farm') or ['Nightmare Purification', 'Tacet Discord Nest']
+        self._use_named_nests = (guide.TARGETS in self.config and self.game_lang == 'zh_CN'
+                                 and abs(self.width / max(1, self.height) - 16/9) <= .02)
+        if self.config.get(guide.TARGETS) and not self._use_named_nests:
+            self.log_warning('Selected nests require the Simplified Chinese 16:9 guidebook')
+            self.queues = []
+            return
+        quests = self.config.get('Which to Farm', ['Nightmare Purification', 'Tacet Discord Nest']) or []
         actions = []
         if 'Tacet Discord Nest' in quests:
             actions.append(self.go_nest)
@@ -254,7 +298,19 @@ class NightmareNestTask(WWOneTimeTask, BaseCombatTask):
         self.open_boss_book('canxiang')
         self.click(0.9730, 0.8806, after_sleep=1)
 
+    def wait_book(self, feature='gray_book_all_monsters', time_out=3):
+        if self._use_named_nests and feature == 'gray_book_boss':
+            return self.wait_feature(feature, box='box_gray_book', threshold=0.65,
+                                     time_out=time_out, settle_time=1)
+        return super().wait_book(feature, time_out)
+
     def find_nest(self):
+        if self._use_named_nests and self.queues:
+            action = self.queues[0].__name__
+            if action in ('go_nest', 'go_nest_scroll'):
+                return guide.find_selected_nest(self, guide.NEST, NestTarget)
+            if action in ('go_nightmare', 'go_nightmare_scroll'):
+                return guide.find_selected_nest(self, guide.NIGHT, NestTarget)
         counts = self.ocr(0.35, 0.25, 1, 0.96, match=self.count_re)
         for count_box in counts:
             for match in re.finditer(self.count_re, count_box.name):
