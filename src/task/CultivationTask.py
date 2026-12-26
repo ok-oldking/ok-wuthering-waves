@@ -309,7 +309,7 @@ class CultivationTask(DomainTask):
             if goal.material_type == material_type and goal.weekly_left is not None:
                 goal.weekly_left -= 1
 
-    def challenge_destination(self):
+    def challenge_destination(self, early_access=True):
         if self.find_one('team_start_challenge'):
             return 'team', None
         buttons = self.ocr(0.55, 0.82, 0.96, 0.98)
@@ -318,6 +318,16 @@ class CultivationTask(DomainTask):
         solo = [b for b in buttons if compact_text(b.name) == '单人挑战']
         if len(solo) == 1:
             return 'detail', solo[0]
+        if early_access and (confirm := self.early_access_confirm()):
+            return 'early_access', confirm
+
+    def early_access_confirm(self):
+        """Return the confirm button of the "area opened early" story notice."""
+        texts = self.ocr(0.2, 0.3, 0.8, 0.7)
+        if not any('提前开放' in compact_text(b.name) for b in texts):
+            return None
+        confirm = [b for b in texts if compact_text(b.name) == '确认']
+        return confirm[0] if len(confirm) == 1 else None
 
     def enter_challenge(self, material_type):
         row = self.read_target_row(material_type)
@@ -339,6 +349,11 @@ class CultivationTask(DomainTask):
                 label=self.material_label(material_type)))
         self.click(buttons[0], after_sleep=1)
         destination, solo = self.wait_until(self.challenge_destination, time_out=20) or (None, None)
+        if destination == 'early_access':
+            # Confirm once; the notice may still be fading out on the next frames.
+            self.click(solo, after_sleep=1)
+            destination, solo = self.wait_until(
+                lambda: self.challenge_destination(early_access=False), time_out=20) or (None, None)
         if destination == 'map':
             raise CultivationError(self.tr('The map opened instead of the challenge. Check the cultivation target.'))
         team_ready = destination == 'team'

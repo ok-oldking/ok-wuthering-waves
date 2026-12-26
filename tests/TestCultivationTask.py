@@ -282,12 +282,34 @@ class TestCultivationTask(unittest.TestCase):
         self.task.click.assert_called_once_with(button, after_sleep=1)
         self.task.click_team_challenge.assert_called_once()
 
+    def test_early_access_notice_is_confirmed_once(self):
+        # The game asks before opening an area ahead of the story (#1976).
+        button = self.prepare_weekly_entry()
+        text = Box(600, 500, 700, 30, name='目标区域限时提前开放，提前到达可能影响剧情体验，是否确认前往？')
+        cancel = Box(600, 680, 60, 25, name='取消')
+        confirm = Box(1230, 680, 60, 25, name='确认')
+        self.task.find_one = Mock(side_effect=[None, True])
+        self.task.ocr.side_effect = [[button], [], [text, cancel, confirm]]
+
+        self.task.enter_challenge('技能升级材料')
+
+        self.assertEqual([call(button, after_sleep=1), call(confirm, after_sleep=1)], self.task.click.call_args_list)
+        self.task.click_team_challenge.assert_called_once()
+
+    def test_other_confirm_dialog_is_not_clicked(self):
+        button = self.prepare_weekly_entry()
+        self.task.ocr.side_effect = [[button], [], [
+            Box(600, 500, 700, 30, name='是否退出？'), Box(1230, 680, 60, 25, name='确认')]]
+        with self.assertRaises(CultivationError):
+            self.task.enter_challenge('技能升级材料')
+        self.task.click.assert_called_once_with(button, after_sleep=1)
+
     def test_map_or_unknown_page_stops_before_combat_or_claim(self):
         button = self.prepare_weekly_entry()
         for labels in (['切换地图'], [], ['单人挑战', '单人挑战']):
             with self.subTest(labels=labels):
                 self.task.click.reset_mock()
-                self.task.ocr.side_effect = [[button], [Box(0, 0, 60, 25, name=text) for text in labels]]
+                self.task.ocr.side_effect = [[button], [Box(0, 0, 60, 25, name=text) for text in labels], []]
                 with self.assertRaises(CultivationError):
                     self.task.farm(71)
                 self.task.click.assert_called_once_with(button, after_sleep=1)
