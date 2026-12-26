@@ -1,0 +1,1001 @@
+"""方块对决·命运博弈：计分、策略、规则解析、识别、配装和对局流程。"""
+import random
+import re
+import unittest
+from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+import cv2
+import numpy as np
+
+import src.task.SquareUpTask as task_module
+import src.task.square_up.setup as setup_module
+from src.task.square_up.chain import CHAIN, MAX_LOSSES, ChainMixin
+from src.task.square_up.effects import parse_effect
+from src.task.square_up.emblems import emblem_rules
+from src.task.square_up.loadout import known_effect, recommend
+from src.task.square_up.setup import SetupError, SetupMixin
+from src.task.square_up.strategy import Policy, Rules, best_keeps, bust_rate, score
+from src.task.square_up.vision import HEIGHT, LABEL_Y, STRIP, WIDTH, read_dice, read_elixir
+
+
+class TestStrategy(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.policy = Policy()
+
+    def test_scores(self):
+        for dice, points in (((1,), 100), ((5,), 50), ((2,), None), ((2, 2), None), ((1, 1, 1), 1000),
+                             ((3, 3, 3), 300), ((3,) * 4, 600), ((3,) * 5, 1200), ((3,) * 6, 2400),
+                             ((1, 2, 3, 4, 5), 500), ((2, 3, 4, 5, 6), 750), ((1, 2, 3, 4, 5, 6), 1500),
+                             ((2, 2, 3, 3, 4, 4), 1000), ((1, 1, 1, 5), 1050), ((1, 2), None),
+                             ((1, 1, 2, 3, 4, 5), 600)):
+            self.assertEqual(score(dice), points, dice)
+
+    def test_bust_rates(self):
+        for n, pct in ((6, 2.3), (5, 7.7), (4, 15.7), (3, 27.8), (2, 44.4), (1, 66.7)):
+            self.assertAlmostEqual(bust_rate(n) * 100, pct, delta=.06)
+
+    def test_choice_is_legal(self):
+        rng = random.Random(1)
+        for _ in range(3000):
+            dice = [rng.randint(1, 6) for _ in range(rng.randint(1, 6))]
+            points = rng.randrange(0, 4000, 50)
+            choice = self.policy.choose(dice, points)
+            if choice is None:
+                self.assertEqual(best_keeps(tuple(sorted(dice))), ())
+            else:
+                kept, _, total = choice
+                self.assertEqual(score([dice[i] for i in kept]), total - points)
+
+    def test_ends_when_lethal(self):
+        self.assertFalse(Policy(target=100).choose([1, 2, 3, 3, 4, 6])[1])
+
+    def test_simulated_average_matches_expectation(self):
+        rng, total, turns = random.Random(7), 0, 40000
+        for _ in range(turns):
+            points, n = 0, 6
+            while True:
+                choice = self.policy.choose([rng.randint(1, 6) for _ in range(n)], points)
+                if choice is None:
+                    points = 0
+                    break
+                kept, again, points = choice
+                n = (n - len(kept)) or 6
+                if not again:
+                    break
+            total += points
+        self.assertAlmostEqual(total / turns, self.policy.reroll_value(0, 6), delta=20)
+
+    def test_matches_published_thresholds(self):
+        """与 tooltip.gg 助手公布的平均得分和收手分数一致。"""
+        self.assertAlmostEqual(self.policy.reroll_value(0, 6), 617, delta=1)
+        bedrock = Policy(rules=Rules(one=150, five=75))
+        for policy, expected in ((self.policy, {5: 3450, 4: 1050, 3: 450, 2: 300, 1: 350}),
+                                 (bedrock, {5: 4150, 4: 1350, 3: 575, 2: 325, 1: 375})):
+            for n, threshold in expected.items():
+                points = next(p for p in range(50, 9000, 25) if policy.reroll_value(p, n) <= p)
+                self.assertLessEqual(abs(points - threshold), 25, (n, points, threshold))
+
+    def test_seven_dice(self):
+        policy = Policy(2000, rules=Rules(size=7))
+        self.assertEqual(score((2, 2, 3, 3, 4, 4, 1)), 1100)
+        self.assertEqual(score((1, 1, 1, 1, 5, 5, 5)), 2500)
+        kept, again, total = policy.choose([1, 1, 5, 5, 5, 3, 4])
+        self.assertTrue(kept and total)
+        self.assertGreater(policy.reroll_value(0, 7), policy.reroll_value(0, 6))
+
+    def test_bust_penalty_is_more_careful(self):
+        careful = Policy(3000, rules=Rules(bust_cost=500))
+        normal = Policy(3000)
+        for n in range(1, 6):
+            stop = [next(p for p in range(50, 3000, 25) if q.reroll_value(p, n) <= p) for q in (careful, normal)]
+            self.assertLessEqual(*stop)
+        self.assertFalse(careful.choose([5, 5, 5, 1, 2], 0)[1])
+
+    def test_all_in_on_last_turn(self):
+        # 差一点就能打死、又是最后一回合：平时会收手，这时必须继续
+        self.assertFalse(Policy(480).choose([1, 1, 1, 2, 3][2:], 350)[1])
+        kept, again, total = Policy(480, rules=Rules(all_in=True)).choose([1, 2, 3], 350)
+        self.assertTrue(again)
+        self.assertFalse(Policy(480, rules=Rules(all_in=True)).choose([5, 5, 5, 2], 0)[1])
+
+    def test_never_kills_itself(self):
+        deadly = Policy(965, rules=Rules(group_cost=10 ** 6))
+        kept, _, _ = deadly.choose([1, 1, 5, 5, 5, 5])
+        self.assertLess(sum(1 for i in kept if i >= 2), 3)      # 不能凑成三个 5
+        self.assertEqual(len(Policy(965, rules=Rules(group_cost=100)).choose([1, 1, 5, 5, 5, 5])[0]), 6)
+        pairs = Rules(**emblem_rules('聚响徽记', 1), group_cost=10 ** 6)       # 对子也会自伤
+        self.assertEqual(Policy(965, rules=pairs).choose([1, 2, 3, 4, 6, 6])[0], [0])
+
+    def test_pushes_for_a_close_kill(self):
+        # 对手剩 645，已有 630、还剩 3 个：只差一点时值得再掷
+        self.assertFalse(Policy(645).choose([5, 5, 5, 3, 6, 6], 130)[1])
+        self.assertTrue(Policy(645, rules=Rules(kill_bonus=500)).choose([5, 5, 5, 3, 6, 6], 130)[1])
+
+    def test_reroll_tax_stops_earlier(self):
+        taxed, normal = Policy(4000, rules=Rules(reroll_tax=.15)), Policy(4000)
+        for n in (4, 5, 6):
+            stop = [next((p for p in range(50, 4000, 25) if q.reroll_value(p, n) <= p), 4000) for q in (taxed, normal)]
+            self.assertLess(*stop)
+
+    def test_never_rerolls_a_certain_kill(self):
+        for extra in ({'roll_worth': 80}, {'free': 6, 'free_damage': 100}, {'scale': 1.2, 'roll_gain': 84},
+                      emblem_rules('聚响徽记', 3)):
+            policy = Policy(300, rules=Rules(**extra, kill_bonus=500))
+            for kept in range(1, 7):
+                self.assertFalse(policy.should_reroll(kept, 6, 300), (extra, kept))
+
+    def test_combo_points_only_come_with_the_reroll(self):
+        # 全选得 550，加上连击的 450 才够打死 900：直接结算打不死，应该再掷
+        policy = Policy(900, rules=Rules(combo=450, kill_bonus=500))
+        self.assertEqual(policy.choose([1, 1, 3, 3, 3, 5])[1:], (True, 550))
+
+    def test_needs_combo_to_kill(self):
+        rules = Rules(one=150, five=75, big=1.2, combo=450, kill_bonus=500)
+        special, normal = Policy(187, rules=replace(rules, combo_to_kill=True)), Policy(187, rules=rules)
+        self.assertFalse(normal.choose([1, 1, 1, 5, 5, 5])[1])
+        self.assertTrue(special.choose([1, 1, 1, 5, 5, 5])[1])      # 全选后必须再掷一次才算连击
+        self.assertTrue(special.choose([1, 1, 1, 2, 2, 6])[1])      # 分数早够了，但没连击过，收手没用
+        self.assertFalse(special.after.choose([1, 2, 3, 3, 4, 6], 1500)[1])     # 连击过了就收手
+
+        def win_rate(first):
+            rng, wins = random.Random(3), 0
+            for _ in range(4000):
+                policy, points, n = first, 0, 6
+                combo = False
+                while True:
+                    choice = (policy.after if combo and policy.after else policy).choose(
+                        [rng.randint(1, 6) for _ in range(n)], points)
+                    if choice is None:
+                        break
+                    kept, again, points = choice
+                    combo = combo or len(kept) == n and again
+                    n = (n - len(kept)) or 6
+                    if not again:
+                        wins += combo and points >= 187
+                        break
+            return wins / 4000
+        self.assertLess(win_rate(normal), .02)
+        self.assertGreater(win_rate(special), .25)
+
+    def test_prefers_combo_when_points_are_cut(self):
+        policy = Policy(5000, rules=Rules(no_combo_keep=.6))
+        self.assertAlmostEqual(policy.bank(1000), 600)
+        self.assertEqual(policy.after.bank(1000), 1000)
+        self.assertFalse(Policy(5000).choose([1, 1, 2, 3, 4], 500)[1])
+        self.assertTrue(policy.choose([1, 1, 1, 5, 5, 5])[1])
+
+    def test_elixir_number_saves_bad_rolls(self):
+        rules = Rules(free=6, free_damage=100)
+        policy = Policy(1800, rules=rules)
+        self.assertIsNone(Policy(1800).choose([2, 3, 3, 4, 4, 6]))
+        self.assertEqual(policy.choose([2, 3, 3, 4, 4, 6]), ([5], True, 0))
+        self.assertLess(bust_rate(3, rules), bust_rate(3))
+        self.assertGreater(policy.reroll_value(0, 6), Policy(1800).reroll_value(0, 6))
+
+    def test_special_rules(self):
+        self.assertIsNone(Policy(2000, rules=Rules(min_keep=2)).choose([1, 2, 3, 4, 6, 6]))
+        kept, _, _ = Policy(2000, rules=Rules(max_keep=4)).choose([1, 1, 1, 5, 5, 5])
+        self.assertLessEqual(len(kept), 4)
+        self.assertTrue(Policy(2000, rules=Rules(end_floor=500)).choose([1, 2, 3], 300)[1])
+        self.assertEqual(score([4, 4, 4, 4], Rules(big=1.2)), 960)
+
+
+class TestEffects(unittest.TestCase):
+    def test_texts_seen_in_game(self):
+        for text, rules in (
+                ('在挑战开始时，双方均额外获得一枚「苍白方块」。', {}),
+                ('每次「空掷」时，自身额外受到500点「伤害」。该效果对双方均生效。', {'bust_cost': 500}),
+                ('每回合第一次投掷方块时，1个非「1或5点」的方块会变为「5点」。该效果对双方均生效。', {}),
+                ('选取方块时若选取了偶数个方块，将受到444点「伤害」。该效果对双方均生效。',
+                 {'keep_cost': (0, 0, 444, 0, 444, 0, 444, 0, 444)}),
+                ('若我方单回合内获得的「分数」小于500，则「结算」时，清空获得的所有分数。', {'end_floor': 500}),
+                ('每次选取方块的数量必须大于1，若投掷后仅1枚可以选取，则「空掷」。该效果对双方均生效。', {'min_keep': 2}),
+                ('选取方块时若正好选取1枚方块，将受到300点「伤害」。该效果对双方均生效。',
+                 {'keep_cost': (0, 300, 0, 0, 0, 0, 0, 0, 0)}),
+                ('对局开始4个回合后，我方失败。', {'turn_limit': 4}),
+                ('若对手在对局开始后的3个回合内被击败，则会重新复活，并恢复当前阶段50%的「生命值」。', {}),
+                ('手单次受到的「伤害」大于阶段内总「生命值」的25%时，只会受到相当于总「生命值」25%的伤害', {'hit_cap': .25}),
+                ('生命阶段一：选取「同点」、「三对」和「对子」时，自身受到100点「伤害」。生命阶段二：包含偶数点的分数组合「基础分数」提高10%。',
+                 {'group_cost': 100}),
+                ('每回合首次选取「对子」、「三对」或「同点」时额外获得200点「分数」。该效果对双方均生效。', {}),
+                ('每次「重投」时，有30%的概率使当前积累的「回合分数」减半。该效果对双方均生效。', {'reroll_tax': .15}),
+                ('每回合首次选取「顺子」时，额外获得200点「分数」。该效果对双方均生效。', {}),
+                ('每次完成选取时，自身受到200点「伤害」。该效果对双方均生效。', {'keep_cost': (0,) + (200,) * 8}),
+                ('投掷方块时每投出1个「1点」，将受到150点「伤害」。该效果对双方均生效。', {'one_cost': 150}),
+                ('余非本回合中我方触发过「连击」，否则对手无法被击败，伤害无法使其「生命值」降低至1点以下。', {'combo_to_kill': True}),
+                ('方于本回合内未能触发「连击」，则「结算」时已获得的「分数」降低40%；若触发「连击」，则发时，额外获得相当于当前「分数」20%的分数。',
+                 {'no_combo_keep': .6}),
+                ('投掷方块时，所有掷出的「5点」均会变为「6点」。该效果对双方均生效。', {'faces': (1, 2, 3, 4, 6, 6)})):
+            self.assertEqual(parse_effect(text), rules, text)
+
+    def test_expected_wordings(self):
+        """还没在游戏里见过原文，按攻略站的描述推测。"""
+        for text, rules in (
+                ('选取方块时，最多选取4个方块。', {'max_keep': 4}),
+                ('每次选取的方块需多于1个，否则视为空掷。', {'min_keep': 2}),
+                ('结算时，若分数低于300，则额外获得300点分数。', {'end_bonus': (300, 300)})):
+            self.assertEqual(parse_effect(text), rules, text)
+
+    def test_floor_applies_even_when_enemy_is_almost_dead(self):
+        policy = Policy(30, rules=Rules(end_floor=500))
+        kept, again, total = policy.choose([1, 2, 3, 4, 4, 6])
+        self.assertTrue(again)                       # 100 分会被清零，必须继续
+        self.assertFalse(policy.choose([5, 5, 5, 2, 3])[1])   # 500 分够了
+
+
+class TestEmblems(unittest.TestCase):
+    def test_resound_scores_pairs_instead_of_groups(self):
+        rules = Rules(**emblem_rules('聚响徽记', 1))
+        for dice, points in (((1, 1), 350), ((6, 6), 250), ((2, 2, 2), None), ((1, 1, 1), 450), ((5, 5, 5), 250),
+                             ((4, 4, 4, 4), 300), ((1, 2, 3, 4, 5), 500), ((3, 3, 5), 170), ((2, 3), None)):
+            self.assertEqual(score(dice, rules), points, dice)
+
+    def test_resound_level_bonuses(self):
+        rules = Rules(**emblem_rules('聚响徽记', 3))
+        self.assertEqual(score((1, 1), rules), 400)                         # 全是对子 +50
+        self.assertEqual(score((1, 1, 6, 6), rules), 710)                   # (350+250)*1.1+50
+        kept, _, _ = Policy(1800, rules=rules).choose([1, 1, 2, 3, 4, 6])
+        self.assertEqual(kept, [0, 1])
+
+    def test_ensemble_scores_short_runs(self):
+        rules = Rules(**emblem_rules('共舞徽记', 1))
+        for dice, points in (((2, 3, 4), 600), ((4, 5, 6), 600), ((3, 4, 5, 6), 750), ((1, 2, 3, 4, 5), 900),
+                             ((1, 2, 3, 4, 5, 6), 1250), ((1, 1, 1), 300), ((2, 2, 2), None), ((3, 3), None),
+                             ((2, 3, 4, 2, 3, 4), 1200), ((2, 4, 6), None)):
+            self.assertEqual(score(dice, rules), points, dice)
+        self.assertEqual(score((2, 3, 4), Rules(**emblem_rules('共舞徽记', 3))), 720)
+
+    def test_banks_when_rerolling_cannot_help(self):
+        # 聚响下掷 6 个不会空掷，分数已经够打死时应直接结算
+        policy = Policy(115, rules=Rules(**emblem_rules('聚响徽记', 3), kill_bonus=500))
+        self.assertFalse(policy.choose([5, 5, 5, 5, 6, 6], 50)[1])
+
+
+IMAGES = Path(__file__).with_name('images') / 'square_up'
+
+
+def load(path):
+    """测试图只保存了数字牌那一条，贴回整帧的位置。"""
+    strip = cv2.imdecode(np.fromfile(path, np.uint8), cv2.IMREAD_COLOR)
+    frame = np.zeros((HEIGHT, WIDTH, 3), np.uint8)
+    frame[LABEL_Y - STRIP:LABEL_Y + STRIP] = strip
+    return frame
+
+
+class TestVision(unittest.TestCase):
+    def test_real_screens(self):
+        # 文件名：序号_点数_选中情况.jpg
+        files = sorted(IMAGES.glob('*.jpg'))
+        self.assertTrue(files)
+        for path in files:
+            _, values, selected = path.stem.split('_')
+            values = '' if values == 'none' else values
+            selected = '' if selected == 'none' else selected
+            for size in ((2560, 1440), (1920, 1080), (1600, 900)):
+                dice = read_dice(cv2.resize(load(path), size, interpolation=cv2.INTER_AREA))
+                self.assertEqual(''.join(str(d.value) for d in dice), values, (path.name, size))
+                self.assertEqual(''.join(str(int(d.selected)) for d in dice), selected, (path.name, size))
+
+    def test_elixir_number(self):
+        # 文件名：序号_灵药点数.png
+        files = sorted((IMAGES / 'elixir').glob('*.png'))
+        self.assertTrue(files)
+        for path in files:
+            frame = np.zeros((HEIGHT, WIDTH, 3), np.uint8)
+            frame[1150:1224, 225:299] = cv2.imdecode(np.fromfile(path, np.uint8), cv2.IMREAD_COLOR)
+            for size in ((2560, 1440), (1920, 1080), (1600, 900)):
+                self.assertEqual(read_elixir(cv2.resize(frame, size, interpolation=cv2.INTER_AREA)),
+                                 int(path.stem.split('_')[1]), (path.name, size))
+
+
+DICE = ['苍白方块'] * 6 + ['乌木方块', '靛青方块', '翠蓝方块', '瑰盐方块...', '铸铁方块.', '暗绿方块']
+
+EVEN = '选取方块时若选取了偶数个方块，将受到444点「伤害」。'
+
+
+class TestLoadout(unittest.TestCase):
+    def test_new_player_gets_what_they_have(self):
+        build = recommend(['苍白方块'] * 6 + ['翠蓝方块'], ['机兵模型'])
+        self.assertEqual(build['方块'], ['翠蓝方块'] + ['苍白方块'] * 5)
+        self.assertEqual(build['收藏品'], ['机兵模型'])
+
+    def test_full_collection(self):
+        build = recommend(DICE, ['机兵模型', '仿制长剑'], '每回合第一次投掷方块时，1个非「1或5点」的方块会变为「5点」。')
+        self.assertNotIn('苍白方块', build['方块'])
+        self.assertIn('瑰盐方块·二', build['方块'])
+        self.assertEqual(build['收藏品'], ['仿制长剑'])
+
+    def test_emblem_changes_preferences(self):
+        bag = DICE + ['黑曜方块', '黑曜方块', '暗金方块', '紫晶方块·二', '紫晶方块·二']
+        self.assertIn('暗金方块', recommend(bag, emblem='聚响徽记')['方块'])
+        dance = recommend(bag, ['旧闹钟', '单车模型'], emblem='共舞徽记')
+        self.assertEqual((dance['方块'].count('紫晶方块·二'), dance['收藏品']), (2, ['单车模型']))
+        self.assertFalse({'暗金方块', '黑曜方块'} & set(dance['方块']))
+
+    def test_curios_are_unique(self):
+        seen_twice = ['旧闹钟', '旧闹钟', '微缩世界', '棱镜碎片', '棱镜碎片']
+        self.assertEqual(recommend([], seen_twice, slots=3)['收藏品'], ['旧闹钟', '微缩世界', '棱镜碎片'])
+
+    def test_ignores_misread_cells(self):
+        self.assertNotIn('000', recommend(['000', '翠蓝方块'] + ['苍白方块'] * 6)['方块'])
+
+    def test_same_choice_whatever_the_order(self):
+        bag = DICE + ['新方块甲', '新方块乙', '新方块丙']
+        self.assertEqual(recommend(bag), recommend(sorted(bag, reverse=True)))
+
+    def test_pairs_and_legendary_limits(self):
+        build = recommend(DICE + ['黑曜方块', '黑曜方块', '桂冠方块', '暗金方块'])['方块']
+        self.assertEqual((build.count('黑曜方块'), '暗金方块' in build, '桂冠方块' in build), (2, True, False))
+        self.assertNotIn('黑曜方块', recommend(DICE + ['黑曜方块'])['方块'])
+        self.assertEqual(len(recommend(['黑曜方块'] + ['苍白方块'] * 5)['方块']), 6)
+
+    def test_adapts_to_effect(self):
+        self.assertEqual(recommend(DICE, ['仿制长剑', '机兵模型'], '所有掷出的「5点」均会变为「6点」。')['收藏品'], ['机兵模型'])
+        self.assertEqual(recommend(DICE, effect=EVEN)['方块'][0], '靛青方块')
+        self.assertNotIn('乌木方块', recommend(DICE + ['深空方块'], effect=EVEN)['方块'])
+
+    def test_looks_up_rules_by_name(self):
+        self.assertIn('444', known_effect('马仪'))
+        self.assertEqual((known_effect('“灰脚”'), known_effect('')), ('', ''))
+        every_time = '每次完成选取时，自身受到200点「伤害」。'      # 和奇偶无关，不该影响配装
+        self.assertEqual(recommend(DICE, effect=every_time), recommend(DICE))
+
+
+# 按钮文字右边缘的位置：普通对手三个按钮，有的对手只有两个
+THREE = {'简单': .3617, '困难': .5258, '对决': .6766}
+TWO = {'简单': .4437, '对决': .595}
+RED, WHITE = (75, 53, 195), (224, 237, 244)
+OURS = ['暗金方块', '翠蓝方块', '暗绿方块', '铸铁方块·二', '瑰盐方块·二', '乌木方块']
+
+
+class SetupTask(SetupMixin, ChainMixin):
+    width, height = 2560, 1440
+
+    def __init__(self, texts=(), tab='困难', locked=(), equipped=(), layout=THREE, **config):
+        self.texts, self.locked, self.equipped, self.layout = set(texts), locked, equipped, layout
+        self.config, self.actions, self.warnings = config, [], []
+        self._details_seen = self._details_since = 0
+        self._prepared = self._facing_boss = False
+        self._reset_chain()
+        self.executor = mock.MagicMock()
+        self.show(tab)
+
+    def show(self, tab):
+        self.frame = np.zeros((1440, 2560, 3), np.uint8)
+        for name, right in self.layout.items():
+            x = right - .077
+            self.frame[960:1015, round((x - .012) * 2560):round((x + .09) * 2560)] = RED if name == tab else WHITE
+
+    def _has(self, region, pattern):
+        if '槽位' in pattern and not any('槽位' in t for t in self.texts):
+            return None                     # 确认框没弹出来
+        return next((SimpleNamespace(text=t) for t in sorted(self.texts) if re.search(pattern, t)), None)
+
+    def click(self, *args, **_):
+        target = getattr(args[0], 'text', args)
+        self.actions.append(target)
+        for name, right in self.layout.items():
+            if len(args) == 2 and args[1] == .686 and abs(args[0] - right + .02) < .002 and name not in self.locked:
+                self.show(name)
+        if target == '开始挑战':
+            self.texts.discard('挑战详情')
+
+    def _cells(self): return [(n, .1, .27, True) for n in self.equipped]
+    def ocr(self, *region, **_):
+        if region[:2] != (.28, .66):
+            return []
+        return [SimpleNamespace(name='6' + n if n == '简单' else n, x=(right - .05) * 2560, width=.05 * 2560)
+                for n, right in self.layout.items()]
+
+    def selected(self): return [n for n, (_, on) in self._tabs().items() if on]
+    def next_frame(self): return self.frame
+    def wait_until(self, condition, time_out=0): return condition()
+    def sleep(self, _): pass
+    def scroll(self, *_): pass
+    def send_key(self, key, **_): self.actions.append(key)
+    def screenshot(self, *_): pass
+    def log_info(self, *_, **__): pass
+    def log_warning(self, text, **_): self.warnings.append(text)
+
+
+class TestSetup(unittest.TestCase):
+    def test_selects_difficulty_before_starting(self):
+        for layout, start in ((THREE, '困难'), (TWO, '对决')):
+            for wanted in layout:
+                task = SetupTask(['开始挑战'], tab=start, layout=layout)
+                task._start_match(wanted)
+                self.assertEqual((task.selected(), task.actions[-1]), ([wanted], '开始挑战'))
+
+    def test_never_starts_with_wrong_difficulty(self):
+        for task, wanted in ((SetupTask(['开始挑战'], tab='对决', locked=THREE), '简单'),
+                             (SetupTask(['开始挑战'], tab='简单', layout=TWO), '困难')):
+            with self.assertRaises(SetupError):
+                task._start_match(wanted)
+            self.assertNotIn('开始挑战', task.actions)
+
+    def test_confirms_empty_slot_dialog(self):
+        task = SetupTask(['简单', '开始挑战', '存在空收藏品槽位，确认开始挑战？', '确定'], tab='简单')
+        task._start_match('简单')
+        self.assertEqual(task.actions[-1], '确定')
+
+    def test_ranked_opponent_has_no_tabs(self):
+        task = SetupTask(['开始挑战'], tab=None, layout={})
+        task._start_match('对决')
+        self.assertEqual((task.actions, task._auto_started), (['开始挑战'], '排位'))      # 排位不付瓶盖
+
+    def test_failed_ocr_is_not_mistaken_for_ranked(self):
+        # 按钮在画面上、文字却一直没认出来：可能停在「对决」，不能直接开始
+        task = SetupTask(['开始挑战'], tab='对决')
+        task.ocr = lambda *_, **__: []
+        with self.assertRaises(SetupError):
+            task._start_match('简单')
+        self.assertEqual(task.actions, [])
+
+    def test_creates_new_build_instead_of_touching_players(self):
+        texts = ['编辑', '完成调整', '空白方案', '新建方案', '请选择残象徽记']
+        for config, equipped in (({}, ['苍白方块'] * 6), ({'_自动方案': OURS}, ['苍白方块'] * 6)):
+            task = SetupTask(texts, equipped=equipped, **config)
+            task._current_slot = lambda: '01'
+            self.assertEqual(task._open_own_build(), '01')
+            self.assertEqual(task.actions[-2:], ['空白方案', '新建方案'])
+            self.assertNotIn(setup_module.EMBLEM, task.actions)
+
+    def test_reuses_own_build(self):
+        texts = ['编辑', '完成调整', '空白方案', '新建方案', '请选择残象徽记']
+        for slot, reused in (('04', True), ('01', False)):      # 01 是玩家自己的，方块恰好一样
+            task = SetupTask(texts, equipped=OURS, _自动方案=OURS, _自动方案编号='04')
+            task._current_slot = lambda: slot
+            task._open_own_build()
+            self.assertEqual((task.actions[-1] == setup_module.EMBLEM, '新建方案' in task.actions), (reused, not reused))
+
+    def test_unreadable_slot_does_not_create_builds(self):
+        task = SetupTask(['编辑', '空白方案', '新建方案'])
+        task._current_slot = lambda: ''
+        with self.assertRaises(SetupError):
+            task._open_own_build()
+        self.assertNotIn('新建方案', task.actions)
+
+    def test_new_build_must_become_current(self):
+        class Builds(SetupTask):
+            def __init__(self, lost):
+                super().__init__(['编辑', '完成调整', '使用方案'])
+                self.lost, self.slot = lost, '01'
+
+            def click(self, *args, **_):
+                super().click(*args)
+                if self.actions[-1] == '使用方案':
+                    self.lost -= 1
+                    if self.lost < 0:
+                        self.slot = '04'
+                        self.texts.discard('使用方案')
+
+            def _current_slot(self): return self.slot
+
+        self.assertEqual(Builds(lost=1)._use_build('01'), '04')
+        with self.assertRaises(SetupError):         # 一直没启用成功，不能把玩家的编号记成自己的
+            Builds(lost=99)._use_build('01')
+
+    def test_reads_current_slot_below_its_tag(self):
+        task, seen = SetupTask(['当前使用']), []
+        task._has = lambda region, pattern: SimpleNamespace(y=.489 * 1440)
+        task.ocr = lambda *_, frame=None, **__: seen.append(frame.shape[:2]) or [SimpleNamespace(name='称03')]
+        self.assertEqual(task._current_slot(), '03')
+        self.assertEqual(seen, [(round(.639 * 1440) * 3 - round(.579 * 1440) * 3 + 80,
+                                 round(.48 * 2560) * 3 - round(.42 * 2560) * 3 + 80)])
+
+    def test_lost_start_click_is_not_recorded(self):
+        task = SetupTask(['开始挑战', '挑战详情'], tab='简单')
+        task.click = lambda *args, **_: task.actions.append(getattr(args[0], 'text', args))
+        task._auto_started = ''
+        with self.assertRaises(SetupError):
+            task._start_match('简单')
+        self.assertEqual((task.actions, task._auto_started), (['开始挑战'] * 3, ''))
+
+    def test_retries_lost_clicks(self):
+        class Grid(SetupTask):
+            def __init__(self):
+                super().__init__()
+                self.names = ['苍白方块'] * 3 + ['暗金方块', '翠蓝方块']
+                self.on, self.lost = {0, 1}, 1
+
+            def _cells(self):
+                return [(n, i / 10, .27, i in self.on) for i, n in enumerate(self.names)]
+
+            def click(self, x, y, **_):
+                if y < .25:
+                    self.on.discard(round((x - .0265) * 10))
+                elif self.lost:
+                    self.lost -= 1
+                else:
+                    self.on.add(round(x * 10))
+        grid = Grid()
+        grid._replace(lambda names: ['暗金方块', '翠蓝方块', '苍白方块'])
+        self.assertEqual(sorted(grid.names[i] for i in grid.on), ['暗金方块', '翠蓝方块', '苍白方块'])
+
+        class OneSlot(Grid):                # 只解锁了一个栏位：装第一个，并如实返回
+            def click(self, x, y, **_):
+                if y < .25 or not self.on:
+                    super().click(x, y)
+        slot = OneSlot()
+        slot.lost = 0
+        self.assertEqual(slot._replace(lambda names: ['暗金方块', '翠蓝方块'])[1], ['暗金方块'])
+
+    def test_waits_for_tab_and_refills(self):
+        class Slow(SetupTask):
+            # 第一次点标签没反应；第一次换装漏了一个
+            def __init__(self):
+                super().__init__()
+                self.tries, self.fills = 0, 0
+                self.frame[:] = 0
+
+            def click(self, *args, **_):
+                self.tries += 1
+                if self.tries == 2:
+                    x = round(setup_module.TAB_CORNER[setup_module.CURIO_TAB] * 2560)
+                    self.frame[180:225, x - 20:x + 20] = 255
+
+            def _replace(self, choose):
+                self.fills += 1
+                return ['旧闹钟', '机兵模型'], ['旧闹钟', '机兵模型'][:self.fills]
+
+        task = Slow()
+        self.assertEqual(task._fill(setup_module.CURIO_TAB, lambda names: names)[1], ['旧闹钟', '机兵模型'])
+        self.assertEqual((task.tries, task.fills), (2, 2))
+        stuck = SetupTask()
+        with self.assertRaises(SetupError):
+            stuck._open_tab(setup_module.CURIO_TAB)
+
+    def test_cells_ignore_misread_pips(self):
+        class Page(SetupTask):
+            def ocr(self, *_, **__):
+                def box(name, x, y):
+                    return SimpleNamespace(name=name, center=lambda: (x * 2560, (y + .066) * 1440))
+                return [box('翠蓝方块', .08, .27), box('000', .15, .42), box('铸铁方块.', .15, .27)]
+        self.assertEqual([c[0] for c in SetupMixin._cells(Page())], ['翠蓝方块', '铸铁方块.'])
+
+    def test_finds_dice_beyond_first_page(self):
+        class Bag(SetupTask):
+            """4 列、每屏 4 行，每次滚动 2 行。"""
+            def __init__(self, names, on):
+                super().__init__()
+                self.names, self.on, self.top = names, set(on), 0
+
+            def _cells(self):
+                rows = range(self.top, self.top + 4)
+                return [(self.names[r * 4 + c], setup_module.COLUMNS[c], .27 + .15 * (r - self.top), r * 4 + c in self.on)
+                        for r in rows for c in range(4) if r * 4 + c < len(self.names)]
+
+            def scroll(self, x, y, count):
+                last = max(0, -(-len(self.names) // 4) - 4)
+                self.top = min(last, max(0, self.top + (2 if count < 0 else -2)))
+
+            def click(self, x, y, **_):
+                off = min(setup_module.COLUMNS, key=lambda c: abs(c - x)) != x
+                if off:
+                    x, y = x - .0265, y + .056
+                index = (self.top + round((y - .27) / .15)) * 4 + min(range(4), key=lambda c: abs(setup_module.COLUMNS[c] - x))
+                (self.on.discard if off else self.on.add)(index)
+
+        names = [f'方块{i:02}' for i in range(22)]
+        bag = Bag(names, [0, 1, 2, 3, 4, 5])
+        wanted = ['方块21', '方块03', '方块18', '方块00', '方块10', '方块20']
+        found, worn = bag._replace(lambda seen: wanted)
+        self.assertEqual(found, names)
+        self.assertEqual(sorted(worn), sorted(wanted))
+        self.assertEqual(sorted(names[i] for i in bag.on), sorted(wanted))
+
+    def test_clicks_again_when_page_does_not_change(self):
+        class Slow(SetupTask):
+            def click(self, *args, **_):
+                super().click(*args)
+                if len(self.actions) == 3:
+                    self.texts.add('完成调整')
+        task = Slow(['编辑'])
+        task._go((setup_module.MAIN_BUTTON, '编辑'), *setup_module.DONE)
+        self.assertEqual(task.actions, ['编辑'] * 3)
+        with self.assertRaises(SetupError):
+            SetupTask(['编辑'])._go((setup_module.MAIN_BUTTON, '编辑'), *setup_module.DONE)
+
+    def test_skips_when_already_best(self):
+        config = {'_自动徽记': ['深岩徽记', '深岩徽记'], '_自动方案': OURS, '_已解锁': OURS + ['苍白方块'] * 6 + ['靛青方块']}
+        self.assertFalse(SetupTask(**config)._needs_equip(''))
+        self.assertTrue(SetupTask(['已解锁新装备'], **config)._needs_equip(''))
+        self.assertTrue(SetupTask(**config)._needs_equip('选取方块时若选取了偶数个方块，将受到444点「伤害」。'))
+        self.assertTrue(SetupTask()._needs_equip(''))
+        self.assertTrue(SetupTask(徽记='聚响徽记', **config)._needs_equip(''))
+        curios = {'_自动收藏品': ['仿制长剑'], '_已解锁收藏品': ['仿制长剑', '机兵模型']}
+        five = '所有掷出的「5点」均会变为「6点」。'
+        self.assertTrue(SetupTask(**config, **curios)._needs_equip(five))
+        self.assertFalse(SetupTask(**config, **{**curios, '_自动收藏品': ['机兵模型']})._needs_equip(five))
+
+    def test_prepares_once_per_visit_and_reports_problems(self):
+        task = SetupTask(['装备调整', '开始挑战'], tab='简单', 挑战难度='简单')
+        with mock.patch.object(setup_module.time, 'time') as now:
+            for t in np.arange(100, 110, .4):
+                now.return_value = t
+                task._prepare()
+            self.assertEqual(task.actions.count('开始挑战'), 1)
+            manual = SetupTask(['装备调整', '开始挑战'], tab='简单', 挑战难度='手动开始')
+            broken = SetupTask(['装备调整'], tab='简单', 挑战难度='简单')
+            other = SetupTask(['开始挑战'], tab='简单', 挑战难度='简单')       # 别的玩法也可能叫「挑战详情」
+            for t in np.arange(200, 210, .4):
+                now.return_value = t
+                manual._prepare()
+                broken._prepare()
+                other._prepare()
+            self.assertEqual((manual.actions, len(broken.warnings), other.actions), ([], 1, []))
+            broken.texts.add('开始挑战')
+            now.return_value = 300              # 交给玩家之后，去调了很久装备再回来，也不能抢着开始
+            broken._prepare()
+            now.return_value = 302
+            broken._prepare()
+            self.assertEqual(broken.actions, [])
+
+
+class ChainTask(ChainMixin):
+    def __init__(self, texts=(), world=True, **config):
+        self.texts, self.world, self.config = set(texts), world, {'曼弗雷德徽记连打': True, **config}
+        self.keys, self.logs, self.warnings, self._facing_boss = [], [], [], False
+        self._reset_chain()
+
+    def _has(self, region, pattern):
+        return next((SimpleNamespace(name=t) for t in self.texts if re.search(pattern, t)), None)
+
+    def ocr(self, *_, **__): return []
+    def in_team_and_world(self): return self.world
+    def send_key(self, key, **_): self.keys.append(key)
+    def log_info(self, text, **_): self.logs.append(text)
+    def log_warning(self, text, **_): self.warnings.append(text)
+
+
+class TestChain(unittest.TestCase):
+    def test_goes_through_every_emblem_then_turns_off(self):
+        task, used = ChainTask(), []
+        while task.config['曼弗雷德徽记连打']:
+            self.assertTrue(task._chain_check_opponent('曼弗雷德'))
+            used.append(task._wanted_emblem())
+            task._chain_result(True, '排位')
+        self.assertEqual(tuple(used), CHAIN)
+        self.assertEqual((task.config['_已完成徽记'], task._chain_until), ([], 0))
+
+    def test_repeats_emblem_after_loss_and_gives_up(self):
+        task = ChainTask(_已完成徽记=['深岩徽记'])
+        task._chain_check_opponent('曼弗雷德')
+        results = [task._chain_result(False, '排位') for _ in range(MAX_LOSSES)]
+        self.assertEqual(results, [True] * (MAX_LOSSES - 1) + [False])
+        self.assertEqual((task._wanted_emblem(), len(task.warnings)), ('灵药徽记', 1))
+
+    def test_only_affects_the_boss(self):
+        task = ChainTask(徽记='深岩徽记', _已完成徽记=['深岩徽记'])
+        self.assertTrue(task._chain_check_opponent('贝拉克'))        # 玩家自己打开的，照常打
+        self.assertEqual(task._wanted_emblem(), '深岩徽记')
+        self.assertFalse(task._chain_result(True, '排位'))
+        task.config['曼弗雷德徽记连打'] = False
+        task._chain_check_opponent('曼弗雷德')
+        self.assertEqual(task._wanted_emblem(), '深岩徽记')
+
+    def test_unreadable_name_hands_over_to_the_player(self):
+        task = ChainTask()
+        self.assertFalse(task._chain_check_opponent(''))
+        self.assertEqual((task._facing_boss, len(task.warnings), task.keys), (False, 1, []))
+        task.config['曼弗雷德徽记连打'] = False
+        self.assertTrue(task._chain_check_opponent(''))         # 没开连打时不受影响
+
+    def test_only_counts_matches_it_started(self):
+        task = ChainTask()
+        task._chain_check_opponent('曼弗雷德')
+        task._chain_result(True, '')
+        self.assertFalse(task.config.get('_已完成徽记'))
+
+    def test_stops_at_once_when_turned_off(self):
+        task = ChainTask()
+        task._chain_check_opponent('曼弗雷德')
+        task._chain_result(True, '排位')
+        task.config['曼弗雷德徽记连打'] = False
+        self.assertFalse(task._chain_return())
+        self.assertEqual((task.keys, task._chain_until), ([], 0))
+
+    def test_walks_back_and_backs_out_of_wrong_opponent(self):
+        task = ChainTask()
+        self.assertFalse(task._chain_return())                      # 平时在大世界不会乱走
+        task._chain_check_opponent('曼弗雷德')
+        task._chain_result(True, '排位')
+        task._chain_return()
+        task.texts = {'再次挑战'}
+        task._chain_return()
+        self.assertEqual(task.keys, ['w', 'f'])
+        self.assertFalse(task._chain_check_opponent('贝拉克'))
+        self.assertEqual((task.keys[-1], task._chain_until, len(task.warnings)), ('esc', 0, 1))
+
+    def test_stops_walking_when_not_found(self):
+        task = ChainTask()
+        task._chain_check_opponent('曼弗雷德')
+        task._chain_result(True, '排位')
+        for _ in range(40):
+            task._chain_return()
+        self.assertEqual((len(task.warnings), task.keys.count('w')), (1, 17))
+
+
+class MatchTask(task_module.SquareUpTask):
+    height = 1440
+    frame = None        # 真实任务从截图读取，这里由测试提供
+
+    def __init__(self, texts=(), dice='', score=0, world=False, frozen=False):
+        super().__init__(mock.MagicMock(), None)
+        self.config = dict(self.default_config)
+        self.texts, self.values, self.score = set(texts), [int(c) for c in dice], score
+        self.selected, self.world, self.frozen = set(), world, frozen
+        self.allowed = ()
+        self.clicks, self.warnings, self.frame, self.lagging = [], [], self, []
+
+    def dice(self, _):
+        good = bool(self.selected) and all(self.values[i] in self.allowed for i in self.selected)
+        return [SimpleNamespace(value=v, x=i / 10, y=.465, selected=i in self.selected, scoring=i in self.selected and good)
+                for i, v in enumerate(self.values)]
+
+    def _has(self, region, pattern):
+        for text in self.texts:
+            if task_module.re.search(pattern, text):
+                return SimpleNamespace(center=lambda: (2000, 1250), text=text)
+
+    def _number(self, region):
+        if region == task_module.ENEMY_HP:
+            return 1600
+        if self.selected and self.lagging:
+            return self.lagging.pop(0)
+        return self.score
+
+    def click(self, *args, **kwargs):
+        target = getattr(args[0], 'text', args)
+        self.clicks.append(target)
+        if target in (task_module.REROLL, task_module.END):
+            self.texts.discard('选择需要计分的方块')
+        elif len(args) == 2 and args[1] == .465 and not self.frozen:
+            self.selected ^= {round(args[0] * 10)}
+
+    def in_team_and_world(self): return self.world
+    def next_frame(self): return self
+    def sleep(self, _): pass
+    def wait_until(self, condition, time_out=0): return condition()
+    def screenshot(self, *_): pass
+    def log_info(self, *_, **__): pass
+    def log_warning(self, text, **_): self.warnings.append(text)
+
+
+class TestTrigger(unittest.TestCase):
+    def setUp(self):
+        for name, value in (('read_dice', lambda frame: frame.dice(None)), ('read_elixir', lambda frame: 0)):
+            patch = mock.patch.object(task_module, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def test_does_nothing_outside_match(self):
+        for task in (MatchTask(world=True, texts=['投掷', '查看方块']), MatchTask(), MatchTask(['投掷']),
+                     MatchTask(['得分统计', '下一步']), MatchTask(['下一个对手', '确定']), MatchTask(['开始挑战'])):
+            self.assertFalse(task.run())
+            self.assertEqual(task.clicks, [])
+
+    def test_rolls(self):
+        task = MatchTask(['投掷', '查看方块'])
+        self.assertTrue(task.run())
+        self.assertEqual(len(task.clicks), 1)
+
+    def test_selects_then_ends_or_rerolls(self):
+        for dice, kept, button in (('115556', {0, 1, 2, 3, 4}, task_module.END), ('123346', {0}, task_module.REROLL)):
+            task = MatchTask(['选择需要计分的方块'], dice)
+            self.assertTrue(task.run())
+            self.assertEqual(task.selected, kept)
+            self.assertEqual(task.clicks[-1], button)
+
+    def test_waits_for_score_animation(self):
+        # 分数还停在 0 或正在滚动时不能当真，否则 700 分会被误判为该重投
+        for shown in ([], [0, 0, 0, 310, 640, 750, 750], [None] * 9):
+            task = MatchTask(['选择需要计分的方块'], '115556')
+            task.lagging = shown
+            task.run()
+            self.assertEqual(task.clicks[-1], task_module.END, shown)
+
+    def test_closes_effect_intro(self):
+        task = MatchTask(['特殊效果', '点击任意空白处继续'])
+        task.ocr = lambda *_: [SimpleNamespace(name='双方均额外获得一枚', x=1, y=1000)]
+        self.assertTrue(task.run())
+        self.assertEqual((task.clicks, task._effect), ([(.5, .95)], '双方均额外获得一枚'))
+
+    def test_turns_tutorial_pages(self):
+        task = MatchTask(['切换至最后一页后可关闭界面'])
+        self.assertFalse(task.run())                # 不在对局中，是别的玩法的教程
+        task._active_until = task_module.time.time() + 60
+        self.assertTrue(task.run())
+        self.assertEqual(task.clicks, [(.758, .806)])
+
+    def test_closes_rank_up_result(self):
+        task = MatchTask(['获胜奖励', '确定'])
+        task._active_until = task_module.time.time() + 60
+        self.assertTrue(task.run())
+        self.assertEqual(task.clicks, ['确定'])
+
+    def test_reads_rules_from_effect_text(self):
+        task = MatchTask()
+        task._effect = '每次「空掷」时，自身额外受到500点「伤害」。该效果对双方均生效。'
+        self.assertEqual((task._rules().bust_cost, sum(task._rules().keep_cost)), (500, 0))
+        task._effect = '选取偶数个方块时，自身受到444点「伤害」。'
+        self.assertEqual(task._rules().keep_cost, (0, 0, 444, 0, 444, 0, 444, 0, 444))
+        policy = task_module.Policy(3000, rules=task._rules())
+        self.assertEqual(len(policy.choose([1, 5, 2, 3, 4, 4])[0]) % 2, 1)
+
+    def test_confirms_single_page_tutorial_only_in_match(self):
+        task = MatchTask(['深岩徽记', '确认'])
+        self.assertFalse(task.run())
+        task._active_until = task_module.time.time() + 60
+        self.assertTrue(task.run())
+        self.assertEqual(task.clicks, ['确认'])
+
+    def test_unknown_hand_does_not_pause_the_executor(self):
+        # BaseTask 用 _paused 表示任务已暂停，占用它会让任务永远停住
+        task = MatchTask(['选择需要计分的方块'], '223346')
+        task.run()
+        self.assertFalse(task._paused)
+
+    def test_goes_all_in_on_last_turn(self):
+        task = MatchTask()
+        task._effect = '对局开始4个回合后，我方失败。'
+        task._turn = 3
+        self.assertFalse(task._rules().all_in)
+        task._turn = 4
+        self.assertTrue(task._rules().all_in)
+
+    def test_stops_at_damage_cap(self):
+        task = MatchTask()
+        task._effect = '对手单次受到的「伤害」大于阶段内总「生命值」的25%时，只会受到相当于总「生命值」25%的伤害'
+        task._enemy_max = 3400
+        self.assertEqual(task._policy(3400).target, 850)
+        self.assertEqual(task._policy(300).target, 300)
+
+    def test_low_health_makes_self_damage_deadly(self):
+        task = MatchTask()
+        task._effect = '选取「同点」、「三对」和「对子」时，自身受到100点「伤害」。'
+        for own, cost in ((None, 100), (101, 100), (100, task_module.DEADLY), (45, task_module.DEADLY)):
+            task._own = own
+            self.assertEqual(task._rules().group_cost, cost)
+
+    def test_switches_slow_speed_to_fast(self):
+        task = MatchTask(['投掷', '查看方块', '1.0X'])
+        task.run()
+        self.assertEqual(task.clicks, ['1.0X'])
+        task.texts = {'投掷', '查看方块', '2.0X'}
+        task.run()
+        self.assertEqual(len(task.clicks), 2)
+        self.assertNotIn('2.0X', task.clicks)
+
+        stubborn = MatchTask(['投掷', '查看方块', '1.0X'])         # 点了没反应也不会一直点
+        for _ in range(3):
+            stubborn.run()
+        self.assertEqual((stubborn.clicks.count('1.0X'), len(stubborn.clicks)), (2, 3))
+
+        off = MatchTask(['投掷', '查看方块', '1.0X'])
+        off.config['自动加速'] = False
+        off.run()
+        self.assertNotIn('1.0X', off.clicks)
+
+    def test_emblem_ignored_by_opponent(self):
+        task = MatchTask()
+        task.config['徽记等级'] = 3
+        self.assertEqual((task._rules().one, task._rules().combo), (150, 450))
+        task._effect = '对手无视我方装备的「残象徽记」和「收藏品」效果。'
+        self.assertEqual((task._rules().one, task._rules().combo), (100, 0))
+
+    def test_probes_hands_allowed_by_emblem(self):
+        task = MatchTask(['选择需要计分的方块'], '223346')          # 灵药点数是 4：只有 4 能选
+        task.allowed = (4,)
+        self.assertTrue(task.run())
+        self.assertEqual((task.selected, task.clicks[-1]), ({4}, task_module.REROLL))
+
+    def test_elixir_triggers_run_out(self):
+        task = MatchTask(['选择需要计分的方块'], '666612')
+        task.config['徽记'] = '灵药徽记'
+        with mock.patch.object(task_module, 'read_elixir', lambda frame: 6):
+            self.assertEqual(task._rules().free, 0)
+            task.run()
+            self.assertLess(task._elixir_left, 4)
+            task._elixir_left = 0
+            self.assertEqual(task._rules().free, 0)
+
+    def test_flare_blazing_state(self):
+        task = MatchTask(['选择需要计分的方块', '3/7'], '115556')
+        task.config['徽记'] = '热焰徽记'
+        task.run()
+        self.assertEqual((task._blazing, task._rules().roll_gain), (False, 0))
+        task = MatchTask(['选择需要计分的方块', '7/7'], '115556')
+        task.config['徽记'] = '热焰徽记'
+        task.run()
+        self.assertEqual((task._blazing, task._rules().roll_gain), (True, 84))
+        self.assertEqual(task.clicks[-1], task_module.REROLL)        # 平时 700 分会收手，这时该继续
+
+    def test_rematch_starts_clean(self):
+        task = MatchTask(['挑战详情'])
+        task._turn, task._enemy_max, task._size, task._counted = 5, 9999, 7, True
+        task._prepared = True
+        task.run()
+        self.assertEqual((task._turn, task._enemy_max, task._size, task._counted), (0, 0, 6, False))
+
+    def test_counts_a_turn_once(self):
+        task = MatchTask(['投掷', '查看方块'], '115556')
+        task.run()
+        task.run()                                  # 第一下没点上
+        task.texts = {'选择需要计分的方块'}
+        task.run()
+        self.assertEqual(task._turn, 1)
+
+    def test_counts_turns_that_bust_at_once(self):
+        with mock.patch.object(task_module.time, 'time') as now:
+            task = MatchTask(['投掷', '查看方块'])
+            for turn in range(1, 5):                # 首掷就空掷：不会进入选方块，直接轮到对手
+                now.return_value = 1000 + 20 * turn
+                task.run()
+                self.assertEqual(task._turn, turn)
+
+    def lose_to_boss(self, started, texts=('得分统计', '再次挑战')):
+        task = MatchTask(texts)
+        task.config['曼弗雷德徽记连打'] = True
+        task._facing_boss, task._auto_started = True, started
+        task._active_until = task_module.time.time() + 60
+        task._number = lambda region: 0
+        for _ in range(5):
+            task.run()
+        return task
+
+    def test_chain_retries_but_never_replays_paid_duels(self):
+        for started in ('简单', '排位'):             # 页面没动就是没点上，接着点
+            self.assertEqual(self.lose_to_boss(started).clicks, ['再次挑战'] * 5)
+        for started in ('对决', ''):                 # 对决会再付瓶盖；空表示玩家自己开始的
+            task = self.lose_to_boss(started)
+            self.assertEqual((task.clicks, len(task.warnings)), ([], 1))
+        self.assertEqual(self.lose_to_boss('简单')._chain_losses, 1)      # 同一个结算页只记一次
+
+    def test_win_goes_to_the_next_page(self):
+        task = self.lose_to_boss('排位', ('得分统计', '下一步', '再次挑战'))
+        self.assertEqual(set(task.clicks), {'下一步'})
+        self.assertEqual(len(task.config['_已完成徽记']), 1)
+
+    def test_details_page_forgets_who_started_the_last_match(self):
+        task = MatchTask(['挑战详情'])
+        task._prepared, task._auto_started = True, '简单'
+        task.run()
+        self.assertEqual((task._prepared, task._auto_started), (True, ''))      # 玩家去调装备，还是同一次
+        task._in_match = True
+        task.run()
+        self.assertFalse(task._prepared)                                        # 打完一局又回来了
+
+    def test_undoes_wrong_selection(self):
+        task = MatchTask(['选择需要计分的方块'], '115556')
+        task.selected = {5}
+        task.run()
+        self.assertEqual(task.selected, {0, 1, 2, 3, 4})
+
+    def test_leaves_unknown_hand_to_player(self):
+        for task in (MatchTask(['选择需要计分的方块'], '223346'), MatchTask(['选择需要计分的方块'], '115556', frozen=True)):
+            self.assertFalse(task.run())
+            count = len(task.clicks)
+            self.assertFalse(task.run())
+            self.assertEqual((len(task.warnings), len(task.clicks)), (1, count))
+            self.assertNotIn(task_module.END, task.clicks)
+            self.assertNotIn(task_module.REROLL, task.clicks)
+
+    def test_closes_result_only_after_match(self):
+        task = MatchTask(['投掷', '查看方块'])
+        task.run()
+        task.texts = {'得分统计', '下一步'}
+        self.assertTrue(task.run())
+        task.texts = {'下一个对手', '确定'}
+        self.assertTrue(task.run())
+        self.assertEqual(task.clicks[1:], ['下一步', '确定'])
+        task.config['自动关闭结算界面'] = False
+        self.assertFalse(task.run())
+
+
+if __name__ == '__main__':
+    unittest.main()
