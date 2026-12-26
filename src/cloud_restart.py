@@ -5,6 +5,10 @@
 浏览器配置重开一个实例。任务里遇到这类异常时只会试一两次弹窗重试就停掉，挂机
 一夜等于白挂。
 
+**默认关闭**：重开浏览器要重新排队进云游戏、可能消耗时长，属于用户能感知的行为，
+所以由任务配置 ``Cloud Error Restarts`` 控制，默认 0（只保留原来的弹窗重试）。
+只有画面/连接类错误（卡死、断线、识别超时）会走恢复；程序错误直接抛出。
+
 本模块只用 ok-script 的公共接口重启浏览器，不需要框架私有 API::
 
     manager.capture_method.close()
@@ -25,14 +29,15 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Callable
 
-from ok import Logger, TaskDisabledException
+from ok import Logger, TaskDisabledException, WaitFailedException
 
 logger = Logger.get_logger(__name__)
 
-# 默认最多重启 5 次，避免永久性错误上无限循环重启。
-DEFAULT_MAX_RESTARTS = 5
+# 默认 0 次 = 不重启。重开浏览器会让用户重新排队进云游戏，默认不能替用户决定。
+DEFAULT_MAX_RESTARTS = 0
 # 刷新后给浏览器一点时间加载 DOM/播放器，再开始识别画面。
 PAGE_SETTLE_SECONDS = 5
 # 同样的错误连续出现这么多次，说明重启解决不了（代码/配置错误），提前停止。
@@ -40,6 +45,18 @@ REPEAT_ERROR_LIMIT = 3
 
 # 这些异常永远不应该被"重启重跑"吞掉。
 _NEVER_RETRY = (TaskDisabledException, SystemExit, KeyboardInterrupt)
+
+# 只有"页面坏了"这类错误值得重开浏览器：卡死、断线、识别超时。
+_RESTARTABLE_TYPES = (TimeoutError, asyncio.TimeoutError, ConnectionError, WaitFailedException)
+# 程序错误重开浏览器不会变好，只会把真 bug 掩盖成无限重启。
+_NON_RESTARTABLE_TYPES = (TypeError, ValueError, KeyError, IndexError, AttributeError,
+                          NameError, ImportError, AssertionError, ZeroDivisionError,
+                          NotImplementedError, SyntaxError)
+# 云串流/浏览器/识别层抛的普通异常，只能靠消息判断。
+_RESTARTABLE_KEYWORDS = ('timeout', 'timed out', 'time out', '超时',
+                         'disconnect', 'connection', 'reconnect', 'network', '断线', '连接',
+                         'target closed', 'page closed', 'browser has been closed',
+                         'websocket', 'not connected', 'wait failed', 'no such frame')
 
 
 def is_cloud_game(task) -> bool:
@@ -72,21 +89,38 @@ def _error_signature(error: BaseException) -> tuple:
     return (type(error).__name__, str(error)[:200])
 
 
-def _max_restarts(task, override=None) -> int:
+def restart_limit(task, override=None) -> int:
+    """允许重启浏览器几次；0 = 关闭（默认）。
+
+    次数来自任务配置项 ``Cloud Error Restarts``（见 ``FarmEchoTask`` 的
+    ``default_config`` / ``config_type``），用户可以选 0/1/3/5，读不到就按 0。
+    """
     if override is not None:
         try:
             return max(0, int(override))
         except (TypeError, ValueError):
             return DEFAULT_MAX_RESTARTS
-    saved = getattr(task, 'config', None) or {}
-    if isinstance(saved, dict):
-        for key in ('Cloud Error Restarts', 'CloudAutoRestartCount'):
-            if key in saved:
-                try:
-                    return max(0, int(saved[key]))
-                except (TypeError, ValueError):
-                    break
+    config = getattr(task, 'config', None) or {}
+    if isinstance(config, dict):
+        try:
+            return max(0, int(config.get('Cloud Error Restarts', DEFAULT_MAX_RESTARTS)))
+        except (TypeError, ValueError):
+            return DEFAULT_MAX_RESTARTS
     return DEFAULT_MAX_RESTARTS
+
+
+def is_restartable(error: BaseException) -> bool:
+    """这个异常该不该靠重开浏览器恢复。
+
+    只认"页面坏了"这一类：画面卡死、断线、识别超时。程序错误（KeyError、TypeError
+    等）重开浏览器不会变好，重试只会把真 bug 掩盖成无限重启，所以直接抛出去。
+    """
+    if isinstance(error, _NEVER_RETRY) or isinstance(error, _NON_RESTARTABLE_TYPES):
+        return False
+    if isinstance(error, _RESTARTABLE_TYPES):
+        return True
+    message = str(error).lower()
+    return any(word in message for word in _RESTARTABLE_KEYWORDS)
 
 
 async def _reload_async(capture) -> bool:
@@ -208,10 +242,11 @@ def run_with_cloud_restart(task, runner: Callable[[], object], *,
     """运行 ``runner``，出错时重启云游戏浏览器并从头重跑。
 
     ``runner`` 会运行多次，必须是幂等的完整流程（重新等待进入大世界后重新执行
-    任务主体）。用户点停止等异常原样抛出；连续 ``REPEAT_ERROR_LIMIT`` 次同样的
-    错误判定为无法自动恢复；超过次数上限后把最后一次异常抛出。
+    任务主体）。用户点停止等异常原样抛出；程序错误不重启；连续
+    ``REPEAT_ERROR_LIMIT`` 次同样的错误判定为无法自动恢复；超过次数上限
+    （``Cloud Error Restarts``，默认 0）后把最后一次异常抛出。
     """
-    limit = _max_restarts(task, max_restarts)
+    limit = restart_limit(task, max_restarts)
     label = name or getattr(task, 'name', 'cloud task')
     restarts = 0
     last_signature = None
@@ -227,6 +262,17 @@ def run_with_cloud_restart(task, runner: Callable[[], object], *,
         except Exception as error:
             # 本地客户端沿用原有的错误处理，不做重启。
             if not is_cloud_game(task):
+                raise
+            # 程序错误（KeyError/TypeError…）重开浏览器不会变好，别把真 bug 掩盖成重启。
+            if not is_restartable(error):
+                task.log_error(f'{label} failed with an error that a restart cannot fix, '
+                               f'not restarting the browser', error)
+                raise
+            # 用户没打开「Cloud Error Restarts」时，一次都不重启，行为与改动前一致。
+            if limit <= 0:
+                task.log_error(f'{label} failed; set "Cloud Error Restarts" to let the '
+                               f'cloud browser restart automatically', error)
+                task.info_set('Status', 'Failed')
                 raise
 
             restarts += 1

@@ -19,16 +19,19 @@ class RealmRestartError(WaitFailedException):
 
 
 def _cloud_auto_restart_enabled(task) -> bool:
-    """云鸣潮 + 传送进本时才自动重启浏览器续刷。
+    """云鸣潮 + 传送进本 + 用户把「Cloud Error Restarts」调大于 0 时才自动重启浏览器续刷。
 
     传送关掉（自己走进副本）时，重启浏览器会退回大世界还得手动跑图进本，不如沿用
-    原来的「领奖/月卡/断线」轻量重试；本地客户端也不做重启。任务子类或测试替身
-    没有这两个能力时按不启用处理。
+    原来的「领奖/月卡/断线」轻量重试；本地客户端也不做重启；次数默认 0（关闭），
+    因为重开浏览器要重新排队进云游戏。任务子类或测试替身没有这些能力时按不启用处理。
     """
     try:
         teleport = getattr(task, 'teleport_to_boss_enabled', None)
         is_browser = getattr(task, 'is_browser', None)
-        return bool(teleport and teleport() and is_browser and is_browser())
+        if not (teleport and teleport() and is_browser and is_browser()):
+            return False
+        from src.cloud_restart import restart_limit
+        return restart_limit(task) > 0
     except Exception as error:  # 设备尚未就绪时取不到，按不启用处理
         logger.debug(f'farm 4c cloud restart check failed: {error}')
         return False
@@ -56,6 +59,7 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
             'Which Weekly Boss to Teleport': 1,
             'Which Boss Challenge to Teleport': 1,
             'Which Special Nightmare to Teleport': 1,
+            'Cloud Error Restarts': '0',
         })
         self.config_description.update({
             'Boss': 'Select boss profile (includes Combat Wait Time)',
@@ -67,6 +71,10 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
             'Which Weekly Boss to Teleport': 'From Top to Bottom, Starting with 1',
             'Which Boss Challenge to Teleport': 'From Top to Bottom, Starting with 1',
             'Which Special Nightmare to Teleport': 'From Top to Bottom, Starting with 1',
+            'Cloud Error Restarts': 'Cloud game only: how many times the browser may restart after a freeze, '
+                                    'a disconnect or a screen that keeps timing out, before the task stops. '
+                                    '0 keeps the old behaviour (no restart). Entering the cloud game again can '
+                                    'queue or use play time, so this is off by default.',
         })
         self.find_echo_method = ['Yolo', 'Run in Circle', 'Walk']
         self.config_type['Teleport to Boss'] = {'type': "drop_down",
@@ -81,6 +89,7 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
                                                 }}
         self.config_type['Boss Level'] = {'type': "drop_down", 'options': ['50', '60', '70', '80', '90'], }
         self.config_type['Echo Pickup Method'] = {'type': "drop_down", 'options': self.find_echo_method}
+        self.config_type['Cloud Error Restarts'] = {'type': "drop_down", 'options': ['0', '1', '3', '5']}
         self.boss_list = ['Other', 'Hyvatia', 'Fallacy of No Return', 'Sentry Construct', 'Lorelei', 'Lioness of Glory',
                           'Nightmare: Hecate', 'Fenrico', 'Nameless Explorer']
         self.config_type['Boss'] = {'type': "drop_down", 'options': self.boss_list}
