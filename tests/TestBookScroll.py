@@ -93,6 +93,36 @@ class TestBookScroll(unittest.TestCase):
                     task.click_on_book_target(number, 9)
                 task.click.assert_not_called()
 
+    def test_three_visible_boss_rows_track_fourth_across_a_header(self):
+        # First frame has rows 1/2/3. After the scroll, rows 2/3/4/5 are visible.
+        task = self.make_task((1920, 1080), [])
+        before = task.frame.copy()
+        after = np.zeros_like(before)
+        after[405:543] = before[720:858]
+
+        def buttons(frame=None):
+            centers = (416, 636, 789) if task.frame is before else (321, 474, 695, 848)
+            return [Box(1800, y - 10, 20, 20) for y in centers]
+
+        def scroll(target, y=None, **kwargs):
+            if y is not None:
+                task.executor.frame = after
+            else:
+                task.selected.append(target.y + target.height // 2)
+
+        task.executor.frame = before
+        task._book_proceed_buttons = buttons
+        task.click = scroll
+        self.assertTrue(task.click_on_book_target(4, 12))
+        self.assertEqual(task.selected, [695])
+
+    def test_missing_middle_button_is_not_a_three_row_layout(self):
+        task = self.make_task((1920, 1080), [150])
+        task.executor.frame[540:630, 1750:1840] = 0
+        with self.assertRaisesRegex(Exception, 'boss_proceed'):
+            task.click_on_book_target(4, 12)
+        self.assertFalse(task.selected)
+
     def test_first_page_needs_no_scroll(self):
         task = self.make_task((1920, 1080), [])
         self.assertTrue(task.click_on_book_target(4, 20, [5] * 4))
