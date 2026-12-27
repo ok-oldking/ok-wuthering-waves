@@ -110,11 +110,15 @@ class ChangeEchoTask(BaseWWTask, FindFeature):
             return None
         row = y / self.height
         radio = self.box_of_screen(column - 0.004, row - 0.007, column + 0.004, row + 0.007)
-        color = radio.crop_frame(self.frame)[:, :, :3].mean(axis=(0, 1))
+        pixels = radio.crop_frame(self.frame)[:, :, :3]
+        color = pixels.mean(axis=(0, 1))
         if not selected:
             return choice if color.min() > 243 else None
         # A dark or colored mark, never a blank or disabled grey circle.
-        if color.mean() < 120 or color.max() - color.min() > 35:
+        # The mark is a white tick on a dark disc, so its average brightness is
+        # close to mid-grey. Measure how much of it is dark instead.
+        dark_ratio = (pixels.max(axis=2) < 120).mean()
+        if dark_ratio > 0.4 or color.max() - color.min() > 35:
             return self._active_button('确认', 0.69, 0.78, 0.91, 0.89, dark=True)
         return None
 

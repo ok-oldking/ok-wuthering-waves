@@ -50,7 +50,9 @@ class TestChangeEchoTask(unittest.TestCase):
             self.confirm = []
         else:
             x = 655 if box.x == 300 else 1130
-            self.task.frame[312:333, x-10:x+10] = 35
+            # A white tick on a dark disc, as the game draws it.
+            self.task.frame[306:339, x-16:x+16] = 72
+            self.task.frame[312:333, x-2:x+4] = 255
 
     def test_exact_match_in_either_order_and_one_spend(self):
         for target in ('暴击', '暴击伤害'):
