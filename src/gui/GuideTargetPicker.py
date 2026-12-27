@@ -73,6 +73,9 @@ def install_ui(task):
                 counter = QLabel()
                 actions.addWidget(counter, 1)
                 listing = QListWidget()
+                listing.setStyleSheet(
+                    "QListWidget::indicator:unchecked { border: 2px solid #808080; border-radius: 3px; }"
+                )
                 self.lists[group] = listing
                 listing.setIconSize(QSize(38, 38))
                 listing.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
