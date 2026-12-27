@@ -3,6 +3,9 @@ import re
 from src.Labels import Labels
 from src.task.BaseWWTask import BaseWWTask
 from src.task.task_icons import task_icon
+from src.task.standard_fusion import StandardFusion
+
+MANUAL_STANDARD_FUSION = "Manual standard fusion (Simplified Chinese, all Echoes to keep are locked)"
 
 FULL_BATCH_PATTERN = re.compile(r"100\s*/\s*100")
 
@@ -20,8 +23,20 @@ class MergeEchoTask(BaseWWTask):
             "Merge discarded Echoes in full batches of 100."
         )
         self.notify_if_not_enough = True
+        self.default_config[MANUAL_STANDARD_FUSION] = False
+        self.config_description[MANUAL_STANDARD_FUSION] = (
+            "Manual runs only. Fuse in the Data Bank until fewer than 5 materials remain. "
+            "Only known quality and rarity warnings are confirmed automatically. "
+            "Discarded first changes the sort order only. Lock all Echoes to keep, "
+            "as unlocked Echoes may be consumed even if not discarded."
+        )
 
     def run(self):
+        # DailyTask suppresses this notification and keeps its existing bag threshold.
+        if self.notify_if_not_enough and self.config.get(MANUAL_STANDARD_FUSION, False):
+            if self.game_lang != 'zh_CN':
+                raise RuntimeError('Standard fusion requires a Simplified Chinese game client')
+            return StandardFusion.run(self)
         self.ensure_main()
         hotkey = self.key_config.get("Bag Key", "b")
         self.send_key(hotkey)

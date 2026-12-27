@@ -2311,3 +2311,16 @@ msgstr "云游戏出错重启次数"
 
 msgid "Cloud game only: how many times the browser may restart after a freeze, a disconnect or a screen that keeps timing out, before the task stops. 0 keeps the old behaviour (no restart). Entering the cloud game again can queue or use play time, so this is off by default."
 msgstr "仅云游戏：画面卡死、断线或持续识别超时后，浏览器最多重启几次，超过就停止任务。0 保持原行为（不重启）。重新进入云游戏可能需要排队或消耗时长，所以默认关闭。"
+
+msgid ""
+"Manual standard fusion (Simplified Chinese, all Echoes to keep are locked)"
+msgstr "手动标准融合（简中，已锁定所有要保留的声骸）"
+
+msgid ""
+"Manual runs only. Fuse in the Data Bank until fewer than 5 materials remain."
+" Only known quality and rarity warnings are confirmed automatically. "
+"Discarded first changes the sort order only. Lock all Echoes to keep, as "
+"unlocked Echoes may be consumed even if not discarded."
+msgstr ""
+"仅手动运行。通过数据坞连续标准融合，全选后不足 5 "
+"件时停在融合页。仅自动确认已知的品质和稀有度提示。已弃置优先只是排序，可能消耗未锁定且未弃置的声骸。请先锁定要保留的声骸。"
