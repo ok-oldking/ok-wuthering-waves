@@ -2305,3 +2305,6 @@ msgstr "领取版本奖励"
 
 msgid "Check event gifts and collect all mail attachments at the start of each run."
 msgstr "每次开始日常任务时，检查并领取签到等活动赠礼和全部邮件附件。"
+
+msgid "No fast travel to this beacon. Select another Forgery Challenge."
+msgstr "附近信标无法快速到达，请选择其他凝素领域。"

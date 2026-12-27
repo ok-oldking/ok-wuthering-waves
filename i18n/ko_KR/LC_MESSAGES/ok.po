@@ -2257,3 +2257,6 @@ msgstr "버전 보상 수령"
 
 msgid "Check event gifts and collect all mail attachments at the start of each run."
 msgstr "매일 임무를 시작할 때마다 출석 등 이벤트 선물을 확인하고 우편 첨부 보상을 모두 받습니다."
+
+msgid "No fast travel to this beacon. Select another Forgery Challenge."
+msgstr "이 비콘으로 빠르게 이동할 수 없습니다. 다른 응소의 영역을 선택하세요."
