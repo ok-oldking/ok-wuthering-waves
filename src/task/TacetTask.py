@@ -22,6 +22,7 @@ class TacetTask(WWOneTimeTask, BaseCombatTask):
         default_config = {
             'Which Tacet Suppression to Farm': 1,  # starts with 1
         }
+        # The new first region has a single Tacet field before Huanglong.
         self.structure = [1, 4, 5, 5, 7]
         self.total_number = sum(self.structure)
         self.target_enemy_time_out = 10
@@ -40,9 +41,10 @@ class TacetTask(WWOneTimeTask, BaseCombatTask):
             6: [],
             7: [],
             8: [],
-            9: [["a", 0.3]],
-            10: [["d", 0.6]],
-            11: [["a", 1.5], ["w", 3], ["a", 2.5]],
+            9: [],
+            10: [["a", 0.3]],
+            11: [["d", 0.6]],
+            12: [["a", 1.5], ["w", 3], ["a", 2.5]],
         }
         self.stamina_once = 60
 
@@ -184,6 +186,6 @@ class TacetTask(WWOneTimeTask, BaseCombatTask):
 
     def teleport_to_tacet(self, index):
         self.info_set('Teleport to Tacet Suppression', index)
-        if index >= self.total_number:
+        if not 0 <= index < self.total_number:
             raise IndexError(self.tr('Index out of range, max is {total_number}').format(total_number=self.total_number))
         return self.click_on_book_target(index + 1, self.total_number, self.structure)

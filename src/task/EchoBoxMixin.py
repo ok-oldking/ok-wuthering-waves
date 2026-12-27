@@ -27,7 +27,7 @@ class EchoBoxMixin:
             'quantity': r'使用數目|使用数目', 'reward': r'點擊空白處繼續|点击空白处继续',
         },
         'en_US': {
-            'special': r'Special', 'use': r'Use', 'confirm': r'Confirm', 'cancel': r'Cancel',
+            'special': r'Special|Valuables', 'use': r'Use', 'confirm': r'Confirm', 'cancel': r'Cancel',
             'quantity': r'Quantity(?:\s+to\s+Use)?|Use\s+(?:Amount|Quantity)|Amount',
             'reward': r'(?:Click|Tap)\s+(?:anywhere|(?:the\s+)?blank\s+(?:area|space))'
                       r'\s+to\s+(?:continue|close)|Click\s+to\s+Continue',
