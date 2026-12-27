@@ -3,6 +3,7 @@ import re
 
 from ok import Logger, TaskDisabledException
 from src.Labels import Labels
+from src.task import guide_targets as guide
 from src.task.CultivationTask import CultivationTask
 from src.task.FarmEchoTask import FarmEchoTask
 from src.task.ForgeryTask import ForgeryTask
@@ -101,6 +102,10 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
         }
         self.add_exit_after_config()
         self.description = "Login, claim monthly card, farm echo, and claim daily reward"
+
+    def post_init(self):
+        super().post_init()
+        guide.install_target_editor(self)
 
     def run(self):
         self.validate_additional_tasks()

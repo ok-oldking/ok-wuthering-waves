@@ -125,6 +125,21 @@ class TestGuideTargets(unittest.TestCase):
             self.assertFalse(task._enter_guide_target(15))
         destination.assert_not_called()
 
+    def test_legacy_empty_categories_keep_both_groups(self):
+        for config in ({}, {guide.FARM: []}, {guide.FARM: None}):
+            with self.subTest(config=config):
+                task = NightmareNestTask.__new__(NightmareNestTask)
+                task.config = config
+                task._init_queue()
+                self.assertEqual(task.queues, [task.go_nest, task.go_nest_scroll,
+                                               task.go_nightmare, task.go_nightmare_scroll])
+
+    def test_explicit_category_stays_restricted(self):
+        task = NightmareNestTask.__new__(NightmareNestTask)
+        task.config = {guide.FARM: [guide.NIGHT]}
+        task._init_queue()
+        self.assertEqual(task.queues, [task.go_nightmare, task.go_nightmare_scroll])
+
     def test_unsupported_layout_does_not_expand_filter(self):
         task = NightmareNestTask.__new__(NightmareNestTask)
         task.config = {guide.FARM: [guide.NEST], guide.TARGETS: {guide.NEST: [2]}}

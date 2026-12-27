@@ -32,6 +32,17 @@ NAMES = {
 }
 
 
+def install_target_editor(task):
+    locale = task.executor.locale
+    if (locale.name() if hasattr(locale, 'name') else str(locale)) != 'zh_CN':
+        return
+    try:
+        from src.gui.GuideTargetPicker import install_ui
+        install_ui(task)
+    except ImportError as exc:
+        task.logger.info(f'F2 target editor unavailable: {exc}')
+
+
 def label(group, number):
     return f'{number:02d}  {NAMES[group][number - 1]}'
 

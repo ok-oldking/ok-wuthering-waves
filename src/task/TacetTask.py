@@ -48,6 +48,10 @@ class TacetTask(WWOneTimeTask, BaseCombatTask):
         }
         self.stamina_once = 60
 
+    def post_init(self):
+        super().post_init()
+        guide.install_target_editor(self)
+
     def run(self):
         super().run()
         self.ensure_main(time_out=180)

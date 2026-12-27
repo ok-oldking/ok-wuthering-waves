@@ -1,5 +1,4 @@
 """Qt-only controls for the Simplified Chinese F2 catalog."""
-from functools import wraps
 
 import cv2
 
@@ -7,7 +6,7 @@ from src.task.guide_targets import (DAILY_PICKER, FARM, LABELS, NAMES, NEST, NIG
                                     TARGETS, catalog, label)
 
 
-def install_ui():
+def install_ui(task):
     from src.task.DailyTask import ADDITIONAL_TASKS, DailyTask
     from src.task.NightmareNestTask import NightmareNestTask
     from src.task.TacetTask import TacetTask
@@ -17,14 +16,8 @@ def install_ui():
                                    QWidget, QListWidget, QListWidgetItem, QMessageBox, QAbstractItemView)
     from ok.ui.qt.kit.buttons import Button
     from ok.ui.qt.kit.inputs import ComboBox
-    from ok.ui.qt.tasks.config_form import ConfigForm
     from ok.ui.qt.tasks.config_editors import ConfigEditor
-
-    # ok-script 3.0.34 has no custom config editor factory. Delegate all unrelated rows.
-    create = ConfigForm._create_config_widget
-    original_init = ConfigForm.__init__
-    if getattr(create, '_guide_picker', False):
-        return
+    from src.gui.TargetEditor import install_editor
 
     def icon(group, number):
         pixmap = QPixmap()
@@ -153,7 +146,7 @@ def install_ui():
 
         def selected(self):
             data = self.config.get(TARGETS, {})
-            categories = self.config.get(FARM) or []
+            categories = self.config.get(FARM) or [NIGHT, NEST]
             result = {}
             for group in (NEST, NIGHT):
                 numbers = range(1, len(NAMES[group]) + 1)
@@ -193,24 +186,20 @@ def install_ui():
             self.update_config([g for g in (NIGHT, NEST) if choices[g]])
             self.update_value()
 
-    @wraps(original_init)
-    def bind(form, task, config, default_config, config_description, config_type, parent=None):
-        # A per-account form edits a separate config. Never expose the global nest picker there.
-        if (isinstance(task, DailyTask) and config is task.config and ADDITIONAL_TASKS in (config_type or {})
-                and task.get_task_by_class(NightmareNestTask) is not None):
-            config_type = dict(config_type)
-            config_type[DAILY_PICKER] = {'type': 'button'}
-        original_init(form, task, config, default_config, config_description, config_type, parent)
+    def edit_nests(config):
+        picker = Picker(config)
+        try:
+            picker.edit()
+        finally:
+            picker.deleteLater()
 
-    def make(form, key, value):
-        if key == TACET and isinstance(form.task, (DailyTask, TacetTask)):
-            return TacetPicker(form)
-        if key == FARM and isinstance(form.task, NightmareNestTask):
-            return Picker(form.config)
-        if key == DAILY_PICKER and isinstance(form.task, DailyTask):
-            return Picker(form.task.get_task_by_class(NightmareNestTask).config)
-        return create(form, key, value)
-
-    make._guide_picker = True
-    ConfigForm._create_config_widget = make
-    ConfigForm.__init__ = bind
+    if isinstance(task, NightmareNestTask):
+        install_editor(task, FARM, '选择聚落', lambda form, *_: Picker(form.config), (), edit=edit_nests)
+    if isinstance(task, (DailyTask, TacetTask)):
+        install_editor(task, TACET, '选择无音区', lambda form, *_: TacetPicker(form), (TACET,))
+    if isinstance(task, DailyTask) and ADDITIONAL_TASKS in task.config_type:
+        nests = task.get_task_by_class(NightmareNestTask)
+        if nests is not None:
+            shared = nests.config
+            install_editor(task, DAILY_PICKER, '选择聚落', lambda *_: Picker(shared), (),
+                           global_only=True, edit=lambda _: edit_nests(shared))

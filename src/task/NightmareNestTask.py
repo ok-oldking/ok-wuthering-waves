@@ -54,13 +54,7 @@ class NightmareNestTask(WWOneTimeTask, BaseCombatTask):
 
     def post_init(self):
         super().post_init()
-        locale = self.executor.locale
-        if (locale.name() if hasattr(locale, 'name') else str(locale)) == 'zh_CN':
-            try:
-                from src.gui.GuideTargetPicker import install_ui
-                install_ui()
-            except (ImportError, AttributeError) as exc:
-                logger.info(f'F2 target editor unavailable: {exc}')
+        guide.install_target_editor(self)
 
     def run(self):
         self._capture_mode = False
@@ -272,7 +266,7 @@ class NightmareNestTask(WWOneTimeTask, BaseCombatTask):
             self.log_warning('Selected nests require the Simplified Chinese 16:9 guidebook')
             self.queues = []
             return
-        quests = self.config.get('Which to Farm', ['Nightmare Purification', 'Tacet Discord Nest']) or []
+        quests = self.config.get(guide.FARM) or [guide.NIGHT, guide.NEST]
         actions = []
         if 'Tacet Discord Nest' in quests:
             actions.append(self.go_nest)

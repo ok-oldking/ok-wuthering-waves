@@ -904,6 +904,24 @@ class TestMultiAccountConfigUI(unittest.TestCase):
             card.close()
             card.deleteLater()
 
+    def test_target_buttons_only_edit_account_drafts(self):
+        from src.gui.TargetEditor import account_types
+
+        original = {'target': 1}
+        draft = {'target': 2}
+        types = {
+            'shared': {'type': 'button', 'global_only': True},
+            'target': {'type': 'button', 'callback': Mock(),
+                       'account_action': lambda config: config.update(target=3)},
+        }
+        actions = account_types(types, draft)
+        self.assertNotIn('shared', actions)
+        actions['target']['callback'](False)
+        self.assertEqual(draft['target'], 3)
+        self.assertEqual(original['target'], 1)
+        types['target']['callback'].assert_not_called()
+        self.assertIn('shared', types)
+
     def test_real_daily_config_uses_identical_widgets_and_subconfig_rules(self):
         executor = SimpleNamespace(scene=None, text_fix={},
                                    global_config=SimpleNamespace(get_config=lambda name: {}))
