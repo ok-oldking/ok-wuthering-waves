@@ -172,6 +172,8 @@ class Labels(str, Enum):
     echo_enhance_confirm = 'echo_enhance_confirm'
     echo_enhance_success = 'echo_enhance_success'
     echo_enhance_to = 'echo_enhance_to'
+    echo_fusion_discard = 'echo_fusion_discard'
+    echo_fusion_minus = 'echo_fusion_minus'
     echo_locked = 'echo_locked'
     echo_merge = 'echo_merge'
     echo_not_dropped = 'echo_not_dropped'
