@@ -52,6 +52,11 @@ _RESTARTABLE_TYPES = (TimeoutError, asyncio.TimeoutError, ConnectionError, WaitF
 _NON_RESTARTABLE_TYPES = (TypeError, ValueError, KeyError, IndexError, AttributeError,
                           NameError, ImportError, AssertionError, ZeroDivisionError,
                           NotImplementedError, SyntaxError)
+# 任务层经常把真实原因包一层再抛（例如传送阶段统一抛
+# ``RuntimeError('Teleport to boss failed') from e``），只看最外面那个异常永远判不出
+# 是不是"页面坏了"，所以沿 __cause__/__context__ 往下找到根因再判断。
+CAUSE_DEPTH_LIMIT = 10
+
 # 云串流/浏览器/识别层抛的普通异常，只能靠消息判断。
 _RESTARTABLE_KEYWORDS = ('timeout', 'timed out', 'time out', '超时',
                          'disconnect', 'connection', 'reconnect', 'network', '断线', '连接',
@@ -109,18 +114,53 @@ def restart_limit(task, override=None) -> int:
     return DEFAULT_MAX_RESTARTS
 
 
+def _error_chain(error: BaseException) -> list:
+    """异常本身 + 被它包装起来的根因（``raise X from e``）。
+
+    ``__context__`` 只在没有 ``__cause__`` 时跟进，避免同一条链走两遍；深度有上限，
+    防止自引用或异常链成环时死循环。
+    """
+    chain = []
+    seen = set()
+    current = error
+    while current is not None and len(chain) < CAUSE_DEPTH_LIMIT:
+        if id(current) in seen:
+            break
+        seen.add(id(current))
+        chain.append(current)
+        current = current.__cause__ or current.__context__
+    return chain
+
+
+def restart_opted_out(error: BaseException) -> bool:
+    """这个异常是否被任务层明确标记为"不许重启浏览器"。
+
+    例如 ``RealmRestartError``（未确认的重新挑战）虽然继承 ``WaitFailedException``，
+    但重开浏览器会丢掉"这一轮到底进没进本"的上下文，继续跑会把未确认当成已确认。
+    """
+    return any(getattr(item, 'no_cloud_restart', False) for item in _error_chain(error))
+
+
 def is_restartable(error: BaseException) -> bool:
     """这个异常该不该靠重开浏览器恢复。
 
-    只认"页面坏了"这一类：画面卡死、断线、识别超时。程序错误（KeyError、TypeError
-    等）重开浏览器不会变好，重试只会把真 bug 掩盖成无限重启，所以直接抛出去。
+    只认"页面坏了"这一类：画面卡死、断线、识别超时。判断沿异常链走，因为任务层会
+    把根因包一层再抛。程序错误（KeyError、TypeError 等）重开浏览器不会变好，重试只会
+    把真 bug 掩盖成无限重启，所以直接抛出去。
+
+    ``CannotFindException``（"这一帧没找到目标"）刻意算作不可重启：它多半是加载/过场
+    的瞬间，或模板与画面版本不符，重开浏览器要重新排队进云游戏，结果一样找不到；
+    真正卡死的页面会在等待超时后以 ``WaitFailedException`` 冒上来，那条路径才重启。
     """
-    if isinstance(error, _NEVER_RETRY) or isinstance(error, _NON_RESTARTABLE_TYPES):
+    chain = _error_chain(error)
+    if restart_opted_out(error):
         return False
-    if isinstance(error, _RESTARTABLE_TYPES):
+    if any(isinstance(item, _NEVER_RETRY) or isinstance(item, _NON_RESTARTABLE_TYPES)
+           for item in chain):
+        return False
+    if any(isinstance(item, _RESTARTABLE_TYPES) for item in chain):
         return True
-    message = str(error).lower()
-    return any(word in message for word in _RESTARTABLE_KEYWORDS)
+    return any(word in str(item).lower() for item in chain for word in _RESTARTABLE_KEYWORDS)
 
 
 async def _reload_async(capture) -> bool:

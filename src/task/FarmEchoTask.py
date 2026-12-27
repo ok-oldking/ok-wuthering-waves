@@ -15,7 +15,15 @@ logger = Logger.get_logger(__name__)
 
 
 class RealmRestartError(WaitFailedException):
-    """An unverified restart must bypass generic dialog and teleport recovery."""
+    """An unverified restart must bypass generic dialog and teleport recovery.
+
+    它继承 ``WaitFailedException``（那类异常默认允许重开浏览器恢复），但它表示
+    "重新挑战到底有没有进去没确认"：角色可能已经在本里、也可能刚复活。重开浏览器会
+    把这个上下文一起丢掉，下一轮从传送重新开始，等于把"未确认"当成"没进本"重来，
+    更容易刷到一半就断。所以显式标记为不可重启，交给上层停止等人工看一眼。
+    """
+
+    no_cloud_restart = True
 
 
 def _cloud_auto_restart_enabled(task) -> bool:

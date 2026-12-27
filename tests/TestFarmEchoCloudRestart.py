@@ -14,10 +14,10 @@ reload 救不回来，只能关掉浏览器重开。这里验证恢复链只在�
 import unittest
 from unittest.mock import Mock, patch
 
-from ok import TaskDisabledException, WaitFailedException
+from ok import CannotFindException, TaskDisabledException, WaitFailedException
 from src import cloud_restart
 from src.cloud_restart import run_with_cloud_restart
-from src.task.FarmEchoTask import FarmEchoTask, _cloud_auto_restart_enabled
+from src.task.FarmEchoTask import FarmEchoTask, RealmRestartError, _cloud_auto_restart_enabled
 from src.task.WWOneTimeTask import WWOneTimeTask
 
 
@@ -154,6 +154,58 @@ class TestRunWithCloudRestart(unittest.TestCase):
         with self.assertRaises(TaskDisabledException):
             run_with_cloud_restart(task, runner)
         runner.assert_not_called()
+
+
+class TestRestartableCauses(unittest.TestCase):
+    """根因判断：任务层包装过的异常、以及明确不许重启的异常。"""
+
+    def test_wrapped_timeout_is_restartable(self):
+        """传送阶段统一抛 RuntimeError('Teleport to boss failed') from e。
+
+        真正的卡死原因是里面的 WaitFailedException，只看最外层会把"画面卡死"判成
+        "重启没用"，重启后续刷正好卡在传送这一步就再也救不回来。
+        """
+        error = RuntimeError('Teleport to boss failed')
+        error.__cause__ = WaitFailedException('wait image timed out')
+        self.assertTrue(cloud_restart.is_restartable(error))
+
+    def test_wrapped_programming_error_is_not_restartable(self):
+        error = RuntimeError('Teleport to boss failed')
+        error.__cause__ = KeyError('Echo Count')
+        self.assertFalse(cloud_restart.is_restartable(error))
+
+    def test_realm_restart_error_opts_out(self):
+        """未确认的重新挑战不能靠重开浏览器"继续"，它要停下来等人看。"""
+        self.assertFalse(cloud_restart.is_restartable(RealmRestartError('boss not found')))
+        self.assertTrue(cloud_restart.restart_opted_out(RealmRestartError('boss not found')))
+
+    def test_cannot_find_is_not_restartable(self):
+        """"这一帧没找到目标"多半是加载瞬间或模板不符，重启浏览器代价大且一样找不到。"""
+        self.assertFalse(cloud_restart.is_restartable(CannotFindException("can't find dialog right button")))
+
+    def test_error_chain_is_cycle_safe(self):
+        error = RuntimeError('boom')
+        error.__cause__ = error
+        self.assertFalse(cloud_restart.is_restartable(error))
+        self.assertEqual(1, len(cloud_restart._error_chain(error)))
+
+    def test_wrapped_teleport_failure_restarts_in_the_loop(self):
+        error = RuntimeError('Teleport to boss failed')
+        error.__cause__ = WaitFailedException('cloud game page frozen, wait image timed out')
+        task = make_cloud_task()
+        runner = Mock(side_effect=[error, 'done'])
+        with patch.object(cloud_restart, 'restart_and_wait', return_value=True) as restart:
+            self.assertEqual('done', run_with_cloud_restart(task, runner))
+        restart.assert_called_once()
+
+    def test_realm_restart_error_stops_the_loop(self):
+        task = make_cloud_task()
+        runner = Mock(side_effect=RealmRestartError('Rechallenge did not finish loading. Stopped.'))
+        with patch.object(cloud_restart, 'restart_and_wait') as restart:
+            with self.assertRaises(RealmRestartError):
+                run_with_cloud_restart(task, runner)
+        restart.assert_not_called()
+        self.assertEqual(1, runner.call_count)
 
 
 class TestRestartLimit(unittest.TestCase):
