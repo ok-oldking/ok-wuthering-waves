@@ -107,7 +107,6 @@ class CultivationTask(DomainTask):
         self.icon = task_icon('forgery')
         self.group_name = 'Daily Activities'
         self.group_icon = task_icon('category-daily')
-        self.supported_languages = ['zh_CN']
         self.default_config = {
             'Ascension Materials': True,
             'Skill Materials': True,
