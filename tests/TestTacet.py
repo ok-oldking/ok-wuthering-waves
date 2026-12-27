@@ -2,6 +2,7 @@ import os
 import tempfile
 import unittest
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import cv2
 import numpy as np
@@ -12,6 +13,30 @@ from src.task.EchoBoxMixin import EchoBoxMixin
 from src.task.TacetTask import TacetTask
 
 config['debug'] = True
+
+
+class TestTacetBookOrder(unittest.TestCase):
+    def test_first_region_and_one_based_targets(self):
+        task = TacetTask(Mock(), Mock())
+        task.info_set = Mock()
+        task.click_on_book_target = Mock()
+        for number in (1, 15, 22):
+            task.teleport_to_tacet(number - 1)
+            task.click_on_book_target.assert_called_with(number, 22, [1, 4, 5, 5, 7])
+        self.assertEqual(task.door_walk_method[9], [])
+        self.assertEqual(task.door_walk_method[10], [['a', 0.3]])
+        self.assertEqual(task.door_walk_method[11], [['d', 0.6]])
+        self.assertEqual(task.door_walk_method[12][0], ['a', 1.5])
+
+    def test_invalid_target_never_clicks(self):
+        task = TacetTask(Mock(), Mock())
+        task.tr = str
+        task.info_set = Mock()
+        task.click_on_book_target = Mock()
+        for index in (-1, 22):
+            with self.assertRaises(IndexError):
+                task.teleport_to_tacet(index)
+        task.click_on_book_target.assert_not_called()
 
 
 class TestTacet(TaskTestCase):
