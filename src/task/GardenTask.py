@@ -12,7 +12,9 @@ logger = Logger.get_logger(__name__)
 
 
 class GardenTask(WWOneTimeTask, BaseWWTask):
-    GARDEN_TARGET_POINTS = re.compile('6000')
+    GARDEN_TARGET_POINTS = 6000
+    GARDEN_LABEL = re.compile(r'(?:本[周週])?[游遊][历歷]值|Weekly\s*(?:Points|Progress)', re.I)
+    GARDEN_CAP = re.compile(r'已[达達]到?上限|Limit\s*Reached', re.I)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -94,13 +96,64 @@ class GardenTask(WWOneTimeTask, BaseWWTask):
         self.click(0.927, 0.893, after_sleep=2)
 
     def is_weekly_garden_completed(self):
-        current = self.ocr(0.102, 0.793, 0.284, 0.956, match=self.GARDEN_TARGET_POINTS)
+        current = self.ocr(0.102, 0.793, 0.284, 0.956)
         self.log_info(self.tr('Garden current: {current}').format(current=current))
-        return bool(current)
+        return self.is_garden_done(current, guide=True)
 
-    def is_garden_done(self, texts):
-        text = " ".join(str(getattr(box, "name", box)) for box in texts)
-        return text.count(self.GARDEN_TARGET_POINTS.pattern) != 1
+    def is_garden_done(self, texts, *, guide=False):
+        done = self._garden_status(texts, guide=guide)
+        if done is None:
+            raise RuntimeError(self.tr('Failed to read {label}. Stopped. Check the game screen and retry.').format(
+                label=self.tr('Check Weekly Garden')))
+        return done
+
+    @staticmethod
+    def _garden_pair_matches(a, b, *, stacked, wide):
+        if not hasattr(a, 'x') or not hasattr(b, 'x'):
+            return True  # Text-only observations have no layout.
+        height = max(a.height, b.height)
+        overlap = min(a.y + a.height, b.y + b.height) - max(a.y, b.y)
+        if overlap >= min(a.height, b.height) / 2:
+            return a.x < b.x and (wide or b.x <= a.x + a.width + height)
+        # Only the guide puts a label below its value. The two must share a column.
+        return (stacked and a.y < b.y <= a.y + a.height + height
+                and max(a.x, b.x) < min(a.x + a.width, b.x + b.width))
+
+    @classmethod
+    def _garden_status(cls, texts, *, guide=False):
+        """Only a confirmed score can authorize a run or restart. This says nothing about claimed rewards."""
+        boxes = list(texts or ())
+        parts = [str(getattr(box, 'name', box)).strip().replace('／', '/') for box in boxes]
+        # OCR may split the fraction at the slash. Never join numbers across rows.
+        for i in range(1, len(parts)):
+            split = parts[i - 1].endswith('/') or parts[i].startswith('/')
+            if guide or split or cls.GARDEN_LABEL.fullmatch(parts[i - 1].rstrip(' :：')):
+                if not cls._garden_pair_matches(boxes[i - 1], boxes[i],
+                                                stacked=guide and not split, wide=not guide and not split):
+                    return None
+
+        text = re.sub(r'\s*/\s*', '/', ' '.join(parts)).strip()
+        fields = cls.GARDEN_LABEL.split(text)
+        if len(fields) > 2 or text.count('/') > 1:
+            return None
+        if len(fields) == 2:
+            before, after = (field.strip(' :：') for field in fields)
+            # The results screen has other statistics before the weekly points row.
+            if before and after and (guide or '/' in before or cls.GARDEN_CAP.search(before)
+                                     or re.fullmatch(r'[\d., +\-]+', before)):
+                return None
+            text = after or before
+            if cls.GARDEN_CAP.fullmatch(text):
+                return True
+
+        # The guide shows a score above its label. A bare 6000 can be the last reward threshold.
+        suffix = rf'/{cls.GARDEN_TARGET_POINTS}'
+        if guide and len(fields) == 2:
+            suffix = rf'(?:{suffix})?'
+        score = re.fullmatch(rf'(0|[1-9][0-9]{{0,3}}){suffix}', text)
+        if not score or int(score[1]) > cls.GARDEN_TARGET_POINTS:
+            return None
+        return int(score[1]) == cls.GARDEN_TARGET_POINTS
 
     def find_best_garden_feature(self):
         matches = []
