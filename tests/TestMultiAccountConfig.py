@@ -515,6 +515,7 @@ class TestMultiAccountConfig(unittest.TestCase):
                 with patch.object(og, 'my_app', state, create=True), patch.object(WWOneTimeTask, 'run'):
                     runner.run()
                     runner.run()
+                    runner._monthly_card_deadline = 0  # AutoLoginTask state on a borrowed runner
                     AutoLoginTask.run(runner)
 
                 self.assertEqual(runner._login_target_account.call_count, 2)
@@ -764,6 +765,8 @@ class TestMultiAccountConfigUI(unittest.TestCase):
                     window.resize(width, height)
                     self.app.processEvents()
                     bounds = dialog.panel.geometry()
+                    # Dialog._fit used to shrink the panel to its default 440 (#1979).
+                    self.assertEqual(min(1040, width - 48), bounds.width())
                     self.assertGreaterEqual(bounds.x(), 0)
                     self.assertLess(bounds.right(), window.width())
                     self.assertLess(bounds.bottom(), window.height())

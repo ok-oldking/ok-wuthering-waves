@@ -1,6 +1,14 @@
+import os
+import tempfile
 import unittest
+from types import SimpleNamespace
+
+import cv2
+import numpy as np
+
 from config import config
 from ok.test.TaskTestCase import TaskTestCase
+from src.task.EchoBoxMixin import EchoBoxMixin
 from src.task.TacetTask import TacetTask
 
 config['debug'] = True
@@ -20,6 +28,30 @@ class TestTacet(TaskTestCase):
         treasure = self.task.find_treasure_icon()
         self.logger.info(f'find_treasure_icon2 {treasure}')
         self.assertIsNotNone(treasure)
+
+    def test_find_treasure_icon_at_every_pixel_phase(self):
+        # Cropped from the 1440p frame in #1938: on odd pixels it scores only 0.79 after downscaling to 720p.
+        icon = cv2.imread('tests/images/treasure_icon_1440p.png')
+        for dx in (0, 1):
+            for dy in (0, 1):
+                with self.subTest(dx=dx, dy=dy), tempfile.TemporaryDirectory() as folder:
+                    frame = np.full((1440, 2560, 3), 60, np.uint8)
+                    frame[584 + dy:584 + dy + icon.shape[0], 1236 + dx:1236 + dx + icon.shape[1]] = icon
+                    path = os.path.join(folder, 'frame.png')
+                    cv2.imwrite(path, frame)
+                    self.set_image(path)
+                    self.assertIsNotNone(self.task.find_treasure_icon())
+
+
+class TestEchoBoxBagTitle(unittest.TestCase):
+
+    def test_english_bag_tab_titles(self):
+        # The English client titles this tab "Valuables" (#1922).
+        for title, expected in (('Valuables 54/1000', True), ('Special', True), ('Weapons 12/1000', False)):
+            task = SimpleNamespace(game_lang='en_US', GAME_TEXT=EchoBoxMixin.GAME_TEXT,
+                                   ocr=lambda *_, match: match.search(title))
+            self.assertEqual(expected, EchoBoxMixin.is_special_inventory(task), title)
+
 
 if __name__ == '__main__':
     unittest.main()

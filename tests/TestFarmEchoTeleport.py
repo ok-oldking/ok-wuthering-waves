@@ -10,8 +10,8 @@ def make_task(config, is_team):
     task = FarmEchoTask.__new__(FarmEchoTask)
     task.config = config
     task.info = {}
-    task.total_weekly_number = 9
-    task.total_boss_number = 20
+    task.total_weekly_number = 12
+    task.total_boss_number = 25
     task.nightmare_structure = [5, 10]
     for name in ('ensure_main', 'info_set', 'openF2Book', 'open_boss_book', 'click', 'click_configured_boss_level',
                  'click_team_challenge', 'wait_click_travel', 'wait_in_team_and_world', 'sleep'):
@@ -143,7 +143,7 @@ class TestFarmEchoTeleport(unittest.TestCase):
         self.assertFalse(task.teleport_to_configured_boss())
 
         task.open_boss_book.assert_called_once_with('qiangdi')
-        self.assertEqual([(3, 20, None)], task.book_targets)
+        self.assertEqual([(3, 25, None)], task.book_targets)
         task.wait_click_travel.assert_called_once_with()
 
     # With too few waveplates (incl. reserve), a "no rewards, enter anyway?" popup shows after

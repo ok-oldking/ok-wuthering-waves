@@ -13,7 +13,7 @@ from src.task.TacetTask import TacetTask
 from src.task.SimulationTask import SimulationTask
 from src.task.WWOneTimeTask import WWOneTimeTask
 from src.task.BaseCombatTask import BaseCombatTask
-from src.task.BaseWWTask import NOTIFICATION_RED
+from src.task.BaseWWTask import CONTINUE_PROMPT_PATTERN, NOTIFICATION_RED
 from src.task.EchoBoxMixin import EchoBoxMixin
 from src.task.task_icons import task_icon
 
@@ -359,8 +359,10 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
                 self.send_key_up('alt')
         return self.wait_until(self.battle_pass_open, time_out=10, settle_time=1)
 
-    def _battle_pass_reward_confirm(self):
+    def _battle_pass_reward_button(self):
         # Read a single frame. The paid unlock and free dismissal share a row.
+        # With the paid channel unlocked the game skips that prompt and leaves
+        # a reward summary that expects a click on its continue text.
         texts = self.ocr(0.16, 0.18, 0.84, 0.96, threshold=0.8)
         if not self.find_boxes(texts, REWARD_POPUP, self.box_of_screen(0.35, 0.19, 0.65, 0.34)):
             return None
@@ -368,19 +370,24 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
             return None
         unlock = self.find_boxes(texts, BATTLE_PASS_UNLOCK)
         confirm = self.find_boxes(texts, BATTLE_PASS_CONFIRM)
-        if len(unlock) != 1 or len(confirm) != 1:
+        if unlock or confirm:
+            if len(unlock) != 1 or len(confirm) != 1:
+                return None
+            if not self.find_boxes(unlock, boundary=self.box_of_screen(0.21, 0.85, 0.46, 0.96)):
+                return None
+            if self.find_boxes(confirm, boundary=self.box_of_screen(0.54, 0.85, 0.79, 0.96)):
+                return confirm[0]
             return None
-        if not self.find_boxes(unlock, boundary=self.box_of_screen(0.21, 0.85, 0.46, 0.96)):
-            return None
-        if self.find_boxes(confirm, boundary=self.box_of_screen(0.54, 0.85, 0.79, 0.96)):
-            return confirm[0]
+        prompts = self.find_boxes(texts, CONTINUE_PROMPT_PATTERN,
+                                  self.box_of_screen(0.22, 0.82, 0.78, 0.96))
+        return prompts[0] if len(prompts) == 1 else None
 
     def _wait_for_battle_pass_rewards(self):
         confirmed = False
 
         def page_ready():
             nonlocal confirmed
-            if button := self._battle_pass_reward_confirm():
+            if button := self._battle_pass_reward_button():
                 if not confirmed:
                     self.click(button, after_sleep=0.5)
                     confirmed = True
@@ -507,18 +514,76 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
         # A check-in card must have sibling day states. A one-off gift has a
         # standalone claim button at the bottom. Never follow previews or links.
         cards = self.box_of_screen(0.5, 0.3, 1, 0.86)
-        if self.find_boxes(texts, CHECK_IN_STATE, cards):
-            targets = self.find_boxes(texts, CLAIM_CARD, cards)
-        else:
+        targets = self.find_boxes(texts, CLAIM_CARD, cards)
+        if len(targets) > 1:
+            grid = self._check_in_days(name, texts)
+            if grid:
+                return self._claim_check_in_days(name, grid)
+        if not self.find_boxes(texts, CHECK_IN_STATE, cards):
             targets = self.find_boxes(texts, CLAIM_GIFT, self.box_of_screen(0.74, 0.87, 0.98, 0.96))
         if len(targets) != 1:
             return True
+        return self._claim_one_gift(name, targets[0])
+
+    def _claim_one_gift(self, name, button):
         self.log_info(f'Claiming event gift: {name}')
-        self.click(targets[0], after_sleep=1.5)
+        self.click(button, after_sleep=1.5)
         if not self.ocr(0.3, 0.15, 0.7, 0.35, match=REWARD_POPUP, log=False):
             # Stop on an unexpected dialog. Returning to the world will cancel it.
             return False
         self.back(after_sleep=1)
+        return True
+
+    def _check_in_days(self, name, texts):
+        # Require a complete, numbered CN seven-day grid. The last card spans two columns.
+        if not self.find_boxes(texts, EVENTS_HEADER, self.box_of_screen(0, 0, 0.3, 0.12)):
+            return
+        if len(self.find_boxes(texts, name, self.box_of_screen(0.5, 0.09, 1, 0.25))) != 1:
+            return
+        if self.find_boxes(texts, GIFT_RESTRICTIONS, self.box_of_screen(0.22, 0.1, 1, 0.96)):
+            return
+        panel = self.box_of_screen(0.5, 0.3, 1, 0.86)
+        labels = self.find_boxes(texts, re.compile(r'^(?:可领取|已领取|待签到)$'), panel)
+        digits = self.find_boxes(texts, re.compile(r'^0[1-7]$'), panel)
+        if len(labels) != 7 or len(digits) != 7 or self.find_boxes(texts, REWARD_POPUP):
+            return
+        if self.find_boxes(texts, re.compile('补签|支付|确认|奖励预览'), self.box_of_screen(0.22, 0.1, 1, 0.96)):
+            return
+
+        # Match each day to its own label, independent of OCR traversal order.
+        def at(box, x, y):
+            bx, by = box.center()
+            return (box.confidence >= 0.93 and abs(bx / self.width - x) < 0.025
+                    and abs(by / self.height - y) < 0.025)
+
+        result = []
+        for day in range(7):
+            row, col = divmod(day, 4)
+            x = 0.568 + col * 0.1094
+            number = [b.name for b in digits if at(b, x, 0.346 + row * 0.272)]
+            label = [b for b in labels if at(b, x + (0.081 if day == 6 else 0.027), 0.544 + row * 0.272)]
+            if number != [f'{day + 1:02}'] or len(label) != 1:
+                return
+            if result and result[-1].name == '待签到' and label[0].name != '待签到':
+                return
+            result.append(label[0])
+        return result
+
+    def _claim_check_in_days(self, name, grid):
+        expected = [box.name for box in grid]
+        # One claim per observed day. Never proceed from a stale button or changed page.
+        while '可领取' in expected:
+            self.next_frame()
+            grid = self._check_in_days(name, self.ocr(log=False))
+            if not grid or [box.name for box in grid] != expected:
+                return False
+            day = expected.index('可领取')
+            if not self._claim_one_gift(name, grid[day]):
+                return False
+            expected[day] = '已领取'
+            grid = self._check_in_days(name, self.ocr(log=False))
+            if not grid or [box.name for box in grid] != expected:
+                return False
         return True
 
     def claim_daily(self):
