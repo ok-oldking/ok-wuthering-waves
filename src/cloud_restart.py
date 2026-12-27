@@ -9,12 +9,7 @@
 所以由任务配置 ``Cloud Error Restarts`` 控制，默认 0（只保留原来的弹窗重试）。
 只有画面/连接类错误（卡死、断线、识别超时）会走恢复；程序错误直接抛出。
 
-本模块只用 ok-script 的公共接口重启浏览器，不需要框架私有 API::
-
-    manager.capture_method.close()
-    capture = BrowserCaptureMethod(manager.browser_config, manager.exit_event)
-    manager.capture_method, manager.interaction = capture, BrowserInteraction(capture)
-    capture.start_browser()
+本任务决定何时重试，设备管理器负责创建浏览器、绑定交互和通知界面。
 
 重启不可用时回退成页面 reload；两者都失败也照样把任务重跑一次，因为有些异常
 只是识别抖动，与页面本身无关。
@@ -75,7 +70,9 @@ def is_cloud_game(task) -> bool:
 def _is_stopped(task) -> bool:
     executor = getattr(task, 'executor', None)
     event = getattr(executor, 'exit_event', None)
-    return bool(event is not None and event.is_set())
+    return (getattr(task, 'enabled', True) is False
+            or getattr(executor, 'current_task', task) is not task
+            or bool(event is not None and event.is_set()))
 
 
 def _device_manager(task):
@@ -108,7 +105,7 @@ def restart_limit(task, override=None) -> int:
     config = getattr(task, 'config', None) or {}
     if isinstance(config, dict):
         try:
-            return max(0, int(config.get('Cloud Error Restarts', DEFAULT_MAX_RESTARTS)))
+            return min(5, max(0, int(config.get('Cloud Error Restarts', DEFAULT_MAX_RESTARTS))))
         except (TypeError, ValueError):
             return DEFAULT_MAX_RESTARTS
     return DEFAULT_MAX_RESTARTS
@@ -190,35 +187,24 @@ def restart_browser(task) -> bool:
     云游戏断线或页面卡死后，页面里的会话已经损坏，只有重开浏览器才能可靠恢复。
     """
     manager = _device_manager(task)
-    if manager is None:
+    capture = _browser_capture(task)
+    if capture is None or not is_cloud_game(task) or _is_stopped(task):
         return False
-    capture = getattr(manager, 'capture_method', None)
-    if capture is not None:
-        try:
-            capture.close()
-        except Exception as error:  # pragma: no cover - 取决于实时浏览器
-            logger.warning(f'cloud_restart: failed to close the old browser: {error}')
-    manager.capture_method = None
-
     try:
-        from ok.device.capture import BrowserCaptureMethod
-        from ok.device.interaction import BrowserInteraction
-    except Exception as error:  # pragma: no cover - 依赖安装不全时
-        logger.warning(f'cloud_restart: cannot import browser classes: {error}')
+        capture.close()
+        if manager.capture_method is not capture:
+            return False
+        # DeviceManager.do_start builds both objects and updates the overlay.
+        manager.capture_method = None
+        manager.interaction = None
+        if _is_stopped(task) or not is_cloud_game(task):
+            return False
+        manager.do_start(notify=False)
+        current = _browser_capture(task)
+        return bool(current and current.connected())
+    except Exception as error:
+        logger.warning(f'cloud_restart: failed to restart the browser: {error}')
         return False
-
-    browser_config = getattr(manager, 'browser_config', None) or {}
-    new_capture = BrowserCaptureMethod(
-        browser_config, getattr(manager, 'exit_event', None),
-        global_config=getattr(manager, 'global_config', None))
-    manager.capture_method = new_capture
-    manager.interaction = BrowserInteraction(new_capture)
-    try:
-        new_capture.start_browser()
-    except Exception as error:  # pragma: no cover - 取决于实时浏览器
-        logger.warning(f'cloud_restart: failed to start the browser: {error}')
-        return False
-    return bool(new_capture.connected())
 
 
 def wait_cloud_ready(task, time_out: int = 600) -> bool:
@@ -244,6 +230,8 @@ def restart_and_wait(task, *, wait_ready: bool = True, time_out: int = 600,
         restarted = restart_browser(task)
         if not restarted:
             task.log_warning('browser restart unavailable, falling back to page reload')
+    if _is_stopped(task) or not is_cloud_game(task):
+        raise TaskDisabledException()
     if not restarted:
         if not restart_browser_first:
             task.log_warning('cloud game error, reloading the page and the task...',
@@ -335,6 +323,8 @@ def run_with_cloud_restart(task, runner: Callable[[], object], *,
                 task.info_set('Status', 'Failed')
                 raise
 
+            if _is_stopped(task):
+                raise TaskDisabledException()
             task.info_set('Status', f'restarting {restarts}/{limit}')
             restart_and_wait(task, wait_ready=wait_ready, time_out=time_out,
                              restart_browser_first=restart_browser_first)

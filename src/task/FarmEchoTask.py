@@ -37,6 +37,9 @@ def _cloud_auto_restart_enabled(task) -> bool:
     因为重开浏览器要重新排队进云游戏。任务子类或测试替身没有这些能力时按不启用处理。
     """
     try:
+        # DailyTask can call this task inline. Never restart its browser.
+        if getattr(getattr(task, 'executor', None), 'current_task', task) is not task:
+            return False
         teleport = getattr(task, 'teleport_to_boss_enabled', None)
         is_browser = getattr(task, 'is_browser', None)
         if not (teleport and teleport() and is_browser and is_browser()):

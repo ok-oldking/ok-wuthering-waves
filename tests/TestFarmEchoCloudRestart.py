@@ -31,6 +31,7 @@ def make_cloud_task(**overrides):
     task.name = 'Farm 4C'
     task.config = {'Cloud Error Restarts': '5'}
     task.is_browser = Mock(return_value=True)
+    task.executor.current_task = task
     task.executor.exit_event.is_set.return_value = False
     task.log_error = Mock()
     task.log_warning = Mock()
@@ -211,7 +212,7 @@ class TestRestartableCauses(unittest.TestCase):
 class TestRestartLimit(unittest.TestCase):
 
     def test_reads_the_task_option(self):
-        for value, expected in (('0', 0), ('1', 1), ('3', 3), ('5', 5), (3, 3),
+        for value, expected in (('0', 0), ('1', 1), ('3', 3), ('5', 5), ('999', 5), (3, 3),
                                 ('garbage', cloud_restart.DEFAULT_MAX_RESTARTS)):
             task = Mock(config={'Cloud Error Restarts': value})
             with self.subTest(value=value):
@@ -254,6 +255,24 @@ class TestRestartAndWait(unittest.TestCase):
 
 
 class TestRestartBrowser(unittest.TestCase):
+
+    def test_framework_rebinds_browser_only_for_active_task(self):
+        task = make_cloud_task()
+        manager = task.executor.device_manager
+        browser = type('BrowserCaptureMethod', (), {'close': Mock(), 'connected': lambda self: True})
+        old = manager.capture_method = browser()
+        manager.do_start.side_effect = lambda notify: setattr(manager, 'capture_method', browser())
+        task.executor.current_task = object()
+        self.assertFalse(cloud_restart.restart_browser(task))
+        task.executor.current_task = task
+        task.enabled = False
+        self.assertFalse(cloud_restart.restart_browser(task))
+        old.close.assert_not_called()
+        task.enabled = True
+        self.assertTrue(cloud_restart.restart_browser(task))
+        old.close.assert_called_once()
+        manager.do_start.assert_called_once_with(notify=False)
+        self.assertIsNot(old, manager.capture_method)
 
     def test_no_device_manager_returns_false(self):
         task = make_cloud_task(executor=None)
