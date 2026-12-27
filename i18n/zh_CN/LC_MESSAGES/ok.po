@@ -2305,3 +2305,16 @@ msgstr "领取版本奖励"
 
 msgid "Check event gifts and collect all mail attachments at the start of each run."
 msgstr "每次开始日常任务时，检查并领取签到等活动赠礼和全部邮件附件。"
+
+msgid ""
+"Manual standard fusion (Simplified Chinese, all Echoes to keep are locked)"
+msgstr "手动标准融合（简中，已锁定所有要保留的声骸）"
+
+msgid ""
+"Manual runs only. Fuse in the Data Bank until fewer than 5 materials remain."
+" Only known quality and rarity warnings are confirmed automatically. "
+"Discarded first changes the sort order only. Lock all Echoes to keep, as "
+"unlocked Echoes may be consumed even if not discarded."
+msgstr ""
+"仅手动运行。通过数据坞连续标准融合，全选后不足 5 "
+"件时停在融合页。仅自动确认已知的品质和稀有度提示。已弃置优先只是排序，可能消耗未锁定且未弃置的声骸。请先锁定要保留的声骸。"

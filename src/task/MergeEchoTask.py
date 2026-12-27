@@ -5,7 +5,7 @@ from src.task.BaseWWTask import BaseWWTask
 from src.task.task_icons import task_icon
 from src.task.standard_fusion import StandardFusion
 
-MANUAL_STANDARD_FUSION = "手动标准融合（简中，已锁定所有要保留的声骸）"
+MANUAL_STANDARD_FUSION = "Manual standard fusion (Simplified Chinese, all Echoes to keep are locked)"
 
 FULL_BATCH_PATTERN = re.compile(r"100\s*/\s*100")
 
@@ -25,9 +25,10 @@ class MergeEchoTask(BaseWWTask):
         self.notify_if_not_enough = True
         self.default_config[MANUAL_STANDARD_FUSION] = False
         self.config_description[MANUAL_STANDARD_FUSION] = (
-            "仅手动运行。通过数据坞连续标准融合，全选后不足 5 件时停在融合页。"
-            "提交后自动点击弹窗中的确认按钮，不核对提示正文。"
-            "已弃置优先是排序，可能消耗未锁定且未弃置的声骸。请先锁定要保留的声骸。"
+            "Manual runs only. Fuse in the Data Bank until fewer than 5 materials remain. "
+            "Only known quality and rarity warnings are confirmed automatically. "
+            "Discarded first changes the sort order only. Lock all Echoes to keep, "
+            "as unlocked Echoes may be consumed even if not discarded."
         )
 
     def run(self):

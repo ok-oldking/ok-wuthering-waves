@@ -80,6 +80,10 @@ def navigate(task):
 
 
 RESULT_AREA = (.31, .04, .69, .36)
+WARNING_AREA = (.265, .40, .74, .51)
+MATERIAL_WARNING = re.compile(
+    r'消耗材料中包含(?:品质较高(?:和稀有度较高)?|稀有度较高)的声骸[，,]?请确认是否继续[？?]?'
+)
 CONFIRM_AREA = (.32, .515, .78, .78)
 
 
@@ -90,8 +94,6 @@ def result_visible(task):
 def after_submit(task):
     if result_visible(task):
         return 'result'
-    # The same modal has different text depending on the materials. Locate
-    # its light panel and the unique action, without reading the warning.
     frame = task.frame
     if frame is None:
         return None
@@ -100,7 +102,12 @@ def after_submit(task):
     if not panel.size or (panel.min(axis=2) > 205).mean() < .6:
         return None
     buttons = [b for b in task.ocr(*CONFIRM_AREA) if text([b]) == '确认']
-    return buttons[0] if len(buttons) == 1 else None
+    if len(buttons) != 1:
+        return None
+    if not MATERIAL_WARNING.fullmatch(text(task.ocr(*WARNING_AREA))):
+        task.screenshot('unknown_standard_fusion_warning', frame=frame)
+        raise RuntimeError('未能核对标准融合提示，已停止，未点击确认')
+    return buttons[0]
 
 
 def finish_batch(task):

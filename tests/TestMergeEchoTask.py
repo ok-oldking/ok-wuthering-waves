@@ -539,18 +539,35 @@ class TestStandardFusion(unittest.TestCase):
         self.assertIsNone(fusion.after_submit(self.task))
 
     def test_repeated_confirmation_is_bounded(self):
-        self.task.ocr.return_value = self.boxes('确认')
+        self.task.ocr.side_effect = lambda *area: self.boxes(
+            '消耗材料中包含稀有度较高的声骸，请确认是否继续？' if area == fusion.WARNING_AREA else '确认')
         with self.assertRaisesRegex(RuntimeError, '反复出现'):
             fusion.finish_batch(self.task)
         self.assertEqual(4, self.task.click.call_count)
         self.task.click_relative.assert_not_called()
 
-    def test_consecutive_prompts_ignore_body_and_result_then_escape(self):
+    def test_unknown_or_changed_warning_stops_before_confirmation(self):
+        known = '消耗材料中包含品质较高的声骸，请确认是否继续？'
+        for texts in ([''], ['消耗材料中包含品质较高的声骸，请确认是否继续购买？'], [known, '是否消耗星声？']):
+            with self.subTest(texts=texts):
+                warnings = iter(texts)
+                self.task.ocr.side_effect = lambda *area: self.boxes(
+                    next(warnings) if area == fusion.WARNING_AREA else '确认')
+                with self.assertRaisesRegex(RuntimeError, '未能核对'):
+                    fusion.finish_batch(self.task)
+                self.task.click.assert_not_called()
+                self.task.screenshot.assert_called_once()
+                self.task.screenshot.reset_mock()
+
+    def test_consecutive_known_prompts_and_result_then_escape(self):
         right = self.boxes('确认')
 
         def read(*area):
             if area == fusion.RESULT_AREA:
                 return self.boxes('获得声骸') if self.task.click.call_count == 2 else []
+            if area == fusion.WARNING_AREA:
+                kind = '品质较高和稀有度较高' if self.task.click.called else '品质较高'
+                return self.boxes(f'消耗材料中包含{kind}的声骸,', '请确认 是否继续?')
             self.assertEqual(fusion.CONFIRM_AREA, area)
             return right
 
