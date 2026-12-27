@@ -1351,13 +1351,22 @@ class BaseWWTask(BaseTask):
         if frame is None:
             return None
         buttons = self._book_proceed_buttons(frame)
-        if len(buttons) < BOOK_VISIBLE_ROWS:
-            return None
         centers = [b.y + b.height // 2 for b in buttons]
         gaps = np.diff(centers)
-        pitch = float(np.median(gaps))
-        if pitch < frame.shape[0] * 0.08 or np.any(abs(gaps - pitch) > pitch * 0.2):
-            return None
+        if serial_number == BOOK_VISIBLE_ROWS and len(buttons) == BOOK_VISIBLE_ROWS - 1:
+            # F2 can show three rows separated by section headers. At 1080p
+            # adjacent centers are ~153 or ~220 px apart. Reject missed rows.
+            height = frame.shape[0]
+            if not (0.31 <= centers[0] / height <= 0.40 and
+                    np.all((gaps >= height * 0.13) & (gaps <= height * 0.215))):
+                return None
+            pitch = height * 0.17
+        else:
+            if len(buttons) < BOOK_VISIBLE_ROWS:
+                return None
+            pitch = float(np.median(gaps))
+            if pitch < frame.shape[0] * 0.08 or np.any(abs(gaps - pitch) > pitch * 0.2):
+                return None
         if serial_number <= len(buttons):
             return buttons[serial_number - 1]
 
@@ -1411,9 +1420,10 @@ class BaseWWTask(BaseTask):
             buttons = self._book_proceed_buttons()
             if serial_number <= len(buttons):
                 target = buttons[serial_number - 1]
-        # Only the first two off-screen rows in a continuous section have
-        # predictable spacing and overlap with the initial viewport.
-        elif serial_number <= BOOK_VISIBLE_ROWS + 2 and not cross:
+        # Section headers can push row four below the fold. Track row
+        # three across the scroll instead of picking the last visible row.
+        fourth_below_fold = serial_number == BOOK_VISIBLE_ROWS and not structure and target is None
+        if fourth_below_fold or (BOOK_VISIBLE_ROWS < serial_number <= BOOK_VISIBLE_ROWS + 2 and not cross):
             target = self._first_scroll_target(serial_number, scroll_y, item_h)
             if target is None:
                 raise Exception(self.tr("can't find boss_proceed after scroll"))
