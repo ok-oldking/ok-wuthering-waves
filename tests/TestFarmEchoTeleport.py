@@ -28,6 +28,8 @@ class TestFarmEchoTeleport(unittest.TestCase):
         task = make_task({'Teleport to Boss': mode}, is_team=False)
         del task.click_on_book_target
         task._find_book_scroll_top = lambda: 0.25
+        # Entry fixtures start on row one with no visible scroll thumb.
+        task._field_boss_target = Mock(return_value=None)
         task._book_proceed_buttons = lambda: [Mock()]
         task.draw_boxes = Mock()
         task.click_solo_challenge = Mock()

@@ -1,5 +1,5 @@
 """F2 portrait catalog and verified row lookup for the Simplified Chinese client."""
-from functools import lru_cache, wraps
+from functools import lru_cache
 from pathlib import Path
 
 import cv2
@@ -270,12 +270,12 @@ def portrait_icon(row, label):
     return icon
 
 
-def install_ui(task_type):
+def install_ui(task):
     from PySide6.QtCore import QSignalBlocker, QSize
     from PySide6.QtGui import QPixmap, QIcon
     from PySide6.QtWidgets import (QWidget, QHBoxLayout, QVBoxLayout, QDialog, QFileDialog,
                                    QDialogButtonBox, QLineEdit, QLabel, QMessageBox, QSpinBox)
-    from ok.ui.qt.tasks.config_form import ConfigForm
+    from src.gui.TargetEditor import install_editor
     from ok.ui.qt.tasks.config_editors import ConfigEditor
     from ok.ui.qt.kit.inputs import ComboBox
     from ok.ui.qt.kit.buttons import Button
@@ -313,6 +313,10 @@ def install_ui(task_type):
             self.number.valueChanged.connect(self.update_config)
             combo.currentIndexChanged.connect(self.change)
             add.clicked.connect(self.import_one)
+
+        def on_form_ready(self, form):
+            if self.mode == WEEKLY:
+                bind(form)
 
         def reload(self):
             with QSignalBlocker(self.combo):
@@ -374,27 +378,7 @@ def install_ui(task_type):
             except Exception as exc:
                 QMessageBox.warning(self,'补录失败',str(exc))
 
-    create = ConfigForm._create_config_widget
-    init = ConfigForm.__init__
-    if getattr(create,'_boss_portraits',False):
-        return
-
-    def show_picker(form):
-        return isinstance(form.task, task_type) and (
-            any(form.config.get(key, 0) for key in IDS.values()) or form.task.game_lang == 'zh_CN')
-
-    def make(form, key, value):
-        if show_picker(form):
-            for mode,field in KEYS.items():
-                if key == field:
-                    return Picker(form.config, key, mode)
-        return create(form,key,value)
-
-    @wraps(init)
-    def bind(form,*args,**kwargs):
-        init(form,*args,**kwargs)
-        if not show_picker(form):
-            return
+    def bind(form):
         widgets = form.config_widget_by_key
         manual = widgets.get('Boss')
         if not manual or not hasattr(manual,'combo_box'):
@@ -419,6 +403,9 @@ def install_ui(task_type):
                 widgets[key].value_changed.connect(refresh)
         refresh()
 
-    make._boss_portraits = True
-    ConfigForm._create_config_widget = make
-    ConfigForm.__init__ = bind
+    def make(form, key, value):
+        mode = WEEKLY if key == KEYS[WEEKLY] else FIELD
+        return Picker(form.config, key, mode)
+
+    for mode, key in KEYS.items():
+        install_editor(task, key, LABELS[mode] + ' · 头像或序号', make, (key, IDS[mode]))

@@ -1347,15 +1347,17 @@ class BaseWWTask(BaseTask):
         row_y = 357 + (serial_number - 1) * 153 + headers * 68
 
         def locate(frame):
+            # None means this layout cannot use thumb-based navigation.
+            # A pair of nulls means a recognized but ambiguous target.
             if frame is None:
-                return None, None
+                return None
             height, width = frame.shape[:2]
             if abs(width / height - 16 / 9) > .02:
-                return None, None
+                return None
             track = cv2.resize(frame[:, :, :3], (1920, 1080))[214:951, 1867:1871]
             bright = np.flatnonzero(track.min(axis=2).mean(axis=1) > 165)
             if not 120 <= len(bright) <= 129 or bright[-1] - bright[0] > len(bright) + 3:
-                return None, None
+                return None
             # Moving the thumb ~612px scrolls the list ~3555px.
             expected = row_y - bright[0] * 5.81
             if 240 <= expected <= 950:
@@ -1370,14 +1372,18 @@ class BaseWWTask(BaseTask):
             return None, float(np.clip(214 + edge + (expected - 590) / 5.81, 216, 950))
 
         frame = self.frame
-        button, destination = locate(frame)
+        initial = locate(frame)
+        if initial is None:
+            # The original page is still intact, so normal paging is safe.
+            return None
+        button, destination = initial
         if destination is not None:
             self.click(BOOK_SCROLL_X, destination / 1080, move=True, after_sleep=.5)
             frame = self.frame
-            button, _ = locate(frame)
+            button, _ = locate(frame) or (None, None)
         if button is not None:
             fresh = self.next_frame()
-            confirmed, _ = locate(fresh)
+            confirmed, _ = locate(fresh) or (None, None)
             if confirmed is not None and frame.shape == fresh.shape and abs(button.y - confirmed.y) <= 3:
                 return confirmed
         raise Exception(self.tr("can't find boss_proceed after scroll"))
@@ -1461,7 +1467,7 @@ class BaseWWTask(BaseTask):
         target = None
         if structure is None and total_number == FIELD_BOSS_COUNT:
             target = self._field_boss_target(serial_number)
-        elif serial_number <= BOOK_VISIBLE_ROWS:
+        if target is None and serial_number <= BOOK_VISIBLE_ROWS:
             buttons = self._book_proceed_buttons()
             if serial_number <= len(buttons):
                 target = buttons[serial_number - 1]

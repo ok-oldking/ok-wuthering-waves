@@ -155,7 +155,11 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
     def post_init(self):
         super().post_init()
         try:
-            boss_picker.install_ui(type(self))
+            locale = self.executor.locale
+            language = locale.name() if hasattr(locale, 'name') else str(locale)
+            if language == 'zh_CN' or self.game_lang == 'zh_CN' or any(
+                    self.config.get(key) for key in boss_picker.IDS.values()):
+                boss_picker.install_ui(self)
         except (ImportError, AttributeError) as exc:
             logger.info(f'Boss portrait editor unavailable: {exc}')
 

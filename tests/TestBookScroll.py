@@ -157,14 +157,26 @@ class TestBookScroll(unittest.TestCase):
         self.assertEqual(task.click.call_count, 2)
         self.assertEqual(selected, [buttons[2]])
 
+    def test_unrecognized_initial_thumb_uses_original_number_paging(self):
+        for size in ((1920, 1080), (1600, 1000)):
+            for number in (2, 5, 17):
+                with self.subTest(size=size, number=number):
+                    task = self.make_task(size, [150])
+                    task.executor.frame[:, -70:] = 0
+                    rows = [Box(1300, y - 10, 20, 20) for y in (310, 460, 610, 760)]
+                    task._book_proceed_buttons = Mock(return_value=rows)
+                    task._first_scroll_target = Mock(return_value=rows[2])
+                    self.assertTrue(task.click_on_book_target(number, 25))
+                    self.assertIs(task.click.call_args.args[0], rows[{2: 1, 5: 2, 17: 3}[number]])
+                    self.assertEqual(task.click.call_count, 2 if number == 17 else 1)
+
     def test_field_boss_bottom_row_and_failure_modes(self):
-        for case in ('last', 'missing', 'moving', 'no_thumb'):
+        for case in ('last', 'missing', 'moving', 'ambiguous', 'lost_after_scroll'):
             with self.subTest(case=case):
                 task = self.make_task((1920, 1080), [])
                 frame = task.executor.frame
                 frame[:, 1867:1871] = 0
-                if case != 'no_thumb':
-                    frame[824:950, 1867:1871] = 255
+                frame[824:950, 1867:1871] = 255
                 task.next_frame = lambda: frame.copy()
                 rows = [Box(1800, y - 30, 32, 60) for y in (294, 447, 600, 753, 906)]
                 task.find_feature = Mock(return_value=rows)
@@ -175,6 +187,12 @@ class TestBookScroll(unittest.TestCase):
                 if case == 'missing':
                     task.find_feature.return_value = rows[:-1]
                     task.click = Mock()
+                if case == 'ambiguous':
+                    rows.append(Box(1800, 880, 32, 60))
+                if case == 'lost_after_scroll':
+                    frame[:, 1867:1871] = 0
+                    frame[214:339, 1867:1871] = 255
+                    task.click = Mock(side_effect=lambda *a, **kw: frame.fill(0))
                 if case == 'moving':
                     task.find_feature.side_effect = [rows, [Box(1800, 866, 32, 60)]]
                 with self.assertRaisesRegex(Exception, 'boss_proceed'):
