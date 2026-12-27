@@ -479,6 +479,21 @@ class TestCultivationTask(unittest.TestCase):
                 names.append(self.task.read_item_detail('技能升级材料'))
         self.assertEqual([('不熄的裁决', 21)] * 2, names)
 
+    def test_clipped_eighth_reward_requires_seven_aligned_quantities(self):
+        # #1985: the eighth card fades out before its quantity at 2560x1440.
+        boxes = [Box(x, 810, w, 30, name=f'x{count}') for x, w, count in (
+            (534, 84, 450), (759, 84, 180), (940, 129, 54000), (1232, 65, 10),
+            (1478, 41, 3), (1703, 34, 1), (1905, 63, 10))]
+        with patch.object(CultivationTask, 'width', new_callable=PropertyMock, return_value=2560):
+            self.task.ocr.return_value = boxes
+            x, amount = self.task.read_reward_slot()
+            self.assertAlmostEqual(1435 / 2560, x, places=3)
+            self.assertEqual(3, amount)
+            self.task.ocr.return_value = boxes[:3] + boxes[4:]
+            self.assertIsNone(self.task.read_reward_slot())
+            self.task.ocr.return_value = boxes[:-1] + [Box(2090, 810, 60, 30, name='x10')]
+            self.assertIsNone(self.task.read_reward_slot())
+
     def test_read_reward_inventory_rejects_other_material(self):
         self.task.goals = [MaterialGoal('甲', 0, 5, '共鸣者突破材料')]
         self.task.read_reward_slot = Mock(return_value=(0.5878, 5))
@@ -657,11 +672,29 @@ class TestDailyCultivationTarget(unittest.TestCase):
         daily.open_daily = Mock(return_value=(used, ready))
         return daily, cultivation, tacet, nightmare
 
-    def run_daily(self, daily):
+    def run_daily(self, daily, game_lang='zh_CN'):
+        from src.task.DailyTask import DailyTask
         from src.task.WWOneTimeTask import WWOneTimeTask
         with patch.object(WWOneTimeTask, 'run', lambda self: None), \
-                patch('src.task.DailyTask.DailyTask.logged_in', new_callable=PropertyMock, create=True):
+                patch('src.task.DailyTask.DailyTask.logged_in', new_callable=PropertyMock, create=True), \
+                patch.object(DailyTask, 'game_lang', new_callable=PropertyMock, return_value=game_lang):
             daily.run()
+
+    def test_cultivation_task_is_not_filtered_by_app_ui_locale(self):
+        task = CultivationTask.__new__(CultivationTask)
+        with patch('src.task.DomainTask.DomainTask.__init__', lambda self, *a, **kw: setattr(self, 'supported_languages', [])):
+            CultivationTask.__init__(task)
+        self.assertEqual([], task.supported_languages)
+
+    def test_daily_falls_back_to_tacet_when_game_lang_is_not_zh_cn(self):
+        daily, cultivation, tacet, _ = self.make_daily(used=30)
+        tacet.farm_tacet.return_value = 60
+
+        self.run_daily(daily, game_lang='en_US')
+
+        cultivation.farm_cultivation.assert_not_called()
+        tacet.farm_tacet.assert_called_once_with(daily=True, used_stamina=30, config=daily.config)
+        daily.claim_daily.assert_called_once_with()
 
     def test_skipped_pass_still_runs_remaining_tasks_and_reports_skip(self):
         daily, _, _, _ = self.make_daily()

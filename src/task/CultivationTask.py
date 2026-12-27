@@ -107,7 +107,6 @@ class CultivationTask(DomainTask):
         self.icon = task_icon('forgery')
         self.group_name = 'Daily Activities'
         self.group_icon = task_icon('category-daily')
-        self.supported_languages = ['zh_CN']
         self.default_config = {
             'Ascension Materials': True,
             'Skill Materials': True,
@@ -460,20 +459,29 @@ class CultivationTask(DomainTask):
 
     def read_reward_slot(self):
         # Small multipliers can disappear in a full-screen OCR pass. Require
-        # a centered, evenly spaced row before using its count to locate slot 5.
+        # an evenly spaced row before using its count to locate slot 5.
         for region in ((0.12, 0.40, 0.89, 0.68), (0.15, 0.54, 0.85, 0.60), (0.18, 0.55, 0.82, 0.595)):
             slots = []
             for box in self.ocr(*region):
                 if match := re.fullmatch(r'[xX×]([1-9]\d{0,6})', compact_text(box.name)):
-                    slots.append((box.center()[0] / self.width, int(match[1])))
+                    slots.append((box.center()[0] / self.width, int(match[1]), (box.x + box.width) / self.width))
             if not self.REWARD_SLOT_INDEX < len(slots) <= 12:
                 continue
             slots.sort()
             first = 0.5 - (len(slots) - 1) / 2 * self.REWARD_SLOT_SPACING
             # Quantities are right-aligned inside each card.
             if all(-0.01 <= x - (first + i * self.REWARD_SLOT_SPACING) <= 0.04
-                   for i, (x, _) in enumerate(slots)):
+                   for i, (x, _, _) in enumerate(slots)):
                 return first + self.REWARD_SLOT_INDEX * self.REWARD_SLOT_SPACING, slots[self.REWARD_SLOT_INDEX][1]
+
+            # #1985: in the clipped eight-card layout only seven quantities
+            # are visible. Check every right edge, independent of digit count,
+            # so a missing middle card cannot shift the target by one slot.
+            if len(slots) == 7:
+                first_visible = 0.209
+                if all(0.024 <= right - (first_visible + i * self.REWARD_SLOT_SPACING) <= 0.039
+                       for i, (_, _, right) in enumerate(slots)):
+                    return first_visible + self.REWARD_SLOT_INDEX * self.REWARD_SLOT_SPACING, slots[self.REWARD_SLOT_INDEX][1]
 
     def read_reward_inventory(self, material_type):
         targets = [g for g in self.goals if g.material_type == material_type]
