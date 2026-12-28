@@ -1,4 +1,10 @@
 if __name__ == '__main__':
+    import sys
+
+    if sys.platform == 'darwin' and sys.argv[1:2] == ['--macos-child-agent']:
+        from ok.child_session.macos_agent import main as agent_main
+        raise SystemExit(agent_main(sys.argv[2:]))
+
     import logging
     import pyappify
 

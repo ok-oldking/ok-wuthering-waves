@@ -82,6 +82,7 @@ class TestCombatCheck(TaskTestCase):
 
     def test_enter_combat_loads_chars_before_target_check(self):
         task = AutoCombatTask.__new__(AutoCombatTask)
+        task._app = self.task._app
         task._abyss_force_combat_until = 0
         task._in_combat = False
         task.in_liberation = False

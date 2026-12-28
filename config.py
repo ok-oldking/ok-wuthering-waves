@@ -1,5 +1,6 @@
 import os
 import re
+import sys
 from pathlib import Path
 
 from ok import Box, ConfigOption, Icon
@@ -344,3 +345,30 @@ config = {
     }
 
 }
+
+
+def _apply_macos_config(source: dict) -> dict:
+    """Adapt the default PC config for macOS native & Child Session execution."""
+    settings = dict(source)
+    for key in ('windows', 'browser', 'update_pyappify', 'adb'):
+        settings.pop(key, None)
+    # Windows multi-account tasks import Win32 APIs at module import time.
+    settings['onetime_tasks'] = [
+        entry for entry in source['onetime_tasks']
+        if entry[1] not in ('MultiAccountDailyTask', 'MultiAccountConfigTask')
+    ]
+    ocr = source['ocr']
+    settings.update(
+        ocr={**ocr, 'params': {**ocr['params'], 'use_npu': False}},
+        supported_resolution={**source['supported_resolution'], 'resize_to': []},
+        macos={
+            'bundle_identifiers': ['com.kurogame.mingchao', 'com.kurogame.wutheringwaves'],
+            'application_names': ['鸣潮', '鳴潮', 'Wuthering Waves'],
+            'title_patterns': [r'^(?:鸣潮|鳴潮|Wuthering Waves)(?:\s.*)?$'],
+        },
+    )
+    return settings
+
+
+if sys.platform == 'darwin':
+    config = _apply_macos_config(config)

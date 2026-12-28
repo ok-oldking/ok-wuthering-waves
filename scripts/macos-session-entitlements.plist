@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Ad-hoc-signed host loads the original, separately signed OpenVINO/TBB
+       libraries and the Python framework that ships with this local build. -->
+  <key>com.apple.security.cs.disable-library-validation</key><true/>
+  <!-- OpenVINO's arm64 CPU plugin generates executable kernels at runtime. -->
+  <key>com.apple.security.cs.allow-jit</key><true/>
+</dict>
+</plist>

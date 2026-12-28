@@ -1,4 +1,5 @@
 import math
+import sys
 
 from ok import TriggerTask, Logger
 from src.task.task_icons import task_icon
@@ -10,7 +11,7 @@ class MouseResetTask(TriggerTask):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.default_config = {'_enabled': True}
+        self.default_config = {'_enabled': sys.platform != 'darwin'}
         self.trigger_interval = 10
         self.name = "🖱️ Prevent Wuthering Waves from moving the mouse"
         self.icon = task_icon('settings')
@@ -22,7 +23,7 @@ class MouseResetTask(TriggerTask):
         self.run()
 
     def run(self):
-        if not self.enabled or self.is_browser():
+        if sys.platform == 'darwin' or not self.enabled or self.is_browser():
             return
         logger.debug('schedule mouse reset')
         self.post_mouse_reset(0.01)
@@ -32,7 +33,7 @@ class MouseResetTask(TriggerTask):
             self.handler.post(self.mouse_reset, delay, remove_existing=True)
 
     def mouse_reset(self):
-        if not self.enabled or self.is_browser():
+        if sys.platform == 'darwin' or not self.enabled or self.is_browser():
             return
         try:
             import win32api

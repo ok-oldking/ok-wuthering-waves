@@ -9,16 +9,23 @@ requires-python = ">=3.11"
 dependencies = [
     "dulwich==1.2.21",
     "mcp==2.3.0",
-    "ok-script[ocr,qt]==3.0.37",
+    "ok-script[ocr,qt]==3.0.37; sys_platform != 'darwin'",
+    # Requires ok-oldking/ok-script#175 (first release with [macos] extra & macOS child session).
+    "ok-script[macos,ocr,qt,default]>=3.0.38; sys_platform == 'darwin'",
     "ok-pyside-minimal==6.12.0.post2",
     "onnxocr-ppocrv6>=0.0.1",
-    "ok-opencv-minimal==5.1.0.95",
+    "ok-opencv-minimal==5.1.0.95; sys_platform != 'darwin'",
+    "opencv-python==5.1.0.95; sys_platform == 'darwin'",
     "OpenCC==1.2.0",
-    "openvino-minimal==2026.5.1",
+    "openvino-minimal==2026.5.1; sys_platform != 'darwin'",
+    "openvino==2026.5.1; sys_platform == 'darwin'",
     "pyappify[standalone]==1.0.30"
 ]
 
 [project.optional-dependencies]
+macos-build = [
+    "pyinstaller==6.22.3; sys_platform == 'darwin'",
+]
 dev = [
     "polib",
     "pytest",
