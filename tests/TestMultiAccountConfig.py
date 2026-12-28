@@ -515,6 +515,7 @@ class TestMultiAccountConfig(unittest.TestCase):
                 with patch.object(og, 'my_app', state, create=True), patch.object(WWOneTimeTask, 'run'):
                     runner.run()
                     runner.run()
+                    runner._monthly_card_deadline = 0  # AutoLoginTask state on a borrowed runner
                     AutoLoginTask.run(runner)
 
                 self.assertEqual(runner._login_target_account.call_count, 2)
@@ -764,6 +765,8 @@ class TestMultiAccountConfigUI(unittest.TestCase):
                     window.resize(width, height)
                     self.app.processEvents()
                     bounds = dialog.panel.geometry()
+                    # Dialog._fit used to shrink the panel to its default 440 (#1979).
+                    self.assertEqual(min(1040, width - 48), bounds.width())
                     self.assertGreaterEqual(bounds.x(), 0)
                     self.assertLess(bounds.right(), window.width())
                     self.assertLess(bounds.bottom(), window.height())
@@ -900,6 +903,24 @@ class TestMultiAccountConfigUI(unittest.TestCase):
         finally:
             card.close()
             card.deleteLater()
+
+    def test_target_buttons_only_edit_account_drafts(self):
+        from src.gui.TargetEditor import account_types
+
+        original = {'target': 1}
+        draft = {'target': 2}
+        types = {
+            'shared': {'type': 'button', 'global_only': True},
+            'target': {'type': 'button', 'callback': Mock(),
+                       'account_action': lambda config: config.update(target=3)},
+        }
+        actions = account_types(types, draft)
+        self.assertNotIn('shared', actions)
+        actions['target']['callback'](False)
+        self.assertEqual(draft['target'], 3)
+        self.assertEqual(original['target'], 1)
+        types['target']['callback'].assert_not_called()
+        self.assertIn('shared', types)
 
     def test_real_daily_config_uses_identical_widgets_and_subconfig_rules(self):
         executor = SimpleNamespace(scene=None, text_fix={},

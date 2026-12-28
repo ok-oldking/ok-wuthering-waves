@@ -71,6 +71,27 @@ class TestCon(TaskTestCase):
                 self.assertGreaterEqual(con, low)
                 self.assertLessEqual(con, high)
 
+    def test_con_arc_below_1080p(self):
+        # At 1366x768 a full ring used to stop at 68-70 of 72 bins (#1971).
+        cases = [
+            ('con_arc_spectro_full', Elements.SPECTRO, 1, 1),
+            ('con_arc_spectro_96', Elements.SPECTRO, 0.9, 0.99),
+            ('con_arc_spectro_85', Elements.SPECTRO, 0.78, 0.9),
+            ('con_arc_wind_80', Elements.WIND, 0.72, 0.88),
+            ('con_arc_wind_18', Elements.WIND, 0.1, 0.25),
+            ('con_arc_wind_empty', Elements.WIND, 0, 0),
+        ]
+        for name, element, low, high in cases:
+            image = cv2.imread(f'tests/images/{name}.png')
+            for height in (900, 768, 720):
+                for interpolation in (cv2.INTER_AREA, cv2.INTER_LINEAR):
+                    with self.subTest(name, height=height, interpolation=interpolation):
+                        scale = height / 1080
+                        small = cv2.resize(image, None, fx=scale, fy=scale, interpolation=interpolation)
+                        con = self.task.measure_con_arc(small, element)
+                        self.assertGreaterEqual(con, low)
+                        self.assertLessEqual(con, high)
+
     def test_con_full6(self):
         self.task.do_reset_to_false()
         self.set_image('tests/images/con_full2.png')

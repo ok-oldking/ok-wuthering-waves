@@ -14,7 +14,7 @@ class TestBattlePassReward(TaskTestCase):
     def test_free_reward_next_to_paid_unlock(self):
         self.set_image(str(Path(__file__).parent / 'images' / 'battle_pass_reward.png'))
         self.assertFalse(self.task.battle_pass_open())
-        button = self.task._battle_pass_reward_confirm()
+        button = self.task._battle_pass_reward_button()
         self.assertIsNotNone(button)
         self.assertEqual(button.name, '确定')
         x, y = button.center()

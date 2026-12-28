@@ -2258,5 +2258,26 @@ msgstr "버전 보상 수령"
 msgid "Check event gifts and collect all mail attachments at the start of each run."
 msgstr "매일 임무를 시작할 때마다 출석 등 이벤트 선물을 확인하고 우편 첨부 보상을 모두 받습니다."
 
+msgid "Mouse Lock Mode"
+msgstr "마우스 잠금 모드"
+
+msgid "How the cloud game page is allowed to lock the mouse. Fake Lock (legacy) is the default and keeps the previous behaviour. Real Pointer Lock: let the page lock it, so the platform hides its in-game pointer and camera input is exact; the window must stay in the foreground. Absolute Coordinates: refuse the lock, the pointer always follows the page coordinates and the in-game pointer stays visible."
+msgstr "클라우드 게임 페이지가 마우스 잠금을 요청할 때의 처리 방식. 가짜 잠금(구)이 기본값이며 기존 동작을 유지한다. 실제 잠금: 페이지의 잠금을 허용하여 플랫폼이 게임 내 포인터를 숨기고 시점 입력이 정확해진다. 창이 전면에 있어야 한다. 절대 좌표: 잠금을 거부하여 포인터가 항상 페이지 좌표를 따르고 게임 내 포인터는 계속 보인다."
+
+msgid "Real Pointer Lock"
+msgstr "실제 잠금"
+
+msgid "Absolute Coordinates"
+msgstr "절대 좌표"
+
+msgid "Fake Lock (legacy)"
+msgstr "가짜 잠금(구)"
+
+msgid "Cloud Error Restarts"
+msgstr "클라우드 게임 재시작 횟수"
+
+msgid "Cloud game only: how many times the browser may restart after a freeze, a disconnect or a screen that keeps timing out, before the task stops. 0 keeps the old behaviour (no restart). Entering the cloud game again can queue or use play time, so this is off by default."
+msgstr "클라우드 게임 전용: 화면 멈춤, 연결 끊김, 인식 시간 초과가 이어질 때 브라우저를 다시 시작할 횟수입니다. 초과하면 작업이 중지됩니다. 0 은 기존 동작(재시작 안 함)입니다. 클라우드 게임 재입장은 대기열이나 플레이 시간을 사용할 수 있어 기본은 꺼짐입니다."
+
 msgid "No fast travel to this beacon. Select another Forgery Challenge."
 msgstr "이 비콘으로 빠르게 이동할 수 없습니다. 다른 응소의 영역을 선택하세요."

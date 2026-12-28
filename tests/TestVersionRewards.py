@@ -91,6 +91,92 @@ class TestVersionRewards(unittest.TestCase):
         task.ensure_main.assert_called_once()
         task.claim_mail.assert_called_once_with(only_if_new=True)
 
+    @staticmethod
+    def check_in(rows):
+        positions = ((1141, 588), (1351, 588), (1561, 588), (1771, 588),
+                     (1141, 882), (1351, 882), (1666, 882))
+        grid = [TITLE, HEADER]
+        for day, ((x, y), state) in enumerate(zip(positions, rows)):
+            grid.append(text(f'{day + 1:02}', x - (156 if day == 6 else 51), y - 214))
+            grid.append(text({'C': '已领取', 'A': '可领取', 'L': '待签到'}[state], x, y))
+        return grid
+
+    def test_multiple_check_ins_verify_each_receipt_and_updated_grid(self):
+        task = self.task
+        task.next_frame = Mock()
+        grids = [self.check_in(s) for s in ('CAAALLL', 'CCAALLL', 'CCCALLL', 'CCCCLLL')]
+        task.ocr.side_effect = [grids[0]] + [
+            screen for i in range(3) for screen in (grids[i][::-1], [text('获得', 960, 277)], grids[i + 1])]
+        self.assertTrue(task.claim_event_gift(GIFT.name))
+        self.assertEqual([c.args[0].center() for c in task.click.call_args_list],
+                         [(1351, 588), (1561, 588), (1771, 588)])
+        self.assertEqual(task.back.call_count, 3)
+
+    def test_multiple_check_ins_require_complete_unambiguous_grid(self):
+        grid = self.check_in('CAAALLL')
+        for screen in (grid[:-1], grid + [grid[-1]], grid[:4] + grid[5:],
+                       grid + [text('购买', 1540, 930)], grid + [text('补签', 1540, 930)],
+                       grid + [text('获得', 960, 277)], grid[1:], grid[:1] + grid[2:]):
+            self.task.ocr.return_value = screen
+            self.task.claim_event_gift(GIFT.name)
+        self.task.click.assert_not_called()
+
+    def test_standalone_claim_all_keeps_priority_over_unrelated_claim_labels(self):
+        bottom = text('Claim All', 1680, 986)
+        self.task.ocr.side_effect = [[TITLE, text('Claim', 1141, 588), text('Claim', 1351, 588), bottom],
+                                     [text('Rewards Obtained', 960, 277)]]
+        self.assertTrue(self.task.claim_event_gift(GIFT.name))
+        self.task.click.assert_called_once_with(bottom, after_sleep=1.5)
+
+    def test_changed_event_or_cancellation_stops_the_sequence(self):
+        task = self.task
+        task.next_frame = Mock()
+        grid = self.check_in('CAAALLL')
+        changed = [text('另一赠礼', 1779, 172)] + grid[1:]
+        task.ocr.side_effect = [grid, changed]
+        self.assertFalse(task.claim_event_gift(GIFT.name))
+        task.click.assert_not_called()
+        task.ocr.side_effect = [grid, grid, [text('获得', 960, 277)], changed]
+        self.assertFalse(task.claim_event_gift(GIFT.name))
+        task.click.assert_called_once()
+        task.click.reset_mock()
+        task.ocr.side_effect = [grid, TaskDisabledException()]
+        with self.assertRaises(TaskDisabledException):
+            task.claim_event_gift(GIFT.name)
+        task.click.assert_not_called()
+
+    def test_all_seven_check_ins_can_be_claimed_without_a_locked_card(self):
+        task = self.task
+        task.next_frame = Mock()
+        grids = [self.check_in('C' * i + 'A' * (7 - i)) for i in range(8)]
+        task.ocr.side_effect = [grids[0]] + [
+            screen for i in range(7) for screen in (grids[i], [text('获得', 960, 277)], grids[i + 1])]
+        self.assertTrue(task.claim_event_gift(GIFT.name))
+        self.assertEqual(task.click.call_count, 7)
+        self.assertEqual(task.click.call_args.args[0].center(), (1666, 882))
+
+    def test_single_card_with_sibling_keeps_one_original_action(self):
+        # This return value means the event scan can continue, not that all days were claimed.
+        task = self.task
+        task.ocr.side_effect = [[TITLE, AVAILABLE, LOCKED], [text('获得', 960, 277)]]
+        self.assertTrue(task.claim_event_gift(GIFT.name))
+        task.click.assert_called_once_with(AVAILABLE, after_sleep=1.5)
+        task.back.assert_called_once()
+
+    def test_multiple_check_ins_stop_on_dialog_or_stale_result(self):
+        task = self.task
+        task.next_frame = Mock()
+        grid = self.check_in('CAAALLL')
+        for result in ([], [grid], [self.check_in('CCCCLLL')], [self.check_in('CCAALLL')[1:]]):
+            task.click.reset_mock()
+            task.ocr.side_effect = [grid, grid, [text('获得', 960, 277)] if result else []] + result
+            self.assertFalse(task.claim_event_gift(GIFT.name))
+            task.click.assert_called_once()
+        task.click.reset_mock()
+        task.ocr.side_effect = [grid, self.check_in('CCAALLL')]
+        self.assertFalse(task.claim_event_gift(GIFT.name))
+        task.click.assert_not_called()
+
     def test_ocr_error_recovers_but_cancellation_stops_input(self):
         task = self.task
         task.ocr.side_effect = RuntimeError('unavailable')

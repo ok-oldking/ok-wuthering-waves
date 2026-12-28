@@ -1,6 +1,10 @@
 import ast
 import unittest
 from pathlib import Path
+from unittest.mock import Mock
+
+from ok.task.exceptions import TaskDisabledException, WaitFailedException
+from src.task.DomainTask import DomainTask
 
 
 class TestDomainRecoveryLoop(unittest.TestCase):
@@ -72,6 +76,49 @@ class TestDomainRecoveryLoop(unittest.TestCase):
             for node in ast.walk(self.method_node)
         )
         self.assertTrue(has_unpack)
+
+
+class TestUnreachedTreasure(unittest.TestCase):
+    """A missing chest used to end the whole daily run with WaitFailedException (#1668)."""
+
+    def setUp(self):
+        self.task = DomainTask.__new__(DomainTask)
+        self.task.stamina_once = 40
+        self.task.realm_entry_at_heal_point = False
+        for name in ('info_incr', 'pick_f', 'combat_once', 'sleep', 'use_stamina', 'screenshot',
+                     'revive_action', 'make_sure_in_world'):
+            setattr(self.task, name, Mock())
+        self.task.walk_until_f = Mock(return_value=True)
+        self.task.find_one = Mock(return_value=None)
+        self.task.walk_to_treasure = Mock(side_effect=WaitFailedException())
+
+    def test_living_team_leaves_and_retries_without_claiming(self):
+        self.assertEqual((False, 80), self.task.farm_in_domain(must_use=80))
+        self.task.make_sure_in_world.assert_called_once()
+        self.task.revive_action.assert_not_called()
+        self.task.use_stamina.assert_not_called()
+        self.assertFalse(self.task.realm_entry_at_heal_point)
+
+    def test_late_revive_popup_uses_the_death_recovery(self):
+        self.task.find_one.return_value = object()
+        self.assertEqual((False, 80), self.task.farm_in_domain(must_use=80))
+        self.task.revive_action.assert_called_once()
+        self.assertTrue(self.task.realm_entry_at_heal_point)
+
+    def test_cancellation_still_propagates(self):
+        self.task.walk_to_treasure.side_effect = TaskDisabledException()
+        with self.assertRaises(TaskDisabledException):
+            self.task.farm_in_domain()
+        self.task.make_sure_in_world.assert_not_called()
+
+    def test_recovery_loop_stops_after_the_retry_limit(self):
+        self.task.open_F2_book_and_get_stamina = Mock(return_value=(240, 0, 240))
+        self.task.log_info = Mock()
+        self.task.tr = Mock(side_effect=lambda text: text)
+        teleport = Mock()
+        self.task.farm_domain_with_recovery_loop(80, teleport)
+        self.assertEqual(3, teleport.call_count)
+        self.task.use_stamina.assert_not_called()
 
 
 if __name__ == "__main__":
