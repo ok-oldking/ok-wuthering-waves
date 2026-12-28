@@ -2348,3 +2348,9 @@ msgid ""
 "Move past the obstacle toward the objective. Control will resume "
 "automatically."
 msgstr "장애물을 피해 목표에 가까이 가면 자동 조작을 재개합니다."
+
+msgid "Boss Banner Fallback"
+msgstr "보스 이름 배너 보조 판정"
+
+msgid "Fix \"mid-click lock lost in cloud play -> no enemy detected -> leave combat and die while standing\". When on, a boss name banner still shown at the top of the screen counts as \"this fight is not over yet\", so a frame without a red health bar cannot end combat early; it is auxiliary only and never starts a fight. Holds for at most 20 seconds per gap in the health bar. Default off."
+msgstr "클라우드 게임에서 가운데 클릭 표적 고정이 풀려 “적을 인식하지 못해 전투를 이탈하고 그대로 얻어맞아 죽는” 문제를 고칩니다. 켜면 화면 상단의 보스 이름 배너가 남아 있는 동안은 “아직 전투 중”으로 보고, 붉은 체력 바가 읽히지 않는 프레임에서도 전투를 일찍 끝내지 않습니다. 보조 판정일 뿐 전투를 시작하지는 않습니다. 체력 바가 끊긴 동안 최대 20초까지 유지하며 기본값은 꺼짐입니다."

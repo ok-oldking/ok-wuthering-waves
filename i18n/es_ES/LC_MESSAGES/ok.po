@@ -2336,3 +2336,9 @@ msgid ""
 msgstr ""
 "Rodea el obstáculo y acércate al objetivo. El control automático se "
 "reanudará."
+
+msgid "Boss Banner Fallback"
+msgstr "Respaldo por el rótulo del jefe"
+
+msgid "Fix \"mid-click lock lost in cloud play -> no enemy detected -> leave combat and die while standing\". When on, a boss name banner still shown at the top of the screen counts as \"this fight is not over yet\", so a frame without a red health bar cannot end combat early; it is auxiliary only and never starts a fight. Holds for at most 20 seconds per gap in the health bar. Default off."
+msgstr "Corrige el fallo de «se pierde el bloqueo con el clic central → no se detecta al enemigo → se sale del combate y el personaje muere quieto» en el juego en la nube. Al activarlo, mientras siga visible el rótulo con el nombre del jefe arriba se considera que «la pelea no ha terminado», así que un fotograma sin barra de vida roja no corta el combate antes de tiempo; es solo un criterio auxiliar y nunca inicia la pelea. Se mantiene como máximo 20 segundos por cada corte de la barra de vida. Desactivado por defecto."

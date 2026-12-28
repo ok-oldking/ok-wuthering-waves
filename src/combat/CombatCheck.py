@@ -30,6 +30,28 @@ RETARGET_SETTLE = 0.2
 RETARGET_CLICK_INTERVAL = 0.45
 # 串流血条的渐变/压缩会让同一条血条仅约 60% 像素落在颜色范围内。
 CLOUD_HEALTH_BAR_FILL = 0.6
+# ---- 顶部 boss 名字条兜底(辅助证据, 不是找怪的判据) ----
+# 现场: 云游戏里中键锁敌丢包 -> 只锁上一次就以为锁上了, has_target 读不到锁定金圈,
+# 红血条又被技能特效/串流压缩盖住 -> 连续几秒无敌人 -> 脱战站桩被打死。
+# 这条兜底只看"顶部 boss 名字条还在不在": 有名字条 = 这一场没打完, 只用来阻止提前脱战,
+# 不参与进战/找怪, 也不会让角色主动开打。
+# 默认关闭: 「设置 → Cloud Game → Boss Banner Fallback」按需打开。
+BOSS_BANNER_BOX = (1269 / 3840, 40 / 2160, 2533 / 3840, 152 / 2160)
+# boss 名字是浅色低饱和文字; 阈值按占框像素比给, 纯场景/天空基本为 0。
+# 换算下来约等于「框里出现 3 个汉字以上」的文字量, 低于它(单个水印之类)不算。
+BOSS_BANNER_TEXT_RATIO = 0.010
+# 上界: 雪地/天空/大面积白光会把整条框刷亮, 那不是字。超过这个比例直接否掉。
+BOSS_BANNER_TEXT_RATIO_MAX = 0.35
+# 字是碎的: 名字笔画在框里形成若干小连通块。整块亮面(云、雪、光斑)只有一两块,
+# 而且单块就占掉框的很大一片, 所以只数"面积在 8 像素以上、但不超过框面积 2%"的块。
+BOSS_BANNER_MIN_GLYPHS = 3
+BOSS_BANNER_GLYPH_AREA = 8
+BOSS_BANNER_GLYPH_MAX_SHARE = 0.02
+# 检图节流: 只在临界点附近才会走到, 2 秒一次足够, 也避免逐帧算掩膜。
+BOSS_BANNER_INTERVAL = 2.0
+# 上限: 只有名字条一项证据时最多续命这么久, 之后照常脱战 —— 防止某个常驻 UI
+# 文字把战斗判据永远撑住(表现为怪死了也不去拾取)。
+BOSS_BANNER_MAX_HOLD = 20.0
 
 
 class CombatCheck(BaseWWTask):
@@ -57,6 +79,9 @@ class CombatCheck(BaseWWTask):
         self.has_lavitator = False
         self.target_enemy_error_notified = False
         self._cloud_health_lost_at = 0
+        self._boss_banner_hit = False
+        self._boss_banner_since = 0
+        self._boss_banner_checked_at = 0
         self.cds = {
         }
         self.esc_count = 0
@@ -94,6 +119,9 @@ class CombatCheck(BaseWWTask):
         self.boss_health = None
         self.boss_health_box = None
         self._cloud_health_lost_at = 0
+        self._boss_banner_hit = False
+        self._boss_banner_since = 0
+        self._boss_banner_checked_at = 0
         self.last_in_realm_not_combat = 0
         self.has_lavitator = False
         self.can_break = False
@@ -175,6 +203,14 @@ class CombatCheck(BaseWWTask):
                 self.last_in_realm_not_combat = 0
                 return self.scene.set_in_combat()
             has_health = self.check_health_bar()
+            if has_health:
+                # 血条回来了: 这一轮遮挡结束, 兜底的续命窗口重新计时
+                self.reset_boss_banner_hold()
+            elif self.boss_banner_present():
+                # 顶部名字条还挂着, 但红色血条这一帧没读到: 串流压缩把血条切成两段、
+                # 大招特效盖住、或者中键丢包根本没锁上。按"还有敌人"处理, 别让
+                # 几秒无敌人窗口把还在打的场判成脱战(角色站桩被打死)。
+                has_health = True
             if self.is_browser() and self.cloud_health_bar_grace(has_health):
                 # 云游戏: 未锁定但敌人血条仍在(或刚消失不久)即视为战斗中,
                 # 且要先于结束条件判断, 避免技能特效/血条闪烁让声骸识别误判战斗结束
@@ -401,6 +437,116 @@ class CombatCheck(BaseWWTask):
                 else:
                     health_lost_start = None
         return False
+
+    def _boss_banner_metrics(self):
+        """顶部名字条的 (浅色像素占比, 像字的连通块数); 读不到帧返回 None。
+
+        只算"这条框里有没有字", 不做语义 OCR: 云串流压缩下名字笔画会糊,
+        逐帧 OCR 又贵又不稳。但只按颜色占比会被明亮场景骗过 —— 雪地、天空、
+        大片白光都能把整条框刷成浅色低饱和 —— 所以还要求它是"碎的":
+        名字笔画会留下若干小连通块, 而云/雪/光斑只有一两块且单块很大。
+        """
+        frame = getattr(self, 'frame', None)
+        if frame is None or getattr(frame, 'size', 0) == 0:
+            return None
+        box = self.box_of_screen(*BOSS_BANNER_BOX, hcenter=True, vcenter=True)
+        crop = box.crop_frame(frame)
+        if crop is None or getattr(crop, 'size', 0) == 0 or getattr(crop, 'ndim', 0) != 3:
+            return None
+        if crop.shape[1] > 960:
+            scale = 960 / crop.shape[1]
+            crop = cv2.resize(crop, (960, max(1, int(crop.shape[0] * scale))))
+        pixels = crop.astype(np.int16)
+        max_channel = pixels.max(axis=2)
+        min_channel = pixels.min(axis=2)
+        mask = ((max_channel >= 185) & ((max_channel - min_channel) <= 45)).astype(np.uint8)
+        ratio = float(np.count_nonzero(mask)) / mask.size
+        if ratio < BOSS_BANNER_TEXT_RATIO or ratio > BOSS_BANNER_TEXT_RATIO_MAX:
+            # 太少 = 没字; 太多 = 整条框被场景刷亮, 不用再数连通块
+            return ratio, 0
+        max_area = max(BOSS_BANNER_GLYPH_AREA, int(mask.size * BOSS_BANNER_GLYPH_MAX_SHARE))
+        count, _, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
+        glyphs = sum(1 for i in range(1, count)
+                     if BOSS_BANNER_GLYPH_AREA <= stats[i, cv2.CC_STAT_AREA] <= max_area)
+        return ratio, glyphs
+
+    def boss_banner_text_ratio(self):
+        """顶部名字条里浅色像素占框的比例; 读不到帧返回 None（仅用于日志与测试）。"""
+        metrics = self._boss_banner_metrics()
+        return None if metrics is None else metrics[0]
+
+    def boss_banner_is_text(self, metrics=None):
+        """这条框里像不像"名字条文字": 浅色占比在区间内, 且碎成至少三块。
+
+        明亮场景（雪地/天空/光斑）要么把整条框刷亮（占比超上界）, 要么只是一
+        两块大面积亮斑（连通块太少/太大）, 都过不了这一关。
+        """
+        if metrics is None:
+            metrics = self._boss_banner_metrics()
+        if metrics is None:
+            return False
+        ratio, glyphs = metrics
+        return ratio >= BOSS_BANNER_TEXT_RATIO and glyphs >= BOSS_BANNER_MIN_GLYPHS
+
+    def boss_banner_enabled(self):
+        """「Cloud Game → Boss Banner Fallback」开关; 读不到一律按关闭处理。
+
+        默认关闭: 这条判据只当辅助, 想用的人自己打开; 关着时完全退回旧判据。
+        """
+        try:
+            from ok import og
+            executor = getattr(og, 'executor', None)
+            global_config = getattr(executor, 'global_config', None) if executor is not None else None
+            if global_config is None:
+                return False
+            cloud = global_config.get_config('Cloud Game') or {}
+            if isinstance(cloud, dict):
+                return bool(cloud.get('Boss Banner Fallback', False))
+        except Exception as exc:
+            logger.debug(f'boss banner config read failed: {exc}')
+        return False
+
+    def reset_boss_banner_hold(self):
+        """兜底的续命窗口重新计时（名字条消失、或血条已经回来时调用）。
+
+        只在第一次遮挡时记起点是不够的: 第 10 秒血条被盖一次、第 60 秒又被盖,
+        起点还是第 10 秒, `now - since` 一算 50 秒就直接放弃了。所以窗口必须
+        跟着"这一轮遮挡"走: 名字条一消失 / 血条一恢复, 计时归零。
+        """
+        self._boss_banner_since = 0
+        self._boss_banner_hit = False
+
+    def boss_banner_present(self):
+        """顶部 boss 名字条还在 -> 这一场没打完。
+
+        只作辅助证据: 不参与找怪、不会让角色主动开打, 只用来阻止"中键丢包 +
+        血条被盖住"导致的提前脱战。带节流和最长续命时间, 防止某个常驻 UI
+        文字把战斗判据永远撑住。默认关闭, 由「Boss Banner Fallback」开关控制。
+        """
+        if not self.boss_banner_enabled():
+            return False
+        if not self.is_browser():
+            return False
+        now = time.time()
+        if now - getattr(self, '_boss_banner_checked_at', 0.0) < BOSS_BANNER_INTERVAL:
+            return getattr(self, '_boss_banner_hit', False)
+        self._boss_banner_checked_at = now
+        metrics = self._boss_banner_metrics()
+        hit = self.boss_banner_is_text(metrics)
+        if hit:
+            since = getattr(self, '_boss_banner_since', 0.0) or now
+            self._boss_banner_since = since
+            if now - since > BOSS_BANNER_MAX_HOLD:
+                logger.info(f'boss banner held too long ({now - since:.1f}s), give up')
+                hit = False
+        else:
+            # 名字条不见了: 这一段遮挡结束, 下一次遮挡重新计 20 秒
+            self._boss_banner_since = 0
+        if hit != getattr(self, '_boss_banner_hit', False):
+            ratio = None if metrics is None else metrics[0]
+            logger.info(f'boss banner {"found" if hit else "gone"} ratio={ratio}')
+        self._boss_banner_hit = hit
+        return hit
 
     def has_health_bar(self):
         if self._in_combat:
