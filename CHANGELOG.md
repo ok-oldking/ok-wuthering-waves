@@ -2,6 +2,17 @@
 
 Release history starts at v3.0.0.
 
+## v4.0.2 (2026-12-27)
+- Daily Task claims pending seven-day sign-in gifts one at a time instead of skipping the page when two or more are available (#1974).
+- Daily Task closes the Battle Pass reward result popup, so it no longer reports claimed rewards as skipped (#1972).
+- Domain runs detect the reward chest icon more reliably at 2560×1440 (#1938). If the chest still cannot be reached, the run leaves the domain and tries again with a retry limit instead of ending the Daily Task (#1668).
+- Resonator material farming no longer stops when the same material name is read in Simplified and Traditional characters (#1937). It confirms the notice for areas opened ahead of the story (#1976) and finds Echo rows with two-line names or far down a long list (#1975).
+- Auto Login keeps checking for the monthly card for one minute after login, so a late card is claimed (#1936).
+- Auto Combat reads a full Concerto ring correctly at resolutions below 1080p, so supports leave with their Outro Skill as intended (#1971).
+- Fixed the squeezed layout of the multi-account configuration dialog (#1979).
+- The Echo box step recognizes the "Valuables" Bag tab in the English client. Later steps have not been checked in English yet (#1922).
+- Updated ok-script to 3.0.35. This fixes a startup crash with older Visual C++ runtimes (#1948), cropped screenshots in Windows child sessions with display scaling, child sessions that never connected because the helper started under the system account, and pages that could push the main window past the screen edge.
+
 ## v4.0.1 (2026-12-23)
 - When paired with just a healer, Aemeath now stays on the field and attacks whether or not she triggers her Intro Skill.
 - Fixed a crash that could occur when restarting Windows Graphics Capture (WGC).

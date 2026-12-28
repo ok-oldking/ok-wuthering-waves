@@ -2,6 +2,17 @@
 
 El historial comienza en v3.0.0.
 
+## v4.0.2 (2026-12-27)
+- La Tarea Diaria reclama uno por uno los regalos de inicio de sesión de siete días pendientes, en lugar de omitir la página cuando hay dos o más (#1974).
+- La Tarea Diaria cierra el aviso con el resultado de las recompensas del pase de batalla y ya no indica como omitidas las recompensas reclamadas (#1972).
+- En los dominios se detecta mejor el icono del cofre de recompensa a 2560×1440 (#1938). Si aun así no se llega al cofre, se sale del dominio y se reintenta con un límite, sin terminar la Tarea Diaria (#1668).
+- El farmeo de materiales de resonadores ya no se detiene cuando el mismo nombre se lee en caracteres simplificados y tradicionales (#1937). Confirma el aviso de zonas abiertas antes de tiempo en la historia (#1976) y encuentra Ecos con nombres de dos líneas o al final de una lista larga (#1975).
+- Tras iniciar sesión, se sigue buscando la tarjeta mensual durante un minuto para reclamarla aunque aparezca tarde (#1936).
+- El combate automático lee bien el anillo de Concierto lleno en resoluciones inferiores a 1080p, por lo que los personajes de apoyo salen con su habilidad de salida (#1971).
+- Se corrigió el diseño comprimido de la ventana de configuración multicuenta (#1979).
+- El paso de las cajas de Eco reconoce la pestaña «Valuables» de la mochila en el cliente en inglés. Los pasos posteriores aún no se han comprobado en inglés (#1922).
+- Se actualizó ok-script a 3.0.35. Corrige un cierre al iniciar con versiones antiguas de Visual C++ Runtime (#1948), capturas recortadas en sesiones secundarias de Windows con escalado de pantalla, sesiones secundarias que no conectaban porque el agente se iniciaba con la cuenta del sistema y páginas que agrandaban la ventana principal más allá de la pantalla.
+
 ## v4.0.1 (2026-12-23)
 - Cuando su único compañero es un sanador, Aemeath ahora permanece en el campo y ataca tanto si activa su habilidad de Intro como si no.
 - Se corrigió un fallo que podía cerrar la aplicación al reiniciar Windows Graphics Capture (WGC).
