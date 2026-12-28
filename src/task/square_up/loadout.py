@@ -1,6 +1,7 @@
 """Loadout advice: choose from the unlocked items according to the opponent's rule and the emblem."""
 import re
 import unicodedata
+from difflib import SequenceMatcher
 
 from src.task.square_up.effects import parse_effect
 
@@ -35,7 +36,7 @@ DICE = {
     '星痕方块': 'A 1 can count as any value, once per turn; not used by the strategy yet',
     '烟色方块': 'With two equipped, their sum is always 7; worse than plain dice in simulations',
 }
-LEGENDARY = {'暗金方块', '桂冠方块', '星痕方块'}          # Only one can be equipped
+LEGENDARY = {'暗金方块', '桂冠方块', '星痕方块', '熔浆方块', '纯金方块'}          # Only one can be equipped
 PAIRED = {'黑曜方块', '紫晶方块·二', '紫晶方块·一'}                       # Only useful as a pair
 CURIOS = {
     '旧闹钟': '+10% base points for pairs, three pairs and three and more of a kind',
@@ -59,13 +60,14 @@ ENGLISH = {
     'Laurel Square': '桂冠方块', 'Emerald Square Ⅱ': '翡翠方块·二', 'Amethyst Square Ⅱ': '紫晶方块·二', 'Lead Square': '铅灰方块',
     'Plum Square': '深紫方块', 'Mint Square': '浅绿方块', 'Amber Square': '深黄方块', 'Limestone Square Ⅱ': '灰岩方块·二',
     'Sardonyx Square Ⅱ': '玛瑙方块·二', 'Startrace Square': '星痕方块', 'Smoky Square': '烟色方块', 'Pale Square': '苍白方块',
+    'Magma Square': '熔浆方块', 'Gold Square': '纯金方块',
     'Old Alarm Clock': '旧闹钟', 'Miniature World': '微缩世界', 'Prism Shard': '棱镜碎片', 'Rainbow Candy': '虹色糖果',
     'Scarlet Key': '赤红钥匙', 'Insect Amber': '含虫琥珀', 'Model Mech': '机兵模型', 'Replica Sword': '仿制长剑',
     'Bubble Trap': '气泡陷阱', 'Crystal Matrix': '晶体阵列', 'Model Bike': '单车模型', "Fool's Sail": '愚人之船',
 }
 # Not used by the advice, so names are kept as they are; listed only to restore names that were cut off
 ENGLISH_ONLY = (
-    'Magma Square', 'Gold Square', 'Opaline Square Ⅱ', 'Diamond Square Ⅱ', 'Topaz Square Ⅱ', 'Pebble Square Ⅱ',
+    'Opaline Square Ⅱ', 'Diamond Square Ⅱ', 'Topaz Square Ⅱ', 'Pebble Square Ⅱ',
     'Stasis Shell', 'Shimmer Star', 'Mother-of-Pearl', 'Canted Rift', 'Nether Lamp', 'Brass Key', 'Essence Crystal',
     'Portable Fuel', 'Irregular Rhythm', 'Inspiring Hand', 'Lucent Crystal', 'Unripened Explosive Charge', 'Compact Cookware',
     'Multi-Tool Knife', 'Nightmare Floatie', 'Audio Recorder', 'Mobile Phone', 'Portable Stereo', 'Pocket Camera',
@@ -106,11 +108,26 @@ def full_name(text):
     """Restore a name that was cut off, such as "瑰盐方块…"; English names become the Chinese ones used here."""
     text = text.rstrip('.…· ')
     if english := _letters(text):
-        return next((name for key, name in _ENGLISH_KEYS.items() if key == english), None) or next(
-            (name for key, name in _ENGLISH_KEYS.items() if len(english) >= 5 and key.startswith(english)), text)
+        if exact := _ENGLISH_KEYS.get(english):
+            return exact
+        if len(english) < 5:
+            return text
+        if cut := next((name for key, name in _ENGLISH_KEYS.items() if key.startswith(english)), None):
+            return cut
+        # A letter may be misread, such as "Amethvst"; only accept a match that is clearly better than any other
+        close = sorted(((SequenceMatcher(None, english, key[:len(english)]).ratio(), name) for key, name in _ENGLISH_KEYS.items()),
+                       reverse=True)
+        return close[0][1] if close[0][0] >= .8 and close[0][0] - close[1][0] >= .1 else text
     matches = [n for n in (*DICE, *CURIOS) if n == text or len(text) >= 4 and n.startswith(text)]
     # A name that was cut off counts as tier II for now, see with_tier
     return min(matches, key=lambda n: (n != text, n.endswith('·一')), default=text)
+
+
+def english_name(name):
+    """The English client's name of an item; names without one are returned unchanged."""
+    if name.endswith('·一'):
+        return english_name(name[:-1] + '二')[:-1] + 'I'
+    return next((english for english, chinese in ENGLISH.items() if chinese == name), name)
 
 
 def with_tier(name, special):

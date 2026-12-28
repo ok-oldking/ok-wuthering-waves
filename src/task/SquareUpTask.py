@@ -19,6 +19,7 @@ SCORE, ENEMY_HP, OWN_HP = (.42, .72, .58, .84), (.69, .24, .8, .31), (.24, .84, 
 ENERGY = (.085, .84, .12, .885)   # Energy shown under Emblem of Flare, such as 3/7
 SPEED = (.77, .03, .865, .09)     # Speed button in the top right corner
 DEADLY = 10 ** 6         # Cost of a choice that would defeat ourselves
+MAX_HP = 7000            # A higher number for our HP is a misread; it is 6500 at the highest Fate Level, 6900 with a curio
 GAMBLE = 3000            # When about to lose, only gamble on a kill if the opponent has at most this much HP
 
 
@@ -44,9 +45,9 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
         self.config_description.update({
             'Difficulty': 'Selected and started once the challenge page is open. '
                           'Ranked opponents have no difficulty and are started directly. '
-                          'For Duels, use Hard then Duel or choose Manual Start.',
+                          'A Duel wagers Old Bottle Caps as long as the opponent has any left; a lost Duel is not replayed.',
             ROW: 'Beat the opponent on Hard, then come back and beat them in a Duel, skipping what is already won. '
-                 'Opponents without Hard go straight to a Duel. Hard is retried after a loss, a Duel is not. '
+                 'Opponents without Hard go straight to a Duel. Hard is retried after a loss, up to 6 in a row; a Duel is not. '
                  'Difficulty is ignored while this is on.',
             'Duel Wager': 'How many Old Bottle Caps to wager in each Duel. A lost Duel costs them.',
             'Switch to 2x Speed': 'Switch to 2x speed when a match runs at 1x',
@@ -62,6 +63,8 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
         self._details_seen = self._details_since = 0
         self._prepared = self._facing_boss = self._in_match = False
         self._auto_started = ''     # Difficulty (or 'ranked') this task started the match with; empty if the player started it
+        self._known_effect = ''     # Special effect read on the challenge page, in case the one in the match is missed
+        self._started_at = 0        # When this task last started a match
         self._reset_chain()
         self._reset_match()
 
@@ -70,7 +73,7 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
         self._turn_score, self._enemy, self._skipped_hand = 0, None, None
         self._effect = ''           # Original text of the opponent's special effect
         self._turn = 0              # Number of our current turn
-        self._own, self._own_max = None, 0      # Our remaining HP, and the highest seen
+        self._own, self._own_max = None, 0      # Our remaining HP as last read, and the highest seen
         self._hits, self._hit_seen = [], None      # Damage taken in each opponent turn; (turn, HP) when last recorded
         self._combo = False         # Whether a Combo was triggered this turn
         self._blazing = False       # Emblem of Flare: whether Blazing State is active
@@ -107,10 +110,13 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
     # ---- Trigger ----
     def run(self):
         if self.in_team_and_world():
+            if time.time() - self._started_at < 20:     # The match is still loading; no match is over that soon
+                return False
             self._reset_match()
-            self._prepared = False
+            self._prepared, self._auto_started, self._known_effect = False, '', ''
             return self._chain_return()
-        if self._has(DETAILS, '挑战详情'):
+        # Other modes may use the same title, so look for the loadout button too
+        if self._has(DETAILS, '挑战详情') and self._has((.02, .6, .18, .68), '装备调整'):
             if self._in_match:              # A rematch returns straight here without passing through the world
                 self._in_match = self._prepared = False
             self._auto_started = ''
@@ -140,7 +146,10 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
             self.click(x, y - round(.03 * self.height), after_sleep=.8)
             self._roll_seen = time.time()
             return True
-        if time.time() < self._active_until and self.config.get('Close Results Screen'):
+        # The chains need the result to go on
+        if time.time() < self._active_until and (
+                self.config.get('Close Results Screen') or self.config.get(ROW) and self._auto_started in ('困难', '对决')
+                or self._facing_boss and self._chain_next()):
             return self._close_result()
         return False
 
@@ -157,9 +166,10 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
 
     def _close_effect(self):
         """Special effect shown at the start or on a new phase: remember its text and continue."""
-        if not self._effect_shown():
+        if time.time() > self._active_until or not self._effect_shown():
             return False
         self._effect = self._effect_text()
+        self._enemy, self._enemy_max = None, 0      # A new phase starts with its own HP
         self._active_until = time.time() + 600
         self.log_info(self.tr('Special effect: {effect}').format(effect=self._effect))
         self.click(.5, .95, after_sleep=1)
@@ -202,7 +212,7 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
         if self.config.get('Auto Loadout') and self.config.get('_auto_emblem') or self._facing_boss and self._chain_next():
             # If the wanted emblem is locked, Emblem of Fate is equipped instead
             emblem = (self.config.get('_auto_emblem') or ['', emblem])[1]
-        if re.search(both('无视我方装备的.{0,2}残象徽记'), self._effect):
+        if re.search(both('无视我方装备的.{0,2}残象徽记'), self._current_effect()):
             emblem = ''
         rules = {
             'size': self._size, 'kill_bonus': 500,
@@ -212,7 +222,7 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
         if emblem == '热焰徽记':
             # Blazing State: each roll adds 20x its sum and all points gain 20%; otherwise an extra roll builds up energy
             rules.update({'scale': 1.2, 'roll_gain': 84} if self._blazing else {'roll_worth': 80})
-        rules.update(parse_effect(self._effect))
+        rules.update(parse_effect(self._current_effect()))
         limit = rules.pop('turn_limit', 0)
         rules.pop('hit_cap', None)
         if boost := rules.pop('single_boost', None):
@@ -225,7 +235,10 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
                 if rules.get(name, 0) >= own:
                     rules[name] = DEADLY
             rules['keep_cost'] = tuple(DEADLY if c >= own else c for c in rules.get('keep_cost', (0,) * 9))
-        return Rules(**rules, all_in=bool(limit) and self._turn >= limit or self._in_danger())
+        last_turn = bool(limit) and self._turn >= limit
+        if last_turn:                       # The match is lost anyway without a kill, so a bust costs nothing more
+            rules['bust_cost'] = 0
+        return Rules(**rules, all_in=last_turn or self._in_danger())
 
     def _track_hits(self):
         """At the start of our turn, record the damage of the opponent's last turn. Strength varies a lot by difficulty,
@@ -238,11 +251,15 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
             self._hits += [max(0, own - self._own) / passed] * passed
         self._hit_seen = self._turn, self._own
 
+    def _current_effect(self):
+        """The special effect shown in the match, or the one read before starting it if that was missed."""
+        return self._effect or (self._known_effect if self._auto_started else '')
+
     def _own_left(self):
         """HP we can still lose; some opponents win as soon as ours falls below a share of the maximum."""
         if not self._own:
             return 0
-        return max(1, self._own - self._own_max * parse_effect(self._effect).get('lose_below', 0))
+        return max(1, self._own - self._own_max * parse_effect(self._current_effect()).get('lose_below', 0))
 
     def _in_danger(self):
         """One more hit would probably lose the match and the opponent is weak too: try to finish it now, as small gains
@@ -251,7 +268,7 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
                     and self._own_left() <= statistics.median(self._hits))
 
     def _policy(self, target):
-        rules, cap = self._rules(), parse_effect(self._effect).get('hit_cap')
+        rules, cap = self._rules(), parse_effect(self._current_effect()).get('hit_cap')
         limit = round(self._enemy_max * cap) if cap else 0
         # Points above the cap deal no damage, so they cannot defeat the opponent either
         if target and limit and limit < target:
@@ -320,9 +337,11 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
         shown = None if any(d.selected for d in dice) else self._number(SCORE)
         before = self._turn_score if shown is None else shown
         self._enemy = self._number(ENEMY_HP) or self._enemy
-        self._own = self._number(OWN_HP)
-        self._enemy_max, self._own_max = max(self._enemy_max, self._enemy or 0), max(self._own_max, self._own or 0)
-        self._track_hits()
+        own = self._number(OWN_HP)
+        self._enemy_max = max(self._enemy_max, self._enemy or 0)
+        if own is not None and own <= MAX_HP:       # Keep the last value if it is unreadable
+            self._own, self._own_max = own, max(self._own_max, own)
+            self._track_hits()
         self._elixir = read_elixir(self.frame)
         if self._wanted_emblem() == '热焰徽记' and self._has(ENERGY, '^7.?7$'):
             self._blazing = True            # Until the end of this turn

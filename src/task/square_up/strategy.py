@@ -152,8 +152,10 @@ class Policy:
         # For rules that change with a Combo: use the normal rules after it
         needs_combo = target and (rules.combo_to_kill or rules.no_combo_keep < 1)
         self.after = Policy(target, cap, replace(rules, combo_to_kill=False, no_combo_keep=1.)) if needs_combo else None
-        limit = cap if target is None else min(cap, max(target, rules.end_floor, rules.end_bonus[0]))
-        self.top = -(-limit // STEP)
+        # Without a Combo only a share of the points counts, so more of them are needed for the kill
+        needed = 0 if target is None else target / (rules.no_combo_keep or 1)
+        limit = cap if target is None else min(cap, max(needed, rules.end_floor, rules.end_bonus[0]))
+        self.top = int(-(-limit // STEP))
         # reroll[n][a]: expected value of rolling n dice with a*STEP points; the last column means "above the limit"
         self.reroll = np.zeros((size + 1, self.top + 1))
         tables = [self._table(n) for n in range(1, size + 1)]
@@ -171,7 +173,7 @@ class Policy:
                 index = np.minimum(a + gain, self.top)
                 over = np.maximum(a + gain - self.top, 0) * STEP if self.target is None else 0
                 value = best[left, index] + over
-                after_combo = combo_reroll[np.minimum(index + combo_steps, self.top)]
+                after_combo = combo_reroll[np.minimum(index + combo_steps, len(combo_reroll) - 1)]
                 after_all = np.where(lethal[index], value, np.maximum(stop[index] + over, after_combo))
                 value = np.where(all_kept, after_all, value)
                 value = np.where(left > 0, value - cost, -np.inf)

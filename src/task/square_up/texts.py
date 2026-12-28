@@ -1,5 +1,7 @@
 """Text on the game screen. The code looks for the Simplified Chinese wording; this adds the English client's, as regular
 expressions."""
+import re
+
 ENGLISH = {
     # Challenge page
     '挑战详情': 'Details$',
@@ -39,3 +41,10 @@ ENGLISH = {
 def both(pattern):
     """A pattern matching both languages. Patterns without an entry here, such as numbers, are left as they are."""
     return f'{pattern}|{ENGLISH[pattern]}' if pattern in ENGLISH else pattern
+
+
+def label(pattern):
+    """A pattern as readable text in both languages, for messages."""
+    def plain(text):
+        return re.sub(r'\(\?i:|[\^$()]', '', text.split('|')[0]).replace(r'\s*', ' ')
+    return ' / '.join(plain(text) for text in (pattern, ENGLISH.get(pattern, '')) if text)

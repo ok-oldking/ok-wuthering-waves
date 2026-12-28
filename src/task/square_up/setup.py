@@ -7,14 +7,14 @@ import cv2
 
 from src.task.square_up.chain import ROW
 from src.task.square_up.emblems import EMBLEMS
-from src.task.square_up.loadout import full_name, recommend, with_tier
-from src.task.square_up.texts import both
+from src.task.square_up.loadout import english_name, full_name, recommend, with_tier
+from src.task.square_up.texts import both, label
 
 DETAILS = (0, .02, .2, .1)
 TABS = {'简单': 'Easy', '困难': 'Hard', '对决': 'Duel'}       # Difficulty tabs on screen, in the Chinese and English clients
 MANUAL = 'Manual Start'
-# Option in the settings -> difficulty on screen. A lost Duel costs Old Bottle Caps, so it is only played by Hard then Duel
-DIFFICULTIES = {'Easy': '简单', 'Hard': '困难'}
+# Option in the settings -> difficulty on screen
+DIFFICULTIES = {'Easy': '简单', 'Hard': '困难', 'Duel': '对决'}
 COLUMNS = (.0797, .1477, .2156, .2844)
 MAIN_BUTTON = (.55, .75, .92, .92)
 DONE = MAIN_BUTTON, '完成调整'
@@ -38,7 +38,7 @@ class SetupMixin:
         """Wait for a text to appear, then click it."""
         button = self.wait_until(lambda: self.next_frame() is not None and self._has(region, pattern), time_out=seconds)
         if not button:
-            raise SetupError(self.tr('Could not find {text}').format(text=pattern))
+            raise SetupError(self.tr('Could not find {text}').format(text=label(pattern)))
         self.click(button, after_sleep=after)
         return button
 
@@ -52,12 +52,12 @@ class SetupMixin:
             if self.wait_until(lambda: self.next_frame() is not None and self._has(region, pattern), time_out=4):
                 self.sleep(after)
                 return
-        raise SetupError(self.tr('{text} did not appear').format(text=pattern))
+        raise SetupError(self.tr('{text} did not appear').format(text=label(pattern)))
 
     # ---- Difficulty ----
     def _tabs(self):
-        """Difficulty -> (x to click, selected). Some opponents have no Hard and their tabs are placed differently, so go
-        by the text."""
+        """Difficulty -> (x to click, selected, already won). Some opponents have no Hard and their tabs are placed
+        differently, so go by the text."""
         frame = self._shot()
         h, w = frame.shape[:2]
         tabs = {}
@@ -69,7 +69,7 @@ class SetupMixin:
             x = right - .077                # A spot left of the text; red when selected
             b, g, r = frame[round(.682 * h):round(.69 * h), round((x - .003) * w):round((x + .003) * w), :3
                             ].reshape(-1, 3).mean(axis=0)
-            tabs[name] = right - .02, bool(r > 130 and r - max(b, g) > 60)
+            tabs[name] = right - .02, bool(r > 130 and r - max(b, g) > 60), self._has_check(frame, right)
         return tabs
 
     def _has_tab_bar(self):
@@ -86,7 +86,7 @@ class SetupMixin:
             return True
         for _ in range(5):
             tabs = self._tabs()
-            if [name for name, (_, on) in tabs.items() if on] == [difficulty]:
+            if [name for name, (_, on, _) in tabs.items() if on] == [difficulty]:
                 return False
             if difficulty in tabs:
                 self.click(tabs[difficulty][0], .686, after_sleep=.7)
@@ -94,26 +94,43 @@ class SetupMixin:
                 self.sleep(.3)
         raise SetupError(self.tr(
             'Could not select {difficulty}; this opponent may not have it or it is still locked').format(
-            difficulty=difficulty))
+            difficulty=f'{difficulty} / {TABS[difficulty]}'))
 
-    def _beaten(self, difficulty):
-        """Whether the tab has a green check at its right end. It turns yellowish on a red selected tab, but green stays
-        well above blue."""
-        frame, tab = self._shot(), self._tabs().get(difficulty)
-        if not tab:
-            return False
+    def _all_tabs(self):
+        """All difficulty tabs, or an empty dict for a ranked opponent. A tab that was not read must never pass for one the
+        opponent does not have, as a Duel would follow, so the tabs must be complete and read the same way twice."""
+        if not any(self._has_tab_bar() for _ in range(3)) and not self._tabs():
+            return {}
+        last = None
+        for _ in range(8):
+            tabs = self._tabs()
+            three = '对决' in tabs and tabs['对决'][0] > .62      # Duel ends at .68 with three tabs and at .60 with two
+            if set(tabs) == ({'简单', '困难', '对决'} if three else {'简单', '对决'}):
+                state = {name: tab[1:] for name, tab in tabs.items()}
+                if last == state:
+                    return tabs
+                last = state
+            self.sleep(.2)
+            self._shot()
+        raise SetupError(self.tr('Could not read the difficulty tabs'))
+
+    @staticmethod
+    def _has_check(frame, right):
+        """Whether there is a green check to the right of a tab's text. It turns yellowish on a red selected tab, but green
+        stays well above blue."""
         h, w = frame.shape[:2]
-        end = frame[round(.676 * h):round(.696 * h), round((tab[0] + .045) * w):round((tab[0] + .08) * w), :3]
+        end = frame[round(.676 * h):round(.696 * h), round((right + .025) * w):round((right + .06) * w), :3]
         b, g, r = end.reshape(-1, 3).astype(int).T
         return bool(((g > b + 35) & (g > .6 * r)).mean() > .15)
 
     def _read_effect(self):
         """Open the special effect of the selected difficulty and return its text, or an empty string if there is none."""
-        if not self._has((.66, .06, .8, .115), '.'):        # The effect's name is shown below its icon
+        # The effect's name is shown below its icon
+        if not any(self._shot() is not None and self._has((.66, .06, .8, .115), '.') for _ in range(3)):
             return ''
         for _ in range(3):
             self.click(.731, .04, after_sleep=.8)
-            if self.wait_until(self._effect_shown, time_out=2):
+            if self.wait_until(lambda: self._shot() is not None and self._effect_shown(), time_out=2):
                 break
         else:
             raise SetupError(self.tr("Could not read the opponent's special effect"))
@@ -128,22 +145,30 @@ class SetupMixin:
         raise SetupError(self.tr('Could not return to the challenge page'))
 
     def _effect_shown(self):
-        return self._shot() is not None and self._has((.36, .02, .64, .1), '特殊效果') and self._has((.4, .88, .6, .96), '继续')
+        return self._has((.36, .02, .64, .1), '特殊效果') and self._has((.4, .88, .6, .96), '继续')
 
     def _effect_text(self):
         lines = sorted(self.ocr(.1, .69, .9, .86), key=lambda box: (round(box.y / self.height / .03), box.x))
         return ' '.join(box.name for box in lines)
 
     def _set_wager(self):
-        """Set the Duel wager to the lowest or highest amount and check it. Nothing to wager if the opponent has no Old
-        Bottle Caps left."""
-        most = self.config.get('Duel Wager') == 'Maximum'
-        for _ in range(4):
+        """Set the Duel wager to the lowest or highest amount and check it. There is nothing to wager once all rewards of a
+        beaten opponent are obtained, or if a side has no Old Bottle Caps left. If the amounts are just unreadable, the
+        Duel must not start."""
+        most, empty = self.config.get('Duel Wager') == 'Maximum', 0
+        for _ in range(10):
             self._shot()
             limit = self._number((.64, .78, .68, .82) if most else (.325, .78, .345, .82))
-            if limit is None and not self._has((.43, .74, .57, .79), r'\d'):
-                return
             shown = self._has((.43, .74, .57, .79), r'\d+\D*$')
+            if limit is None and not shown:         # The wager may still be about to appear
+                if any(self._number(region) == 0 for region in ((.89, .775, .95, .825), (.08, .775, .15, .825))):
+                    return
+                empty += 1
+                if empty >= 5 and self._tabs().get('对决', (0, False, False))[2]:      # Beaten, and really no wager
+                    return
+                self.sleep(.3)
+                continue
+            empty = 0
             if shown and limit is not None and int(re.findall(r'\d+', shown.name)[-1]) == limit:
                 return
             self.click(*((.742, .801) if most else (.355, .801)), after_sleep=.8)
@@ -160,7 +185,7 @@ class SetupMixin:
             if self._has((.35, .43, .65, .52), '槽位|开始挑战'):        # Confirmation shown when a slot is empty
                 self._tap((.58, .59, .77, .68), '^确定$', after=1)
             if self.wait_until(lambda: self._shot() is not None and not self._has(DETAILS, '挑战详情'), time_out=4):
-                self._auto_started = 'ranked' if ranked else difficulty
+                self._auto_started, self._started_at = 'ranked' if ranked else difficulty, time.time()
                 return
         raise SetupError(self.tr('The match did not start'))
 
@@ -341,7 +366,7 @@ class SetupMixin:
                 self._go(((.8, .84, .98, .92), '^下一步$'), (.5, .74, .92, .92), '完成调整|预设方案', after=1)
                 return name, level
             self.send_key(key, after_sleep=.7)
-        raise SetupError(self.tr('Could not find {text}').format(text=wanted))
+        raise SetupError(self.tr('Could not find {text}').format(text=self.tr(EMBLEMS[wanted])))
 
     def _current_slot(self):
         """Number of the preset marked as active, or an empty string if unreadable."""
@@ -371,9 +396,11 @@ class SetupMixin:
         last, slot = self.config.get('_auto_build'), self.config.get('_auto_slot')
         if last and slot == current:
             self._go((MAIN_BUTTON, '编辑'), *DONE, after=1)
-            if sorted(full_name(c[0]) for c in self._cells() if c[3]) == sorted(last):
-                self._go(EMBLEM, *PICKING)
-                return ''
+            for _ in range(3):              # A single misread name must not make our own preset look like the player's
+                if sorted(full_name(c[0]) for c in self._cells() if c[3]) == sorted(last):
+                    self._go(EMBLEM, *PICKING)
+                    return ''
+                self.sleep(.3)
             self.send_key('esc', after_sleep=1.8)       # The active preset is not ours
         for _ in range(6):
             self.next_frame()
@@ -409,7 +436,7 @@ class SetupMixin:
         wanted, equipped = recommend(dice, effect=effect, emblem=emblem)['dice'], sorted(worn)
         if equipped != sorted(wanted) or len(equipped) != 6:
             raise SetupError(self.tr('Wrong dice equipped: wanted {wanted}, got {equipped}').format(
-                wanted=wanted, equipped=equipped))
+                wanted=self._item_names(wanted), equipped=self._item_names(equipped)))
         # Curio slots unlock together with the emblem level; extra clicks would replace what is equipped
         curios, chosen = self._fill(
             CURIO_TAB, lambda names: recommend((), names, effect=effect, emblem=emblem, slots=level)['curios'])
@@ -418,7 +445,12 @@ class SetupMixin:
         self.config['_auto_build'], self.config['_owned_dice'] = equipped, sorted(dice)
         self.config['_auto_curios'], self.config['_owned_curios'] = sorted(chosen), sorted(curios)
         self.log_info(self.tr('Equipped {emblem} level {level}, dice {dice}, curios {curios}').format(
-            emblem=self.tr(EMBLEMS[emblem]), level=level, dice=wanted, curios=chosen))
+            emblem=self.tr(EMBLEMS[emblem]), level=level, dice=self._item_names(wanted),
+            curios=self._item_names(chosen)))
+
+    def _item_names(self, names):
+        """Names as shown by the player's game client."""
+        return [english_name(name) for name in names] if getattr(self, 'game_lang', '') == 'en_US' else list(names)
 
     def _needs_equip(self, effect):
         """No need to open the edit page if the last loadout is still the best and nothing new was unlocked."""
@@ -455,9 +487,8 @@ class SetupMixin:
         self._details_seen = now
         if now - self._details_since < 1.2 or not self._has((.02, .6, .18, .68), '装备调整'):
             return False
-        self._prepared = True
+        self._prepared, self._known_effect = True, ''
         difficulty = DIFFICULTIES.get(self.config.get('Difficulty'))        # Empty for Manual Start
-        ranked = False
         name = self.wait_until(lambda: self.next_frame() is not None and self._opponent_name(), time_out=2) or ''
         if not self._chain_check_opponent(name):
             return True
@@ -466,14 +497,24 @@ class SetupMixin:
             if self.config.get(ROW) and not chained:
                 difficulty = self._row_next()
             if difficulty or chained:       # Opponents differ by difficulty, so select it before reading the special effect
-                ranked = self._select_difficulty(difficulty or '简单')
+                self._select_difficulty(difficulty or '简单')
             elif self.config.get(ROW):
                 return True
+            if difficulty or chained or self.config.get('Auto Loadout'):
+                try:
+                    self._known_effect = self._read_effect()
+                except SetupError:
+                    if chained or self.config.get('Auto Loadout'):
+                        raise
+                    self._back_to_details()     # Not needed for the loadout, and it is shown again in the match
+            if not chained and not self.config.get('Auto Loadout') and self.config.get('_auto_emblem'):
+                self.config['_auto_emblem'] = []        # The player may switch presets now, so equip again next time
             if self.config.get('Auto Loadout') or chained:
-                effect = self._read_effect()
-                if self._needs_equip(effect):
-                    self._equip(effect)
+                if self._needs_equip(self._known_effect):
+                    self._equip(self._known_effect)
                     self._back_to_details()
+            if difficulty == '对决' and not self.config.get(ROW) and self.config.get('Difficulty') != 'Duel':
+                return True                     # The player changed their mind during the setup; a Duel costs caps
             if difficulty or chained:
                 self._start_match(difficulty or '简单')
         except SetupError as error:

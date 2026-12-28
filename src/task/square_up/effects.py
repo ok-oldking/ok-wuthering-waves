@@ -13,7 +13,8 @@ def _int(text):
 
 def parse_effect(text):
     text = re.sub(r'[\s「」『』“”"]', '', text or '')
-    return _parse_chinese(text) if re.search('[一-龥]', text) else _parse_english(text.lower())
+    chinese = len(re.findall('[一-龥]', text))        # A dash may be misread as a Chinese character, so go by the majority
+    return _parse_chinese(text) if chinese > len(re.findall('[A-Za-z]', text)) else _parse_english(text.lower())
 
 
 def _parse_english(text):
@@ -24,17 +25,18 @@ def _parse_english(text):
         found = re.search(pattern, text)
         return int(next(filter(None, found.groups()))) if found else None
 
-    if (taken := number(r'bust(?:ed)?,?(?:they|you|theplayer)?(?:causesyouto)?(?:takes?|deals)(\d+)(?:extra)?damage')) is not None:
-        rules['bust_cost'] = taken
     # The wording in game differs from what guides quote, so accept several forms of each rule
     # Rewrite "Take 444 damage when keeping ..." as "keeping ... deals 444 damage", so that each rule is written once
     swapped = re.sub(r'takes?(\d+)(?:extra)?damage(?:when(?:ever)?|foreach|forevery|every|eachtime)(?:theplayer|aplayer|you)?([^.;:]*)', r'\2deals\1damage', text)
+    if m := re.search(r'bust(?:ed)?,?(?:they|you|theplayer)?(?:causesyouto)?(?:takes?|deals)(\d+)(?:extra)?damage', swapped):
+        rules['bust_cost'] = int(m.group(1))
     if m := re.search(r'an(even|odd)numberofsquares[^.]{0,20}?deals(\d+)damage', swapped):
         cost = [int(m.group(2)) if n and (n % 2 == 0) == (m.group(1) == 'even') else 0 for n in range(9)]
     elif m := re.search(r'exactly([1-6])squares?[^.]{0,20}?deals(\d+)damage', swapped):
         cost[int(m.group(1))] = int(m.group(2))
-    elif (taken := number(r'(?:aftereachkeep|eachtime(?:theplayer|aplayer|you)keeps?(?:squares)?),?(?:theplayer|they|you)?takes?(\d+)damage')) is not None:
-        cost = [0] + [taken] * 8
+    elif m := re.search(r'(?:aftereachkeep|eachtime(?:theplayer|aplayer|you)keeps?(?:squares)?),?(?:theplayer|they|you)?takes?(\d+)damage'
+                        r'|takes?(\d+)damageaftereachkeep|^keep(?:s|ing)?(?:squares)?deals(\d+)damage', swapped):
+        cost = [0] + [int(next(filter(None, m.groups())))] * 8
     if any(cost):
         rules['keep_cost'] = tuple(cost)
     if m := re.search(r'(?:squares?(?:rolled)?showing(?:an?)?1|1rolled|rolled1|rollinga1)[^.]{0,30}?deals(\d+)damage', swapped):
@@ -47,9 +49,9 @@ def _parse_english(text):
         rules['end_floor'] = floor
     if m := re.search(r'(?:fewerthan|lessthan|lowerthan|below)(\d+)(?:points)?,?.{0,30}?gains?(\d+)extrapoints', text):
         rules['end_bonus'] = int(m.group(1)), int(m.group(2))
-    if (most := number(r'(?:nomorethan|keepupto|atmost)([1-6])squares')) is not None:
+    if (most := number(r"(?:nomorethan|keepupto|atmost|(?:(?:can|may|must)not|can't|cant)(?:be)?(?:keep|kept|keeping)?morethan)([1-6])squares?")) is not None:
         rules['max_keep'] = most
-    if (above := number(r'keepmorethan([1-5])square')) is not None:
+    elif (above := number(r'keepmorethan([1-5])square')) is not None:
         rules['min_keep'] = above + 1
     if re.search(r'combo.{0,80}?cannotbedefeated|cannotbedefeated.{0,80}?combo', text):
         rules['combo_to_kill'] = True

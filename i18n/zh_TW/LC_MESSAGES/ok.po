@@ -2422,8 +2422,8 @@ msgstr "簡單"
 msgid "Hard"
 msgstr "困難"
 
-msgid "Selected and started once the challenge page is open. Ranked opponents have no difficulty and are started directly. For Duels, use Hard then Duel or choose Manual Start."
-msgstr "打開挑戰詳情後自動選擇並開始。排位對手沒有難度，會直接開始。想打「對決」，請用「困難對決連打」，或選「手動開始」。"
+msgid "Selected and started once the challenge page is open. Ranked opponents have no difficulty and are started directly. A Duel wagers Old Bottle Caps as long as the opponent has any left; a lost Duel is not replayed."
+msgstr "打開挑戰詳情後自動選擇並開始。排位對手沒有難度，會直接開始。選「對決」時，只要對手還有舊瓶蓋就會押注；輸了不會重試。"
 
 msgid "Auto Loadout"
 msgstr "自動配裝"
@@ -2569,8 +2569,8 @@ msgstr "{problem}，請手動完成準備並開始挑戰。"
 msgid "Hard then Duel"
 msgstr "困難對決連打"
 
-msgid "Beat the opponent on Hard, then come back and beat them in a Duel, skipping what is already won. Opponents without Hard go straight to a Duel. Hard is retried after a loss, a Duel is not. Difficulty is ignored while this is on."
-msgstr "先打贏「困難」，再自動回去打「對決」，已經打贏過的會跳過。沒有困難的對手會直接打對決。困難輸了會重試，對決輸了不會。開啟時不看「挑戰難度」。"
+msgid "Beat the opponent on Hard, then come back and beat them in a Duel, skipping what is already won. Opponents without Hard go straight to a Duel. Hard is retried after a loss, up to 6 in a row; a Duel is not. Difficulty is ignored while this is on."
+msgstr "先打贏「困難」，再自動回去打「對決」，已經打贏過的會跳過。沒有困難的對手會直接打對決。困難輸了會重試，連輸 6 次就停下；對決輸了不會重試。開啟時不看「挑戰難度」。"
 
 msgid "Duel Wager"
 msgstr "對決押注"
@@ -2607,3 +2607,9 @@ msgstr "遇到的是{name}，不是{wanted}"
 
 msgid "Hard then Duel stopped: {reason}. Open the challenge page to continue."
 msgstr "困難對決連打已停下：{reason}。重新打開挑戰詳情可以繼續。"
+
+msgid "Could not read the difficulty tabs"
+msgstr "認不全難度按鈕"
+
+msgid "Duel"
+msgstr "對決"
