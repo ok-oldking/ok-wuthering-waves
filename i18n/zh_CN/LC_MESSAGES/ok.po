@@ -504,7 +504,7 @@ msgid "Task completed"
 msgstr "任务完成"
 
 msgid "Which Tacet Suppression to Farm"
-msgstr "刷第几个无音区(F2列表)"
+msgstr "无音区目标"
 
 msgid "back_up_stamina"
 msgstr "备用体力"
@@ -516,7 +516,7 @@ msgid "used all stamina"
 msgstr "体力已用尽"
 
 msgid "The Tacet Suppression number in the F2 list."
-msgstr "F2列表中第几个无音区"
+msgstr "按 F2 原序号选择无音区"
 
 msgid "Please start in game world and in team!"
 msgstr "请在大世界并在队伍中开始!"
@@ -652,7 +652,7 @@ msgid "Nightmare Nest Task"
 msgstr "梦魇巢穴"
 
 msgid "Auto Farm all Nightmare Nest"
-msgstr "自动刷所有梦魇巢穴"
+msgstr "自动刷所选聚落"
 
 msgid "Select boss profile (includes Combat Wait Time)"
 msgstr "选择Boss配置 (已包含战斗开始前等待时间)"
@@ -767,7 +767,7 @@ msgid "Nightmare Purification"
 msgstr "梦魇拔除"
 
 msgid "Tacet Discord Nest"
-msgstr "残像聚落"
+msgstr "残象聚落"
 
 msgid "Switch to Healer before and after Combat"
 msgstr "战斗前后切换到治疗角色"
@@ -1094,7 +1094,7 @@ msgid "Teleport and Farm 4C Echo requires \"Teleport to Boss\" to be enabled in 
 msgstr "选择“传送并刷取4C声骸”时，必须在刷取声骸任务中启用“传送至首领”。"
 
 msgid "Auto Farm all Nightmare Nest requires at least one \"Which to Farm\" option."
-msgstr "选择“自动刷取所有梦魇巢穴”时，“刷取目标”必须至少选择一项。"
+msgstr "选择“自动刷所选聚落”时，“刷取目标”必须至少选择一项。"
 
 msgid "Daily Task Completed"
 msgstr "每日任务已完成"
