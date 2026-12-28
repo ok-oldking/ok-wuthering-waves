@@ -1,22 +1,25 @@
 import re
+import statistics
 import time
 from dataclasses import replace
 
 from ok import TriggerTask
 from src.task.BaseWWTask import BaseWWTask
-from src.task.square_up.chain import ChainMixin
+from src.task.square_up.chain import ROW, ChainMixin
 from src.task.square_up.effects import parse_effect
 from src.task.square_up.emblems import DEFAULT, EMBLEMS, emblem_rules
-from src.task.square_up.setup import DETAILS, DIFFICULTIES, SetupMixin
+from src.task.square_up.setup import DETAILS, DIFFICULTIES, MANUAL, SetupMixin
 from src.task.square_up.strategy import Policy, Rules
+from src.task.square_up.texts import both
 from src.task.square_up.vision import read_dice, read_elixir
 
-ROLL_BUTTON, PROMPT = (.72, .78, .88, .92), (.4, .19, .6, .26)
+ROLL_BUTTON, PROMPT = (.72, .78, .88, .92), (.34, .19, .66, .26)
 REROLL, END = (.704, .84), (.814, .84)
 SCORE, ENEMY_HP, OWN_HP = (.42, .72, .58, .84), (.69, .24, .8, .31), (.24, .84, .33, .9)
 ENERGY = (.085, .84, .12, .885)   # 热焰徽记下方的能量，如 3/7
 SPEED = (.77, .03, .865, .09)     # 右上角的倍速按钮
 DEADLY = 10 ** 6         # 会把自己打死的代价
+GAMBLE = 3000            # 快被打死时，对手血量在这以下才值得赌一把打死他
 
 
 class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
@@ -24,23 +27,35 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.name = '🎲 方块对决·命运博弈'
-        self.description = '走到对手面前打开「挑战详情」，自动配装、按所选难度开始并打完。仅支持简体中文。'
+        self.name = '🎲 Square Up: Game of Fate'
+        self.description = ('Walk up to an opponent and open the challenge page. The task equips a loadout, starts the match '
+                            'and plays it to the end. For game clients in Simplified Chinese or English.')
         self.trigger_interval = .4
-        self.supported_languages = ['zh_CN']
+        self.supported_languages = ['zh_CN', 'en_US']
         self.default_config.update({
-            '_enabled': False, '挑战难度': '简单', '自动配装': True, '徽记': DEFAULT, '徽记等级': 1,
-            '曼弗雷德徽记连打': False, '自动关闭结算界面': True, '自动加速': True,
-            '_自动徽记': [], '_自动方案': [], '_自动方案编号': '', '_自动收藏品': [], '_已解锁': [], '_已解锁收藏品': [], '_已完成徽记': []})
-        self.config_type['徽记'] = {'type': 'drop_down', 'options': list(EMBLEMS)}
-        self.config_type['挑战难度'] = {'type': 'drop_down', 'options': ['手动开始', *DIFFICULTIES]}
+            '_enabled': False, 'Difficulty': 'Easy', 'Auto Loadout': True, 'Emblem': EMBLEMS[DEFAULT], 'Emblem Level': 1,
+            ROW: False, 'Duel Wager': 'Minimum', 'Manfred Emblem Chain': False, 'Close Results Screen': True, 'Switch to 2x Speed': True,
+            '_auto_emblem': [], '_auto_build': [], '_auto_slot': '', '_auto_curios': [], '_owned_dice': [], '_owned_curios': [],
+            '_chain_done': [], '_duels_won': []})
+        self.config_type['Emblem'] = {'type': 'drop_down', 'options': list(EMBLEMS.values())}
+        self.config_type['Duel Wager'] = {'type': 'drop_down', 'options': ['Minimum', 'Maximum']}
+        self.config_type['Difficulty'] = {'type': 'drop_down', 'options': [MANUAL, *DIFFICULTIES]}
         self.config_description.update({
-            '挑战难度': '打开挑战详情后自动选择并开始；「对决」每次要支付旧瓶盖，输了不退。排位对手没有难度，会直接开始',
-            '自动加速': '对局是 1 倍速时自动切到 2 倍速',
-            '自动配装': '按对手的规则，用已解锁的方块配一套。会新建一套方案，不改你自己的方案；开启时请不要在游戏里切换方案',
-            '徽记': '自动配装时使用的徽记，没解锁则用命运徽记；自己配装时请选成你装备的那个',
-            '曼弗雷德徽记连打': '依次带六个徽记各击败他一次。打开后走到他面前打开挑战详情，之后全自动，打完自动关闭',
-            '徽记等级': '自动配装时会自动填写；自己配装时填徽记的等级（1-3）',
+            'Difficulty': 'Selected and started once the challenge page is open. '
+                          'Ranked opponents have no difficulty and are started directly. '
+                          'For Duels, use Hard then Duel or choose Manual Start.',
+            ROW: 'Beat the opponent on Hard, then come back and beat them in a Duel, skipping what is already won. '
+                 'Opponents without Hard go straight to a Duel. Hard is retried after a loss, a Duel is not. '
+                 'Difficulty is ignored while this is on.',
+            'Duel Wager': 'How many Old Bottle Caps to wager in each Duel. A lost Duel costs them.',
+            'Switch to 2x Speed': 'Switch to 2x speed when a match runs at 1x',
+            'Auto Loadout': "Equip unlocked dice that suit the opponent's rules. Uses a new preset and leaves yours unchanged. "
+                            'Do not switch presets in the game while this is on.',
+            'Emblem': 'Emblem used by Auto Loadout; Emblem of Fate is used if it is locked. '
+                      'If you equip your own loadout, choose the emblem you are wearing.',
+            'Manfred Emblem Chain': 'Beat Manfred once with each of six emblems. Turn this on, walk up to him and open the '
+                                    'challenge page; the rest is automatic. Turns itself off when finished.',
+            'Emblem Level': 'Filled in by Auto Loadout. If you equip your own loadout, enter the emblem level (1-3).',
         })
         self._policies = {}
         self._details_seen = self._details_since = 0
@@ -55,6 +70,7 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
         self._effect = ''           # 对手的特殊效果原文
         self._turn = 0              # 我方第几回合
         self._own = None            # 我方剩余血量
+        self._hits, self._hit_seen = [], None      # 对手每回合打掉我方多少血；上一回合时的 (回合, 血量)
         self._combo = False         # 本回合是否触发过连击
         self._blazing = False       # 热焰徽记：是否在炽炎状态
         self._elixir, self._elixir_left = 0, 4      # 灵药点数，以及本回合还能触发几次
@@ -67,7 +83,7 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
 
     # ---- 读取画面 ----
     def _has(self, region, pattern):
-        boxes = self.ocr(*region, match=re.compile(pattern))
+        boxes = self.ocr(*region, match=re.compile(both(pattern)))
         return boxes[0] if boxes else None
 
     def _number(self, region):
@@ -123,13 +139,13 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
             self.click(x, y - round(.03 * self.height), after_sleep=.8)
             self._roll_seen = time.time()
             return True
-        if time.time() < self._active_until and self.config.get('自动关闭结算界面'):
+        if time.time() < self._active_until and self.config.get('Close Results Screen'):
             return self._close_result()
         return False
 
     def _speed_up(self):
         """1 倍速时点一下倍速按钮；每局最多试两次，免得来回切换。"""
-        if not self.config.get('自动加速', True) or self._speed_clicks >= 2:
+        if not self.config.get('Switch to 2x Speed', True) or self._speed_clicks >= 2:
             return False
         button = self._has(SPEED, r'^1([.,]\d)?\s*[xX×]')
         if not button:
@@ -140,12 +156,11 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
 
     def _close_effect(self):
         """开局或换阶段时弹出的特殊效果说明：记下原文，点击继续。"""
-        if not self._has((.42, .02, .58, .1), '特殊效果') or not self._has((.4, .88, .6, .96), '继续'):
+        if not self._effect_shown():
             return False
-        lines = sorted(self.ocr(.2, .69, .8, .86), key=lambda box: (round(box.y / self.height / .03), box.x))
-        self._effect = ''.join(box.name for box in lines)
+        self._effect = self._effect_text()
         self._active_until = time.time() + 600
-        self.log_info(f'特殊效果：{self._effect}')
+        self.log_info(self.tr('Special effect: {effect}').format(effect=self._effect))
         self.click(.5, .95, after_sleep=1)
         return True
 
@@ -183,13 +198,13 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
     # ---- 选方块 ----
     def _rules(self):
         emblem = self._wanted_emblem()
-        if self.config.get('自动配装') and self.config.get('_自动徽记') or self._facing_boss and self._chain_next():
-            emblem = (self.config.get('_自动徽记') or ['', emblem])[1]    # 想用的没解锁时，实际装的是命运徽记
-        if re.search('无视我方装备的.{0,2}残象徽记', self._effect):
+        if self.config.get('Auto Loadout') and self.config.get('_auto_emblem') or self._facing_boss and self._chain_next():
+            emblem = (self.config.get('_auto_emblem') or ['', emblem])[1]    # 想用的没解锁时，实际装的是命运徽记
+        if re.search(both('无视我方装备的.{0,2}残象徽记'), self._effect):
             emblem = ''
         rules = {
             'size': self._size, 'kill_bonus': 500,
-            **emblem_rules(emblem, int(self.config.get('徽记等级') or 1))}
+            **emblem_rules(emblem, int(self.config.get('Emblem Level') or 1))}
         if emblem == '灵药徽记' and self._elixir_left > 0 and self._elixir:
             rules.update(free=self._elixir, free_damage=100)
         if emblem == '热焰徽记':
@@ -198,12 +213,31 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
         rules.update(parse_effect(self._effect))
         limit = rules.pop('turn_limit', 0)
         rules.pop('hit_cap', None)
+        if boost := rules.pop('single_boost', None):
+            single, other = boost           # 所有组合先按其他组合的倍率算，单方块再补回来
+            rules['scale'] = rules.get('scale', 1) * other
+            rules['one'], rules['five'] = (rules.get(name, base) * single / other for name, base in (('one', 100), ('five', 50)))
         if self._own:                       # 代价够把自己打死时，宁可少拿分也不选
             for name in ('bust_cost', 'group_cost', 'one_cost'):
                 if rules.get(name, 0) >= self._own:
                     rules[name] = DEADLY
             rules['keep_cost'] = tuple(DEADLY if c >= self._own else c for c in rules.get('keep_cost', (0,) * 9))
-        return Rules(**rules, all_in=bool(limit) and self._turn >= limit)
+        return Rules(**rules, all_in=bool(limit) and self._turn >= limit or self._in_danger())
+
+    def _track_hits(self):
+        """每回合开始时记下对手上回合造成的伤害。不同难度的对手强弱差很多，按实际挨的打估计最准。"""
+        turn, own = self._hit_seen or (None, None)
+        if self._own is None or turn == self._turn:
+            return
+        if own is not None:
+            passed = max(1, self._turn - turn)      # 中间空掷的回合读不到血量，平均分摊
+            self._hits += [max(0, own - self._own) / passed] * passed
+        self._hit_seen = self._turn, self._own
+
+    def _in_danger(self):
+        """再挨一下多半就输了，而对手也快不行了：这回合要尽量直接打死他，攒小分没有意义。"""
+        return bool(self._own and self._enemy and self._enemy <= GAMBLE and len(self._hits) >= 2
+                    and self._own <= statistics.median(self._hits))
 
     def _policy(self, target):
         rules, cap = self._rules(), parse_effect(self._effect).get('hit_cap')
@@ -220,7 +254,7 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
         if self._skipped_hand != values:
             self._skipped_hand = values
             self.screenshot('square_up_pause')
-            self.log_warning(f'{message}，这一手请手动操作。', notify=True)
+            self.log_warning(self.tr('{problem}. Please play this hand yourself.').format(problem=message), notify=True)
         return False
 
     def _select(self, values, wanted):
@@ -275,6 +309,7 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
         self._enemy = self._number(ENEMY_HP) or self._enemy
         self._own = self._number(OWN_HP)
         self._enemy_max = max(self._enemy_max, self._enemy or 0)
+        self._track_hits()
         self._elixir = read_elixir(self.frame)
         if self._wanted_emblem() == '热焰徽记' and self._has(ENERGY, '^7.?7$'):
             self._blazing = True            # 直到这回合结束
@@ -285,22 +320,24 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
         if choice is None:                  # 徽记或方块的特殊效果让它们能选，逐个试出来
             kept, expected = self._probe(values), before
             if not kept:
-                return self._pause(values, f'按当前规则 {values} 不能得分，可能是徽记或对手改变了规则')
+                return self._pause(values, self.tr(
+                    'No way to score {dice}; an emblem or the opponent may have changed the rules').format(dice=values))
         else:
             kept, _, expected = choice
         if not self._select(values, set(kept)):
-            return self._pause(values, f'没能选中 {[values[i] for i in kept]}')
+            return self._pause(values, self.tr('Could not select {dice}').format(dice=[values[i] for i in kept]))
         total = self._new_score(before) or expected
         left = (len(values) - len(kept)) or self._size
         full = len(kept) == len(values)
         again = policy.should_reroll(len(kept), len(values), total)
         self._combo = self._combo or full and again
         self._elixir_left -= sum(values[i] == self._elixir for i in kept)
-        self.log_info(f'对手 {self._enemy}｜{values} 保留 {[values[i] for i in kept]}｜{before}→{total}｜'
-                      f'{f"重投 {left} 个" if again else "结算"}')
+        action = self.tr('reroll {count}').format(count=left) if again else self.tr('bank')
+        self.log_info(self.tr('Opponent {health} | {dice} keep {kept} | {before}→{total} | {action}').format(
+            health=self._enemy, dice=values, kept=[values[i] for i in kept], before=before, total=total, action=action))
         self._turn_score = total if again else 0
         for _ in range(3):
             self.click(*(REROLL if again else END))
             if self.wait_until(lambda: not self._selecting(), time_out=2):
                 return True
-        return self._pause(values, '按钮没有反应')
+        return self._pause(values, self.tr('The button did not respond'))

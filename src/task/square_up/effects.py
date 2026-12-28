@@ -1,5 +1,5 @@
-"""把游戏里的特殊效果原文解析成策略参数（Rules 的字段，外加 turn_limit 回合上限、
-hit_cap 单次伤害占对手总血量的上限）。认不出的句子会被忽略。"""
+"""把游戏里的特殊效果原文（简体中文或英文）解析成策略参数（Rules 的字段，外加 turn_limit 回合上限、
+hit_cap 单次伤害占对手总血量的上限、single_boost 单方块和其他组合的分数倍率）。认不出的句子会被忽略。"""
 import re
 
 _NUMBERS = {'一': 1, '两': 2, '二': 2, '三': 3, '四': 4, '五': 5}
@@ -11,6 +11,61 @@ def _int(text):
 
 def parse_effect(text):
     text = re.sub(r'[\s「」『』“”"]', '', text or '')
+    return _parse_chinese(text) if re.search('[一-龥]', text) else _parse_english(text.lower())
+
+
+def _parse_english(text):
+    """英文原文，已去掉空格并转成小写。"""
+    rules, cost = {}, [0] * 9
+
+    def number(pattern):
+        found = re.search(pattern, text)
+        return int(next(filter(None, found.groups()))) if found else None
+
+    if (taken := number(r'bust(?:ed)?,?(?:they|you|theplayer)?(?:causesyouto)?(?:takes?|deals)(\d+)(?:extra)?damage')) is not None:
+        rules['bust_cost'] = taken
+    # 游戏里的写法和攻略站不完全一样，同一条规则尽量多认几种
+    # “Take 444 damage when keeping ...” 换成 “keeping ... deals 444 damage”，两种语序只写一遍规则
+    swapped = re.sub(r'takes?(\d+)(?:extra)?damage(?:when(?:ever)?|foreach|forevery|every|eachtime)(?:theplayer|aplayer|you)?([^.;:]*)', r'\2deals\1damage', text)
+    if m := re.search(r'an(even|odd)numberofsquares[^.]{0,20}?deals(\d+)damage', swapped):
+        cost = [int(m.group(2)) if n and (n % 2 == 0) == (m.group(1) == 'even') else 0 for n in range(9)]
+    elif m := re.search(r'exactly([1-6])squares?[^.]{0,20}?deals(\d+)damage', swapped):
+        cost[int(m.group(1))] = int(m.group(2))
+    elif (taken := number(r'(?:aftereachkeep|eachtime(?:theplayer|aplayer|you)keeps?(?:squares)?),?(?:theplayer|they|you)?takes?(\d+)damage')) is not None:
+        cost = [0] + [taken] * 8
+    if any(cost):
+        rules['keep_cost'] = tuple(cost)
+    if m := re.search(r'(?:squares?(?:rolled)?showing(?:an?)?1|1rolled|rolled1|rollinga1)[^.]{0,30}?deals(\d+)damage', swapped):
+        rules['one_cost'] = int(m.group(1))
+    if (taken := number(r'takes?(\d+)damagewhenkeepinga?(?:four|pair|three|trips|quads)')) is not None:
+        rules['group_cost'] = taken
+    if (percent := number(r'reroll.{0,30}?(\d+)%chance.{0,60}?hal(?:ved|f|ves)')) is not None:
+        rules['reroll_tax'] = percent / 200
+    if (floor := number(r'(?:fewerthan|lessthan|lowerthan|below)(\d+)(?:points)?.{0,60}?clear')) is not None:
+        rules['end_floor'] = floor
+    if m := re.search(r'(?:fewerthan|lessthan|lowerthan|below)(\d+)(?:points)?,?.{0,30}?gains?(\d+)extrapoints', text):
+        rules['end_bonus'] = int(m.group(1)), int(m.group(2))
+    if (most := number(r'(?:nomorethan|keepupto|atmost)([1-6])squares')) is not None:
+        rules['max_keep'] = most
+    if (above := number(r'keepmorethan([1-5])square')) is not None:
+        rules['min_keep'] = above + 1
+    if re.search(r'combo.{0,80}?cannotbedefeated|cannotbedefeated.{0,80}?combo', text):
+        rules['combo_to_kill'] = True
+    if (percent := number(r'(?:nottrigger|nottriggered|without(?:triggering)?)acombo.{0,80}?by(\d+)%')) is not None:
+        rules['no_combo_keep'] = 1 - percent / 100
+    if (percent := number(r'(?:exceeds|morethan|over)(\d+)%of.{0,40}?maxhp.{0,60}?only')) is not None:
+        rules['hit_cap'] = percent / 100
+    if (turns := number(r'(?:lose|lost|fail|defeated)[^.]{0,20}?after(\d+)turns|(?<=after)(\d+)turns[^.]{0,20}?(?:lose|lost|fail)')) is not None:
+        rules['turn_limit'] = turns
+    if m := re.search(r'singlesquares?by(\d+)%.{0,60}?(?:reduce|decrease|lower).{0,60}?by(\d+)%', text):
+        rules['single_boost'] = 1 + int(m.group(1)) / 100, 1 - int(m.group(2)) / 100
+    if m := re.search(r'every([1-6])rolledbecomesa([1-6])', text):
+        a, b = int(m.group(1)), int(m.group(2))
+        rules['faces'] = tuple(b if f == a else f for f in range(1, 7))
+    return rules
+
+
+def _parse_chinese(text):
     rules, cost = {}, [0] * 9
     count = r'([1-6一两二三四五])[个枚]'
 
@@ -46,6 +101,8 @@ def parse_effect(text):
         rules['no_combo_keep'] = 1 - int(m.group(1)) / 100
     if m := re.search(r'大于.{0,12}?(\d+)%时，?(?:只会|只|仅)', text):
         rules['hit_cap'] = int(m.group(1)) / 100
+    if m := re.search(r'方块.{0,6}?基础分数提高(\d+)%，?其他分数组合.{0,10}?降低(\d+)%', text):
+        rules['single_boost'] = 1 + int(m.group(1)) / 100, 1 - int(m.group(2)) / 100
     if m := re.search(r'(\d+)个?回合后.{0,6}?我方失败', text):
         rules['turn_limit'] = int(m.group(1))
     if m := re.search(r'([1-6])点.{0,12}?(?:变为|变成|视为|转化为)([1-6])点', text):

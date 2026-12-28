@@ -1,6 +1,10 @@
 """残象徽记对计分规则的影响。没列出的（灵药、热焰、不夜、命运）沿用基础计分，额外加成以屏幕上的分数为准。"""
 DEFAULT = '深岩徽记'
-EMBLEMS = (DEFAULT, '灵药徽记', '聚响徽记', '共舞徽记', '热焰徽记', '不夜徽记', '命运徽记')
+# 游戏画面上的名字 -> 设置里的选项（英文客户端的官方名称）
+EMBLEMS = {
+    DEFAULT: 'Emblem of Bedrock', '灵药徽记': 'Emblem of Elixir', '聚响徽记': 'Emblem of Resound',
+    '共舞徽记': 'Emblem of Ensemble', '热焰徽记': 'Emblem of Flare', '不夜徽记': 'Emblem of Everlight',
+    '命运徽记': 'Emblem of Fate'}
 
 PAIRS = (350, 100, 120, 150, 200, 250)      # 聚响徽记：一对 1～6 的分数（对局计分表）
 # 共舞徽记：几个连续点数 -> 分数，从哪个点数开始都行（对局计分表）
