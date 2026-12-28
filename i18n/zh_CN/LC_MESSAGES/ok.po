@@ -2339,3 +2339,6 @@ msgstr "绝对坐标"
 
 msgid "Fake Lock (legacy)"
 msgstr "伪锁定（旧）"
+
+msgid "No fast travel to this beacon. Select another Forgery Challenge."
+msgstr "附近信标无法快速到达，请选择其他凝素领域。"
