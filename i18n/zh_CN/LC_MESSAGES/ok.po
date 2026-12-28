@@ -504,7 +504,7 @@ msgid "Task completed"
 msgstr "任务完成"
 
 msgid "Which Tacet Suppression to Farm"
-msgstr "刷第几个无音区(F2列表)"
+msgstr "无音区目标"
 
 msgid "back_up_stamina"
 msgstr "备用体力"
@@ -516,7 +516,7 @@ msgid "used all stamina"
 msgstr "体力已用尽"
 
 msgid "The Tacet Suppression number in the F2 list."
-msgstr "F2列表中第几个无音区"
+msgstr "按 F2 原序号选择无音区"
 
 msgid "Please start in game world and in team!"
 msgstr "请在大世界并在队伍中开始!"
@@ -652,7 +652,7 @@ msgid "Nightmare Nest Task"
 msgstr "梦魇巢穴"
 
 msgid "Auto Farm all Nightmare Nest"
-msgstr "自动刷所有梦魇巢穴"
+msgstr "自动刷所选聚落"
 
 msgid "Select boss profile (includes Combat Wait Time)"
 msgstr "选择Boss配置 (已包含战斗开始前等待时间)"
@@ -767,7 +767,7 @@ msgid "Nightmare Purification"
 msgstr "梦魇拔除"
 
 msgid "Tacet Discord Nest"
-msgstr "残像聚落"
+msgstr "残象聚落"
 
 msgid "Switch to Healer before and after Combat"
 msgstr "战斗前后切换到治疗角色"
@@ -1094,7 +1094,7 @@ msgid "Teleport and Farm 4C Echo requires \"Teleport to Boss\" to be enabled in 
 msgstr "选择“传送并刷取4C声骸”时，必须在刷取声骸任务中启用“传送至首领”。"
 
 msgid "Auto Farm all Nightmare Nest requires at least one \"Which to Farm\" option."
-msgstr "选择“自动刷取所有梦魇巢穴”时，“刷取目标”必须至少选择一项。"
+msgstr "选择“自动刷所选聚落”时，“刷取目标”必须至少选择一项。"
 
 msgid "Daily Task Completed"
 msgstr "每日任务已完成"
@@ -2305,6 +2305,25 @@ msgstr "领取版本奖励"
 
 msgid "Check event gifts and collect all mail attachments at the start of each run."
 msgstr "每次开始日常任务时，检查并领取签到等活动赠礼和全部邮件附件。"
+
+msgid "Cloud Error Restarts"
+msgstr "云游戏出错重启次数"
+
+msgid "Cloud game only: how many times the browser may restart after a freeze, a disconnect or a screen that keeps timing out, before the task stops. 0 keeps the old behaviour (no restart). Entering the cloud game again can queue or use play time, so this is off by default."
+msgstr "仅云游戏：画面卡死、断线或持续识别超时后，浏览器最多重启几次，超过就停止任务。0 保持原行为（不重启）。重新进入云游戏可能需要排队或消耗时长，所以默认关闭。"
+
+msgid ""
+"Manual standard fusion (Simplified Chinese, all Echoes to keep are locked)"
+msgstr "手动标准融合（简中，已锁定所有要保留的声骸）"
+
+msgid ""
+"Manual runs only. Fuse in the Data Bank until fewer than 5 materials remain."
+" Only known quality and rarity warnings are confirmed automatically. "
+"Discarded first changes the sort order only. Lock all Echoes to keep, as "
+"unlocked Echoes may be consumed even if not discarded."
+msgstr ""
+"仅手动运行。通过数据坞连续标准融合，全选后不足 5 "
+"件时停在融合页。仅自动确认已知的品质和稀有度提示。已弃置优先只是排序，可能消耗未锁定且未弃置的声骸。请先锁定要保留的声骸。"
 
 msgid "🎲 Square Up: Game of Fate"
 msgstr "🎲 方块对决·命运博弈"

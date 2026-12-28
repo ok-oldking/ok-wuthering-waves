@@ -139,7 +139,23 @@ class TestBattlePass(unittest.TestCase):
                        [title, unlock, confirm, Box(800, 440, 150, 30, name='消耗星声')]):
             with self.subTest(screen=screen):
                 self.task.ocr.return_value = screen
-                self.assertIsNone(self.task._battle_pass_reward_confirm())
+                self.assertIsNone(self.task._battle_pass_reward_button())
+
+    def test_reward_summary_requires_one_continue_prompt(self):
+        title = Box(920, 255, 80, 40, name='获得')
+        prompt = Box(760, 950, 400, 40, name='点击空白处继续')
+        self.task.ocr.return_value = [title, prompt]
+        button = self.task._battle_pass_reward_button()
+        self.assertIsNotNone(button)
+        self.assertEqual(button.name, '点击空白处继续')
+        for screen in ([prompt], [title, prompt, prompt],
+                       [title, prompt, Box(580, 950, 130, 50, name='立即解锁')],
+                       [title, prompt, Box(1240, 950, 70, 50, name='确定')],
+                       [title, prompt, Box(800, 440, 150, 30, name='消耗星声')],
+                       [title, Box(760, 300, 400, 40, name='点击空白处继续')]):
+            with self.subTest(screen=screen):
+                self.task.ocr.return_value = screen
+                self.assertIsNone(self.task._battle_pass_reward_button())
 
     def test_delayed_reward_confirmed_once_before_return_to_world(self):
         task = self.task
@@ -160,13 +176,31 @@ class TestBattlePass(unittest.TestCase):
         task.ensure_main.assert_called_once()
         self.assertEqual(task.click_relative.call_count, 4)
 
+    def test_delayed_reward_summary_dismissed_once_before_return_to_world(self):
+        task = self.task
+        task._open_battle_pass = Mock(return_value=True)
+        task.click_relative = Mock()
+        task.click = Mock()
+        prompt = Box(760, 950, 400, 40, name='点击空白处继续')
+        task._battle_pass_reward_button = Mock(side_effect=[prompt, None, None, None])
+        task.battle_pass_open = Mock(side_effect=[False, True, True])
+
+        def poll(condition, **kwargs):
+            return any(condition() for _ in range(4))
+
+        task.wait_until.side_effect = poll
+        self.assertTrue(task.claim_battle_pass())
+        task.click.assert_called_once_with(prompt, after_sleep=0.5)
+        task.ensure_main.assert_called_once()
+        self.assertEqual(task.click_relative.call_count, 4)
+
     def test_stuck_reward_does_not_repeat_confirmation_or_report_success(self):
         task = self.task
         task._open_battle_pass = Mock(return_value=True)
         task.click_relative = Mock()
         task.click = Mock()
         button = Box(1240, 950, 70, 50, name='确定')
-        task._battle_pass_reward_confirm = Mock(side_effect=[None, button, button, button])
+        task._battle_pass_reward_button = Mock(side_effect=[None, button, button, button])
         task.wait_until.side_effect = lambda condition, **kwargs: any(condition() for _ in range(3))
         self.assertFalse(task.claim_battle_pass())
         task.click.assert_called_once_with(button, after_sleep=0.5)
