@@ -1,5 +1,6 @@
 from ok import Logger
 from ok.task.exceptions import WaitFailedException
+from src.task import guide_targets as guide
 from src.task.BaseCombatTask import BaseCombatTask, CharRevivedException
 from src.task.BaseWWTask import RECHALLENGE_TEXT
 from src.task.WWOneTimeTask import WWOneTimeTask
@@ -47,6 +48,10 @@ class TacetTask(WWOneTimeTask, BaseCombatTask):
         }
         self.stamina_once = 60
 
+    def post_init(self):
+        super().post_init()
+        guide.install_target_editor(self)
+
     def run(self):
         super().run()
         self.ensure_main(time_out=180)
@@ -88,8 +93,12 @@ class TacetTask(WWOneTimeTask, BaseCombatTask):
 
             if enter_tacet is None:
                 self.open_boss_book('wuyin')
-                index = config.get('Which Tacet Suppression to Farm', 1) - 1
-                self.teleport_to_tacet(index)
+                number = config.get(guide.TACET, 1)
+                if self.game_lang == 'zh_CN' and abs(self.width / max(1, self.height) - 16/9) <= .02:
+                    if not self._enter_guide_target(number):
+                        return stamina_spent
+                else:
+                    self.teleport_to_tacet(number - 1)
             else:
                 enter_tacet()
             self.click_team_challenge()
@@ -151,6 +160,33 @@ class TacetTask(WWOneTimeTask, BaseCombatTask):
         self.log_info(self.tr('used all stamina'))
         if back:
             self.back(after_sleep=1)
+
+    def _enter_guide_target(self, number):
+        if type(number) is not int or not 1 <= number <= self.total_number:
+            self.log_warning(f'无音区序号无效（{number}），跳过本次无音区')
+            self.back(after_sleep=1)
+            return False
+        self.info_set('Teleport to Tacet Suppression', number)
+        for attempt in range(2):
+            if attempt:
+                self.openF2Book('gray_book_boss')
+                self.open_boss_book('wuyin')
+            try:
+                guide.GuideRows.select(self, number)
+            except guide.TargetNotFound:
+                state = 'not_found'
+            except WaitFailedException:
+                # A locked map may have no travel feature, inspect its message.
+                state = guide.tacet_destination(self)
+            else:
+                state = guide.tacet_destination(self)
+            if state == 'team':
+                return True
+            self.screenshot(f'Tacet_{number}_{state}')
+            guide.return_to_world(self, f'无音区 {number} 未能确认编队')
+            if state == 'locked':
+                break
+        return False
 
     def teleport_to_tacet(self, index):
         self.info_set('Teleport to Tacet Suppression', index)

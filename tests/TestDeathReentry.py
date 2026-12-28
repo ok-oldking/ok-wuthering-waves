@@ -38,6 +38,10 @@ class TestTacetDeathReentry(unittest.TestCase):
 
     def make_task(self, deaths):
         task = TacetTask.__new__(TacetTask)
+        # Exercise the numeric F2 route on a non-Chinese client after revival.
+        task._executor = Mock()
+        task._executor.device_manager.hwnd_window.hwnd_title = 'Wuthering Waves'
+        task.is_browser = Mock(return_value=False)
         task.stamina_once = 60
         task.tr = str
         task.teleports = []
