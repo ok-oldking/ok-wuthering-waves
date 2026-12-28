@@ -55,8 +55,19 @@ class TestBattlePass(unittest.TestCase):
         capture.run_in_loop.side_effect = asyncio.run
         capture.page.keyboard = AsyncMock()
         capture.page.mouse = AsyncMock()
+        # 3.0.35 uses click directly. Newer versions issue move/down/up.
+        mouse = capture.page.mouse
+        self.clicks = []
+        mouse.click.side_effect = lambda x, y, **kw: self.clicks.append((x, y))
+
+        def released(button):
+            self.assertEqual(mouse.down.await_count, mouse.up.await_count)
+            self.assertEqual(mouse.down.await_args.kwargs['button'], button)
+            self.clicks.append(mouse.move.await_args.args)
+
+        mouse.up.side_effect = released
         self.task._executor.interaction = BrowserInteraction(capture)
-        self.task.find_one = Mock(side_effect=lambda *_: terminal_stays or not capture.page.mouse.click.called)
+        self.task.find_one = Mock(side_effect=lambda *_: terminal_stays or not self.clicks)
 
         def read(x, y, right, bottom, match=None, **kwargs):
             if match is None:
@@ -77,8 +88,8 @@ class TestBattlePass(unittest.TestCase):
         page.keyboard.press.assert_awaited_once_with('Escape', delay=20)
         page.keyboard.down.assert_not_awaited()
         page.keyboard.up.assert_not_awaited()
-        self.assertEqual((1430, 205), page.mouse.click.await_args_list[0].args)
-        self.assertEqual(5, page.mouse.click.await_count)
+        self.assertEqual((1430, 205), self.clicks[0])
+        self.assertEqual(5, len(self.clicks))
         # Title and level before claiming, after returning to the tab, and after the final claim.
         self.assertEqual([c.args[0] for c in self.task.ocr.call_args_list if c.kwargs.get('match')],
                          [0.40, 0.048, 0.12, 0.048, 0.12, 0.048, 0.12])
@@ -88,7 +99,7 @@ class TestBattlePass(unittest.TestCase):
         page = self.browser()
         self.task.in_world.return_value = True
         self.assertFalse(self.task.claim_battle_pass())
-        page.mouse.click.assert_awaited_once()
+        self.assertEqual(1, len(self.clicks))
         self.task.ocr.assert_called_once()  # Only the Terminal search
         self.task.log_warning.assert_called_once()
         self.task.ensure_main.assert_called_once()
@@ -97,14 +108,14 @@ class TestBattlePass(unittest.TestCase):
         for entries in ((), ('先约电台', '先约电台'), ('先约电台奖励',)):
             page = self.browser(entries)
             self.assertFalse(self.task.claim_battle_pass())
-            page.mouse.click.assert_not_awaited()
+            self.assertFalse(self.clicks)
 
     def test_browser_checks_terminal_exit_and_level(self):
         for options in (dict(terminal_stays=True), dict(title='终端'), dict(title=''),
                         dict(level='123456789'), dict(level='10/100'), dict(level='')):
             page = self.browser(**options)
             self.assertFalse(self.task.claim_battle_pass())
-            page.mouse.click.assert_awaited_once()
+            self.assertEqual(1, len(self.clicks))
 
     def test_browser_interruption_never_falls_back_to_alt_or_rewards(self):
         page = self.browser()
@@ -112,7 +123,7 @@ class TestBattlePass(unittest.TestCase):
         with self.assertRaises(InterruptedError):
             self.task.claim_battle_pass()
         page.keyboard.down.assert_not_awaited()
-        page.mouse.click.assert_not_awaited()
+        self.assertFalse(self.clicks)
 
     def test_pc_rewards_require_page_marker(self):
         interaction = self.task._executor.interaction

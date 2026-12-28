@@ -201,4 +201,3 @@ class TestCloudCompat(unittest.TestCase):
         self.settings['Mouse Lock Mode'] = 'something else'
         Globals(None)
         self.assertNotIn('pointer_lock_mode', self.config['browser'])
-
