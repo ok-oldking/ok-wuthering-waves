@@ -38,7 +38,7 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
             '_enabled': False, 'Difficulty': 'Easy', 'Auto Loadout': True, 'Emblem': EMBLEMS[DEFAULT], 'Emblem Level': 1,
             ROW: False, 'Duel Wager': 'Minimum', 'Manfred Emblem Chain': False, 'Close Results Screen': True, 'Switch to 2x Speed': True,
             '_auto_emblem': [], '_auto_build': [], '_auto_slot': '', '_auto_curios': [], '_owned_dice': [], '_owned_curios': [],
-            '_chain_done': [], '_duels_won': []})
+            '_chain_done': [], '_duels_won': [], '_duels_open': []})
         self.config_type['Emblem'] = {'type': 'drop_down', 'options': list(EMBLEMS.values())}
         self.config_type['Duel Wager'] = {'type': 'drop_down', 'options': ['Minimum', 'Maximum']}
         self.config_type['Difficulty'] = {'type': 'drop_down', 'options': [MANUAL, *DIFFICULTIES]}
@@ -47,8 +47,9 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
                           'Ranked opponents have no difficulty and are started directly. '
                           'A Duel wagers Old Bottle Caps as long as the opponent has any left; a lost Duel is not replayed.',
             ROW: 'Beat the opponent on Hard, then come back and beat them in a Duel, skipping what is already won. '
-                 'Opponents without Hard go straight to a Duel. Hard is retried after a loss, up to 6 in a row; a Duel is not. '
-                 'Difficulty is ignored while this is on.',
+                 'Opponents without Hard go straight to a Duel. Every Duel wagers Old Bottle Caps, which are gone if you lose. '
+                 'Hard is retried after a loss, up to 6 in a row; a Duel is not, and after a lost or interrupted one you have to '
+                 'open the page twice to wager again. Difficulty is ignored while this is on.',
             'Duel Wager': 'How many Old Bottle Caps to wager in each Duel. A lost Duel costs them.',
             'Switch to 2x Speed': 'Switch to 2x speed when a match runs at 1x',
             'Auto Loadout': "Equip unlocked dice that suit the opponent's rules. Uses a new preset and leaves yours unchanged. "

@@ -45,9 +45,28 @@ class ChainMixin:
             if difficulty == '对决' and any(_same(self._opponent, won) for won in self.config.get('_duels_won') or []):
                 continue                    # Keep our own record too, so that a won Duel is never wagered on again
             if difficulty in tabs and not tabs[difficulty][2]:
+                if difficulty == '对决' and self._forget_duel():
+                    self.log_warning(self.tr('The last Duel against {name} was lost or interrupted. Open the challenge page '
+                                             'again to wager once more.').format(name=self._opponent), notify=True)
+                    return ''
                 return difficulty
         self.log_info(self.tr('{name} is already beaten on Hard and in a Duel').format(name=self._opponent))
         return ''
+
+    def _remember_duel(self):
+        """Note a Duel before starting it, so that a lost or interrupted one is not wagered on again without asking, even
+        after a restart. Removed by a win."""
+        if self._opponent:
+            self.config['_duels_open'] = sorted({*(self.config.get('_duels_open') or []), _plain(self._opponent)})
+
+    def _forget_duel(self):
+        """Remove the note about this opponent. Returns whether there was one."""
+        noted = self.config.get('_duels_open') or []
+        others = [name for name in noted if not _same(self._opponent, name)]
+        if len(others) == len(noted):
+            return False
+        self.config['_duels_open'] = others
+        return True
 
     def _row_result(self, won, started):
         """Result of a Hard then Duel match. Returns whether to click Challenge Again. A Duel costs Old Bottle Caps, so it
@@ -109,6 +128,8 @@ class ChainMixin:
     def _chain_result(self, won, started):
         """Called on the results screen; started is the difficulty this task started with. Returns whether to replay after
         a loss."""
+        if won and started == '对决':
+            self._forget_duel()
         if won and started == '对决' and self._opponent:       # Hard then Duel skips them later on
             self.config['_duels_won'] = sorted({*(self.config.get('_duels_won') or []), _plain(self._opponent)})
         emblem = self._chain_next()

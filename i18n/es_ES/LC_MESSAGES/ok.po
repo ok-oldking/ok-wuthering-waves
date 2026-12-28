@@ -2419,8 +2419,8 @@ msgstr "{problem}. Termina la preparación e inicia la partida tú mismo."
 msgid "Hard then Duel"
 msgstr "Difícil y luego duelo"
 
-msgid "Beat the opponent on Hard, then come back and beat them in a Duel, skipping what is already won. Opponents without Hard go straight to a Duel. Hard is retried after a loss, up to 6 in a row; a Duel is not. Difficulty is ignored while this is on."
-msgstr "Vence al rival en Difícil y luego vuelve para vencerlo en un duelo, saltándose lo ya ganado. Contra los rivales sin Difícil se juega directamente el duelo. Difícil se reintenta al perder, hasta 6 derrotas seguidas; el duelo, no. Mientras esté activado se ignora la dificultad."
+msgid "Beat the opponent on Hard, then come back and beat them in a Duel, skipping what is already won. Opponents without Hard go straight to a Duel. Every Duel wagers Old Bottle Caps, which are gone if you lose. Hard is retried after a loss, up to 6 in a row; a Duel is not, and after a lost or interrupted one you have to open the page twice to wager again. Difficulty is ignored while this is on."
+msgstr "Vence al rival en Difícil y luego vuelve para vencerlo en un duelo, saltándose lo ya ganado. Contra los rivales sin Difícil se juega directamente el duelo. Cada duelo apuesta chapas viejas, que se pierden con la derrota. Difícil se reintenta al perder, hasta 6 derrotas seguidas; el duelo, no, y tras uno perdido o interrumpido hay que abrir la página dos veces para volver a apostar. Mientras esté activado se ignora la dificultad."
 
 msgid "Duel Wager"
 msgstr "Apuesta del duelo"
@@ -2463,3 +2463,6 @@ msgstr "No se pudieron leer los botones de dificultad"
 
 msgid "Duel"
 msgstr "Duelo"
+
+msgid "The last Duel against {name} was lost or interrupted. Open the challenge page again to wager once more."
+msgstr "El último duelo contra {name} se perdió o se interrumpió. Abre otra vez la página del desafío para volver a apostar."

@@ -177,8 +177,10 @@ class SetupMixin:
     def _start_match(self, difficulty):
         """Start only after the chosen difficulty is selected."""
         ranked = self._select_difficulty(difficulty)
-        if not ranked and difficulty == '对决':
+        duel = not ranked and difficulty == '对决'
+        if duel:
             self._set_wager()
+            self._remember_duel()
         for _ in range(3):
             self._tap((.4, .86, .6, .96), '^开始挑战$', after=1.5)
             self._shot()
@@ -187,6 +189,8 @@ class SetupMixin:
             if self.wait_until(lambda: self._shot() is not None and not self._has(DETAILS, '挑战详情'), time_out=4):
                 self._auto_started, self._started_at = 'ranked' if ranked else difficulty, time.time()
                 return
+        if duel:
+            self._forget_duel()             # Still on the challenge page, so nothing was wagered
         raise SetupError(self.tr('The match did not start'))
 
     # ---- Loadout ----

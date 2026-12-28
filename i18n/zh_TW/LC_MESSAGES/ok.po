@@ -2569,8 +2569,8 @@ msgstr "{problem}，請手動完成準備並開始挑戰。"
 msgid "Hard then Duel"
 msgstr "困難對決連打"
 
-msgid "Beat the opponent on Hard, then come back and beat them in a Duel, skipping what is already won. Opponents without Hard go straight to a Duel. Hard is retried after a loss, up to 6 in a row; a Duel is not. Difficulty is ignored while this is on."
-msgstr "先打贏「困難」，再自動回去打「對決」，已經打贏過的會跳過。沒有困難的對手會直接打對決。困難輸了會重試，連輸 6 次就停下；對決輸了不會重試。開啟時不看「挑戰難度」。"
+msgid "Beat the opponent on Hard, then come back and beat them in a Duel, skipping what is already won. Opponents without Hard go straight to a Duel. Every Duel wagers Old Bottle Caps, which are gone if you lose. Hard is retried after a loss, up to 6 in a row; a Duel is not, and after a lost or interrupted one you have to open the page twice to wager again. Difficulty is ignored while this is on."
+msgstr "先打贏「困難」，再自動回去打「對決」，已經打贏過的會跳過。沒有困難的對手會直接打對決。每次對決都會押舊瓶蓋，輸了就沒了。困難輸了會重試，連輸 6 次就停下；對決輸了不會重試，輸掉或中斷後，要打開兩次頁面才會再次押注。開啟時不看「挑戰難度」。"
 
 msgid "Duel Wager"
 msgstr "對決押注"
@@ -2613,3 +2613,6 @@ msgstr "認不全難度按鈕"
 
 msgid "Duel"
 msgstr "對決"
+
+msgid "The last Duel against {name} was lost or interrupted. Open the challenge page again to wager once more."
+msgstr "上次和{name}的對決輸了或中斷了。再打開一次挑戰詳情，才會重新押注。"

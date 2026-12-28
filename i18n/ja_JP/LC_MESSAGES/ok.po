@@ -2441,8 +2441,8 @@ msgstr "{problem}。準備と対戦開始は手動で行ってください。"
 msgid "Hard then Duel"
 msgstr "ハードと対決の連戦"
 
-msgid "Beat the opponent on Hard, then come back and beat them in a Duel, skipping what is already won. Opponents without Hard go straight to a Duel. Hard is retried after a loss, up to 6 in a row; a Duel is not. Difficulty is ignored while this is on."
-msgstr "ハードに勝ったあと、自動で戻って対決に挑みます。勝利済みのものは飛ばします。ハードのない相手とはそのまま対決します。ハードは負けても再挑戦しますが、6回連続で負けると停止します。対決は再挑戦しません。オンの間は難易度の設定を無視します。"
+msgid "Beat the opponent on Hard, then come back and beat them in a Duel, skipping what is already won. Opponents without Hard go straight to a Duel. Every Duel wagers Old Bottle Caps, which are gone if you lose. Hard is retried after a loss, up to 6 in a row; a Duel is not, and after a lost or interrupted one you have to open the page twice to wager again. Difficulty is ignored while this is on."
+msgstr "ハードに勝ったあと、自動で戻って対決に挑みます。勝利済みのものは飛ばします。ハードのない相手とはそのまま対決します。対決では毎回、古い瓶のキャップを賭け、負けると失います。ハードは負けても再挑戦しますが、6回連続で負けると停止します。対決は再挑戦せず、敗北や中断のあとは画面を2回開くまで再び賭けません。オンの間は難易度の設定を無視します。"
 
 msgid "Duel Wager"
 msgstr "対決の賭け数"
@@ -2485,3 +2485,6 @@ msgstr "難易度のボタンを読み取れませんでした"
 
 msgid "Duel"
 msgstr "対決"
+
+msgid "The last Duel against {name} was lost or interrupted. Open the challenge page again to wager once more."
+msgstr "前回の{name}との対決は敗北または中断しました。もう一度挑戦詳細を開くと、再び賭けます。"

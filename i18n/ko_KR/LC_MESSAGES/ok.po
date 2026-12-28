@@ -2444,8 +2444,8 @@ msgstr "{problem}. 준비를 마치고 직접 대전을 시작하세요."
 msgid "Hard then Duel"
 msgstr "어려움과 대결 연속 도전"
 
-msgid "Beat the opponent on Hard, then come back and beat them in a Duel, skipping what is already won. Opponents without Hard go straight to a Duel. Hard is retried after a loss, up to 6 in a row; a Duel is not. Difficulty is ignored while this is on."
-msgstr "어려움에서 이긴 뒤 자동으로 돌아가 대결을 합니다. 이미 이긴 것은 건너뜁니다. 어려움이 없는 상대와는 바로 대결합니다. 어려움은 져도 다시 도전하며 6번 연속으로 지면 멈춥니다. 대결은 다시 하지 않습니다. 켜 둔 동안에는 난이도 설정을 무시합니다."
+msgid "Beat the opponent on Hard, then come back and beat them in a Duel, skipping what is already won. Opponents without Hard go straight to a Duel. Every Duel wagers Old Bottle Caps, which are gone if you lose. Hard is retried after a loss, up to 6 in a row; a Duel is not, and after a lost or interrupted one you have to open the page twice to wager again. Difficulty is ignored while this is on."
+msgstr "어려움에서 이긴 뒤 자동으로 돌아가 대결을 합니다. 이미 이긴 것은 건너뜁니다. 어려움이 없는 상대와는 바로 대결합니다. 대결마다 낡은 병뚜껑을 걸며 지면 잃습니다. 어려움은 져도 다시 도전하며 6번 연속으로 지면 멈춥니다. 대결은 다시 하지 않으며, 지거나 중단된 뒤에는 화면을 두 번 열어야 다시 겁니다. 켜 둔 동안에는 난이도 설정을 무시합니다."
 
 msgid "Duel Wager"
 msgstr "대결 판돈"
@@ -2488,3 +2488,6 @@ msgstr "난이도 버튼을 읽지 못했습니다"
 
 msgid "Duel"
 msgstr "대결"
+
+msgid "The last Duel against {name} was lost or interrupted. Open the challenge page again to wager once more."
+msgstr "지난번 {name}와(과)의 대결에서 졌거나 중단되었습니다. 도전 상세 화면을 다시 열면 다시 겁니다."

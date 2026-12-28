@@ -980,6 +980,47 @@ class TestSetup(unittest.TestCase):
         task._chain_until = 10 ** 10                # Returning after a win on Hard
         self.assertEqual(self.visit(task)._auto_started, '对决')
 
+    def test_asks_before_wagering_again_after_a_lost_or_interrupted_duel(self):
+        config = {ROW: True, 'Duel Wager': 'Maximum'}
+
+        def open_page(opponent='Mimi', **changes):
+            """A new task with the same saved settings, as after a restart."""
+            task = SetupTask(['装备调整', '开始挑战', '挑战详情'], tab='简单', beaten=('简单', '困难'), **{**config, **changes})
+            task.opponent = opponent
+            self.visit(task)
+            config.update({key: value for key, value in task.config.items() if key.startswith('_')})
+            return task
+
+        self.assertEqual(open_page()._auto_started, '对决')          # Then the game or the tool closes before it is over
+        again = open_page()
+        self.assertEqual((again.actions, len(again.warnings)), ([], 1))
+        self.assertEqual(open_page('Mayi')._auto_started, '对决')    # Other opponents are not affected
+        self.assertEqual(open_page()._auto_started, '对决')          # The player opened the page once more
+
+        lost = open_page('Dylan')
+        self.assertFalse(lost._chain_result(False, '对决'))
+        again = open_page('Dylan')
+        self.assertEqual((again.actions, len(again.warnings)), ([], 1))
+        won = open_page('Dylan')
+        self.assertFalse(won._chain_result(True, '对决'))
+        self.assertNotIn('dylan', won.config['_duels_open'])
+        self.assertEqual(won.config['_duels_won'], ['dylan'])
+
+    def test_a_duel_that_did_not_start_is_not_held_against_the_opponent(self):
+        task = SetupTask(['装备调整', '开始挑战', '挑战详情'], tab='简单', beaten=('简单', '困难'), **{ROW: True})
+        task._tap = lambda *_, **__: None               # The button never responds
+        self.visit(task)
+        self.assertEqual((getattr(task, '_auto_started', None), task.config['_duels_open'], len(task.warnings)), (None, [], 1))
+
+    def test_hard_is_not_affected_by_an_open_duel(self):
+        task = SetupTask(['装备调整', '开始挑战', '挑战详情'], tab='简单', beaten=('简单',), **{ROW: True, '_duels_open': ['mimi']})
+        self.assertEqual((self.visit(task)._auto_started, task.config['_duels_open']), ('困难', ['mimi']))
+
+    def test_settings_say_what_a_duel_costs(self):
+        descriptions = MatchTask().config_description
+        for key in (ROW, 'Duel Wager', 'Difficulty'):
+            self.assertIn('Old Bottle Caps', descriptions[key])
+
     def test_never_wagers_twice_on_the_same_opponent(self):
         texts = ['装备调整', '开始挑战', '挑战详情']
         for won, started in ((['mimi'], None), (['mayi'], '对决')):
