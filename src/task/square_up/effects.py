@@ -1,5 +1,6 @@
-"""把游戏里的特殊效果原文（简体中文或英文）解析成策略参数（Rules 的字段，外加 turn_limit 回合上限、
-hit_cap 单次伤害占对手总血量的上限、single_boost 单方块和其他组合的分数倍率）。认不出的句子会被忽略。"""
+"""Parse special effects, in Simplified Chinese or English, into strategy parameters: the fields of Rules, plus
+turn_limit (turns before losing), hit_cap (largest hit as a share of the opponent's max HP) and single_boost
+(score factors for single dice and for other hands). Unknown sentences are ignored."""
 import re
 
 _NUMBERS = {'一': 1, '两': 2, '二': 2, '三': 3, '四': 4, '五': 5}
@@ -15,7 +16,7 @@ def parse_effect(text):
 
 
 def _parse_english(text):
-    """英文原文，已去掉空格并转成小写。"""
+    """English text in lower case, without spaces."""
     rules, cost = {}, [0] * 9
 
     def number(pattern):
@@ -24,8 +25,8 @@ def _parse_english(text):
 
     if (taken := number(r'bust(?:ed)?,?(?:they|you|theplayer)?(?:causesyouto)?(?:takes?|deals)(\d+)(?:extra)?damage')) is not None:
         rules['bust_cost'] = taken
-    # 游戏里的写法和攻略站不完全一样，同一条规则尽量多认几种
-    # “Take 444 damage when keeping ...” 换成 “keeping ... deals 444 damage”，两种语序只写一遍规则
+    # The wording in game differs from what guides quote, so accept several forms of each rule
+    # Rewrite "Take 444 damage when keeping ..." as "keeping ... deals 444 damage", so that each rule is written once
     swapped = re.sub(r'takes?(\d+)(?:extra)?damage(?:when(?:ever)?|foreach|forevery|every|eachtime)(?:theplayer|aplayer|you)?([^.;:]*)', r'\2deals\1damage', text)
     if m := re.search(r'an(even|odd)numberofsquares[^.]{0,20}?deals(\d+)damage', swapped):
         cost = [int(m.group(2)) if n and (n % 2 == 0) == (m.group(1) == 'even') else 0 for n in range(9)]

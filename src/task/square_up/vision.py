@@ -1,4 +1,4 @@
-"""从游戏画面读取待选方块：定位每个方块下方的菱形数字牌，再用模板识别数字。"""
+"""Read the dice to choose from: find the diamond-shaped label below each die, then match its digit against templates."""
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -6,9 +6,9 @@ import cv2
 import numpy as np
 
 WIDTH, HEIGHT = 2560, 1440
-LABEL_Y = 782            # 数字牌中心高度
-DIE_Y = 670              # 点击方块的高度
-STRIP = 44               # 数字牌上下取的范围
+LABEL_Y = 782            # Height of the label centres
+DIE_Y = 670              # Height at which to click the dice
+STRIP = 44               # Half height of the strip around the labels
 DIGIT_W, DIGIT_H = 26, 42
 MIN_MATCH = .75
 _digits = None
@@ -17,11 +17,11 @@ _digits = None
 @dataclass(frozen=True)
 class Die:
     value: int
-    x: float             # 相对坐标，可直接交给 click
+    x: float             # Relative position, ready for click
     y: float
     selected: bool
     confidence: float
-    scoring: bool = False    # 已选中，且目前选中的组合能得分
+    scoring: bool = False    # Selected, and the current selection scores
 
 
 def _ring():
@@ -49,7 +49,7 @@ def _templates():
 
 
 def _classify(crop):
-    # 允许几个像素的偏移
+    # Allow an offset of a few pixels
     padded = cv2.copyMakeBorder(crop, 4, 4, 4, 4, cv2.BORDER_CONSTANT)
     scores = [float(cv2.matchTemplate(padded, t, cv2.TM_CCOEFF_NORMED).max()) for t in _templates()]
     best = int(np.argmax(scores))
@@ -65,13 +65,13 @@ def label_strip(frame):
 
 
 def read_dice(frame):
-    """从左到右返回所有方块；有任何一个认不准就返回空列表，等下一帧。"""
+    """Return all dice from left to right, or an empty list if any of them is unclear, so that the next frame is tried."""
     strip = label_strip(frame)
     if strip is None:
         return []
     dark = (strip.max(axis=2) < 28).astype(np.uint8)
     dark = cv2.morphologyEx(dark, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
-    # 腐蚀掉与菱形相连的细阴影
+    # Remove thin shadows attached to the diamonds
     core = cv2.erode(dark, np.ones((15, 15), np.uint8))
     _, _, stats, centers = cv2.connectedComponentsWithStats(core)
     dice = []
@@ -88,7 +88,7 @@ def read_dice(frame):
         value, confidence = _classify(_digit(strip, x))
         if confidence < MIN_MATCH:
             return []
-        # 未选中是灰白色；选中是青绿色，若目前的组合还不能得分则是红色
+        # Off-white when not selected; when selected, teal, or red if the selection does not score yet
         colour = border.mean(axis=0)
         selected = bool(colour.max() - colour.min() > 40)
         scoring = selected and bool(colour[1] > colour[2])
@@ -96,11 +96,11 @@ def read_dice(frame):
     return dice if len(dice) <= 8 else []
 
 
-BALL_X, BALL_Y, BALL_R = 262, 1187, 27     # 灵药徽记中间的圆球
+BALL_X, BALL_Y, BALL_R = 262, 1187, 27     # The orb in Emblem of Elixir
 
 
 def read_elixir(frame):
-    """灵药徽记圆球里的星星数就是本回合的灵药点数；还没决定或看不清时返回 0。"""
+    """The number of stars in the orb of Emblem of Elixir is the Elixir Number of this turn; 0 if undecided or unclear."""
     if label_strip(frame) is None:
         return 0
     if frame.shape[:2] != (HEIGHT, WIDTH):

@@ -1,4 +1,4 @@
-"""挑战详情页上的准备工作：选难度、自动配装。需要混入 ok-ww 的任务类使用。"""
+"""Preparation on the challenge page: difficulty and loadout. To be mixed into an ok-ww task class."""
 import re
 import time
 from collections import Counter
@@ -11,16 +11,16 @@ from src.task.square_up.loadout import full_name, recommend, with_tier
 from src.task.square_up.texts import both
 
 DETAILS = (0, .02, .2, .1)
-TABS = {'简单': 'Easy', '困难': 'Hard', '对决': 'Duel'}       # 画面上的难度按钮，中文和英文客户端
+TABS = {'简单': 'Easy', '困难': 'Hard', '对决': 'Duel'}       # Difficulty tabs on screen, in the Chinese and English clients
 MANUAL = 'Manual Start'
-# 设置里的选项 -> 画面上的难度。「对决」输了会扣旧瓶盖，只在困难对决连打里打
+# Option in the settings -> difficulty on screen. A lost Duel costs Old Bottle Caps, so it is only played by Hard then Duel
 DIFFICULTIES = {'Easy': '简单', 'Hard': '困难'}
 COLUMNS = (.0797, .1477, .2156, .2844)
 MAIN_BUTTON = (.55, .75, .92, .92)
 DONE = MAIN_BUTTON, '完成调整'
 PICKING = (.1, .08, .3, .15), '选择残象徽记'
 DICE_TAB, CURIO_TAB, EMBLEM = (.115, .14), (.25, .14), (.93, .42)
-TAB_CORNER = {DICE_TAB: .06, CURIO_TAB: .3}      # 标签页上没有图案的位置，选中时是白色
+TAB_CORNER = {DICE_TAB: .06, CURIO_TAB: .3}      # A spot on each tab without artwork; white when selected
 
 
 class SetupError(RuntimeError):
@@ -35,7 +35,7 @@ class SetupMixin:
         return frame
 
     def _tap(self, region, pattern, seconds=6, after=.5):
-        """等文字出现再点它。"""
+        """Wait for a text to appear, then click it."""
         button = self.wait_until(lambda: self.next_frame() is not None and self._has(region, pattern), time_out=seconds)
         if not button:
             raise SetupError(self.tr('Could not find {text}').format(text=pattern))
@@ -43,7 +43,7 @@ class SetupMixin:
         return button
 
     def _go(self, click, region, pattern, after=.6):
-        """点击换页：没翻过去就再点。click 为坐标，或 (区域, 文字)。"""
+        """Click to change the page, again if it did not change. click is a position, or (region, text)."""
         for _ in range(4):
             if isinstance(click[0], tuple):
                 self._tap(*click, after=.3)
@@ -54,9 +54,10 @@ class SetupMixin:
                 return
         raise SetupError(self.tr('{text} did not appear').format(text=pattern))
 
-    # ---- 选难度 ----
+    # ---- Difficulty ----
     def _tabs(self):
-        """难度按钮 -> (点击位置 x, 是否选中)。有的对手没有「困难」，按钮位置会变，所以按文字定位。"""
+        """Difficulty -> (x to click, selected). Some opponents have no Hard and their tabs are placed differently, so go
+        by the text."""
         frame = self._shot()
         h, w = frame.shape[:2]
         tabs = {}
@@ -65,21 +66,21 @@ class SetupMixin:
             if not name:
                 continue
             right = (box.x + box.width) / w
-            x = right - .077                # 按钮左侧没有字的地方，选中时是红色
+            x = right - .077                # A spot left of the text; red when selected
             b, g, r = frame[round(.682 * h):round(.69 * h), round((x - .003) * w):round((x + .003) * w), :3
                             ].reshape(-1, 3).mean(axis=0)
             tabs[name] = right - .02, bool(r > 130 and r - max(b, g) > 60)
         return tabs
 
     def _has_tab_bar(self):
-        """页面上有没有难度按钮（红色或米白色的长条）。只看颜色，不受文字识别失败影响。"""
+        """Whether the page has difficulty tabs (a long red or off-white bar). Goes by colour, so misread text does not matter."""
         frame = self._shot()
         h, w = frame.shape[:2]
         b, g, r = frame[round(.678 * h):round(.694 * h), round(.3 * w):round(.7 * w), :3].reshape(-1, 3).T.astype(int)
         return ((r > 200) & (g > 200) & (b > 190) | (r > 150) & (g < 90) & (b < 110)).mean() > .3
 
     def _select_difficulty(self, difficulty):
-        """选中指定难度；排位对手没有难度可选，返回是不是排位。"""
+        """Select a difficulty. Returns whether the opponent is ranked, as those have none."""
         self.sleep(.5)
         if not any(self._has_tab_bar() for _ in range(3)) and not self._tabs():
             return True
@@ -96,7 +97,8 @@ class SetupMixin:
             difficulty=difficulty))
 
     def _beaten(self, difficulty):
-        """难度按钮右端有没有绿色的勾；选中后底是红的，勾会偏黄，但绿色始终明显比蓝色高。"""
+        """Whether the tab has a green check at its right end. It turns yellowish on a red selected tab, but green stays
+        well above blue."""
         frame, tab = self._shot(), self._tabs().get(difficulty)
         if not tab:
             return False
@@ -106,8 +108,8 @@ class SetupMixin:
         return bool(((g > b + 35) & (g > .6 * r)).mean() > .15)
 
     def _read_effect(self):
-        """点开当前难度的特殊效果说明，读出原文；没有特殊效果则返回空。"""
-        if not self._has((.66, .06, .8, .115), '.'):        # 图标下面有效果的名字
+        """Open the special effect of the selected difficulty and return its text, or an empty string if there is none."""
+        if not self._has((.66, .06, .8, .115), '.'):        # The effect's name is shown below its icon
             return ''
         for _ in range(3):
             self.click(.731, .04, after_sleep=.8)
@@ -133,7 +135,8 @@ class SetupMixin:
         return ' '.join(box.name for box in lines)
 
     def _set_wager(self):
-        """对决的押注：按设置选最低或最高，核对过数字才返回。对手没有旧瓶盖时不用押。"""
+        """Set the Duel wager to the lowest or highest amount and check it. Nothing to wager if the opponent has no Old
+        Bottle Caps left."""
         most = self.config.get('Duel Wager') == 'Maximum'
         for _ in range(4):
             self._shot()
@@ -147,31 +150,31 @@ class SetupMixin:
         raise SetupError(self.tr('Could not set the duel wager'))
 
     def _start_match(self, difficulty):
-        """确认选中了指定难度才开始。"""
+        """Start only after the chosen difficulty is selected."""
         ranked = self._select_difficulty(difficulty)
         if not ranked and difficulty == '对决':
             self._set_wager()
         for _ in range(3):
             self._tap((.4, .86, .6, .96), '^开始挑战$', after=1.5)
             self._shot()
-            if self._has((.35, .43, .65, .52), '槽位|开始挑战'):        # 栏位没装满时的确认框
+            if self._has((.35, .43, .65, .52), '槽位|开始挑战'):        # Confirmation shown when a slot is empty
                 self._tap((.58, .59, .77, .68), '^确定$', after=1)
             if self.wait_until(lambda: self._shot() is not None and not self._has(DETAILS, '挑战详情'), time_out=4):
-                self._auto_started = '排位' if ranked else difficulty
+                self._auto_started = 'ranked' if ranked else difficulty
                 return
         raise SetupError(self.tr('The match did not start'))
 
-    # ---- 配装 ----
+    # ---- Loadout ----
     def _cells(self):
-        """编辑页左侧的物品格：[(名字, x, y, 是否已装备)]，从左到右、从上到下。"""
+        """Items on the left of the edit page: [(name, x, y, equipped)], from left to right and top to bottom."""
         frame = self._shot()
         h, w = frame.shape[:2]
         cells = []
         for box in self.ocr(.03, .28, .34, .86):
             cx, name_y = box.center()[0] / w, box.center()[1] / h
             column = min(COLUMNS, key=lambda c: abs(c - cx))
-            row = name_y - .066             # 翻页后不一定对齐，直接用文字的位置推算
-            # 方块上的点数会被认成“000”之类，新物品上还有“New”标签；物品名一定有汉字或更长的单词
+            row = name_y - .066             # Rows may not line up after scrolling, so derive the position from the text
+            # Pips may be read as "000" and new items have a "New" tag; real names have Chinese characters or a longer word
             if (len(box.name) < 3 or not re.search('[一-龥]{2}|[A-Za-z]{4}', box.name)
                     or abs(column - cx) > .03 or not .24 < row < .785):
                 continue
@@ -185,7 +188,7 @@ class SetupMixin:
 
     @staticmethod
     def _is_special(frame, column, name_y):
-        """物品格底边的颜色是不是紫色；name_y 为名字的高度，底边就在它上方。"""
+        """Whether the strip below an item is purple; name_y is the height of its name, just below the strip."""
         h, w = frame.shape[:2]
         strip = frame[round((name_y - .022) * h):round((name_y - .008) * h),
                       round((column - .02) * w):round((column + .02) * w), :3]
@@ -196,7 +199,8 @@ class SetupMixin:
         return bool(b > r > g + 40)
 
     def _scroll_grid(self, direction, amount=4):
-        # 后台滚轮会落到真实鼠标所在处；先按住列表再滚才有效。按在两列之间的空隙，避免点到物品
+        # Background scrolling goes to the real cursor unless the list is held down first. Press between two columns, not on
+        # an item
         x, y, interaction = round(.1135 * self.width), round(.5 * self.height), self.executor.interaction
         for _ in range(2):
             interaction.move(x, y)
@@ -217,7 +221,7 @@ class SetupMixin:
         return cv2.resize(crop, (140, 176), interpolation=cv2.INTER_AREA).astype(int)
 
     def _scroll_moved(self, direction, amount=4):
-        """滚动一次，返回列表有没有动。只滚了半行时看不到新名字，所以比较画面。"""
+        """Scroll once and return whether the list moved. Compares the picture, as half a row brings up no new names."""
         before = self._grid_view()
         self._scroll_grid(direction, amount)
         return bool((abs(self._grid_view() - before).max(axis=2) > 30).mean() > .03)
@@ -226,16 +230,16 @@ class SetupMixin:
         still = 0
         for _ in range(12):
             still = 0 if self._scroll_moved(1, 20) else still + 1
-            if still == 2:                  # 滚动偶尔会丢，连续两次没动才算到顶
+            if still == 2:                  # Scrolls are sometimes lost, so the top is only reached after two without movement
                 return
 
     def _unequip(self):
-        """卸下这一页已装备的，返回这一页的物品格。点击偶尔会丢，卸完要核对。"""
+        """Unequip everything on this page and return its cells. Clicks are sometimes lost, so check afterwards."""
         cells = self._cells()
         for _ in range(3):
             worn = [cell for cell in cells if cell[3]]
             for _, x, y, _ in worn:
-                self.click(x + .0265, y - .056, after_sleep=.4)     # 右上角的“－”
+                self.click(x + .0265, y - .056, after_sleep=.4)     # The minus sign in the top right corner
             if not worn:
                 break
             self.sleep(.2)
@@ -243,17 +247,20 @@ class SetupMixin:
         return cells
 
     def _replace(self, choose):
-        """卸下已装备的，换成 choose(全部名字) 选出的，返回 (全部名字, 实际装上的)。"""
+        """Unequip everything, then equip choose(all names). Returns (all names, names actually equipped)."""
         seen, pages, still, moved = Counter(), 0, 0, True
-        for _ in range(24):                 # 逐页卸下并记录名字，直到翻不动；一次大约翻一行
+        for _ in range(24):                 # Unequip and collect names until the list stops moving; one scroll is about one row
             page = [full_name(c[0]) for c in self._unequip()]
-            # 同名的挨在一起，取单页里最多的个数；按顺序拼接的话，漏认一个就会重复计数
+            # Items with the same name are next to each other, so take the most seen on one page; joining pages would count
+            # some twice after a misread
             merged = seen | Counter(page)
-            if not pages and len(page) < 14:    # 第一页就没满（一屏 16 个，留出漏认的余地）；滚到半行时也会不满，不能算到底
+            # The first page is not full (16 fit, with some room for misreads). Pages scrolled by half a row are not full
+            # either, so later ones do not count
+            if not pages and len(page) < 14:
                 seen = merged
                 break
             still = 0 if moved or merged != seen else still + 1
-            if still == 2:                  # 滚动偶尔会丢，连续两次没动才算到底
+            if still == 2:                  # Scrolls are sometimes lost, so the bottom is only reached after two without movement
                 break
             seen = merged
             moved = self._scroll_moved(-1)
@@ -271,7 +278,7 @@ class SetupMixin:
         return names, worn
 
     def _open_tab(self, tab):
-        """切到方块或收藏品页，确认真的切过去了再返回。"""
+        """Switch to the dice or curio tab, and return once it is really shown."""
         def selected():
             frame = self._shot()
             h, w = frame.shape[:2]
@@ -280,17 +287,17 @@ class SetupMixin:
                               round((x - .004) * w):round((x + .004) * w), :3].mean() > 180
         for _ in range(4):
             if selected():
-                self.sleep(.5)              # 等列表刷新
+                self.sleep(.5)              # Wait for the list to refresh
                 return
             self.click(*tab, after_sleep=.8)
         if not selected():
             raise SetupError(self.tr('Could not switch the loadout tab'))
 
     def _fill(self, tab, choose):
-        """换装；没装满就再来一次。返回 (全部名字, 实际装上的)。"""
+        """Change the equipment, and try once more if something is missing. Returns (all names, names actually equipped)."""
         for attempt in range(2):
             self._open_tab(tab)
-            if attempt:                     # 上一次可能停在列表底部
+            if attempt:                     # The last try may have ended at the bottom of the list
                 self._scroll_to_top()
             names, worn = self._replace(choose)
             if sorted(worn) == sorted(choose(names)):
@@ -298,10 +305,11 @@ class SetupMixin:
         return names, worn
 
     def _wear(self, wanted):
-        """装上当前这一页里需要的，返回实际装上的。"""
+        """Equip what is wanted on the current page. Returns what was actually equipped."""
         start = [full_name(c[0]) for c in self._cells() if c[3]]
         worn, stuck = start, 0
-        while stuck < 2:                    # 点击偶尔会丢，按实际装上的补齐；栏位没解锁时会一直装不上
+        # Clicks are sometimes lost, so go by what is equipped; a locked slot can never be filled
+        while stuck < 2:
             now = [full_name(c[0]) for c in self._cells() if c[3]]
             stuck = 0 if len(now) > len(worn) else stuck + 1
             worn = now
@@ -318,7 +326,7 @@ class SetupMixin:
         return list((Counter(worn) - Counter(start)).elements())
 
     def _pick_emblem(self, wanted):
-        """徽记选择页：选指定的徽记，没解锁就用命运徽记；顺便读出等级。"""
+        """On the emblem page, choose the wanted emblem, or Emblem of Fate if it is locked. Also reads the level."""
         def shown():
             self.next_frame()
             text = ''.join(b.name for b in self.ocr(.68, .09, .9, .19))
@@ -336,7 +344,7 @@ class SetupMixin:
         raise SetupError(self.tr('Could not find {text}').format(text=wanted))
 
     def _current_slot(self):
-        """方案列表里「当前使用」那一套的编号，认不出则返回空。"""
+        """Number of the preset marked as active, or an empty string if unreadable."""
         for _ in range(4):
             frame = self._shot()
             if tag := self._has((.38, .08, .48, .95), '当前使用'):
@@ -353,19 +361,20 @@ class SetupMixin:
         return ''
 
     def _open_own_build(self):
-        """进入自己建的方案的编辑页；没有就新建，绝不改玩家自己的方案。新建时返回玩家原来那套的编号。"""
-        self._go((.085, .64), MAIN_BUTTON, '编辑', after=1)      # 等方案列表滑动停下
+        """Open our own preset for editing, creating one if needed; the player's presets are never changed. Returns the
+        number of the player's preset if a new one is created."""
+        self._go((.085, .64), MAIN_BUTTON, '编辑', after=1)      # Wait for the preset list to stop moving
         current = self._current_slot()
         if not current:
             raise SetupError(self.tr('Could not read which preset is in use'))
-        # 编号和方块都对得上才是我们建的；只比方块的话，可能和玩家自己的方案一模一样
+        # Ours only if both the number and the dice match; the player may have a preset with exactly the same dice
         last, slot = self.config.get('_auto_build'), self.config.get('_auto_slot')
         if last and slot == current:
             self._go((MAIN_BUTTON, '编辑'), *DONE, after=1)
             if sorted(full_name(c[0]) for c in self._cells() if c[3]) == sorted(last):
                 self._go(EMBLEM, *PICKING)
                 return ''
-            self.send_key('esc', after_sleep=1.8)       # 当前用的不是我们建的那套
+            self.send_key('esc', after_sleep=1.8)       # The active preset is not ours
         for _ in range(6):
             self.next_frame()
             if self._has((.1, .4, .45, .95), '空白方案'):
@@ -377,9 +386,9 @@ class SetupMixin:
         return current
 
     def _use_build(self, previous):
-        """保存并启用编辑好的方案，返回它的编号。previous 为玩家原来那套的编号，启用后必须不同。"""
+        """Save and activate the edited preset, and return its number, which must differ from previous, the player's own."""
         self._go((MAIN_BUTTON, '完成调整'), MAIN_BUTTON, '编辑', after=1)
-        for _ in range(4):                  # 启用之后「使用方案」会消失
+        for _ in range(4):                  # Use Build disappears once the preset is active
             self._shot()
             if not (use := self._has(MAIN_BUTTON, '使用方案')):
                 break
@@ -396,14 +405,14 @@ class SetupMixin:
         if emblem != wished and self._facing_boss and self._chain_next():
             raise SetupError(self.tr('{emblem} is locked, so the chain cannot continue').format(
                 emblem=self.tr(EMBLEMS[wished])))
-        dice, worn = self._fill(DICE_TAB, lambda names: recommend(names, effect=effect, emblem=emblem)['方块'])
-        wanted, equipped = recommend(dice, effect=effect, emblem=emblem)['方块'], sorted(worn)
+        dice, worn = self._fill(DICE_TAB, lambda names: recommend(names, effect=effect, emblem=emblem)['dice'])
+        wanted, equipped = recommend(dice, effect=effect, emblem=emblem)['dice'], sorted(worn)
         if equipped != sorted(wanted) or len(equipped) != 6:
             raise SetupError(self.tr('Wrong dice equipped: wanted {wanted}, got {equipped}').format(
                 wanted=wanted, equipped=equipped))
-        # 收藏品栏位和徽记等级一起解锁；多点会把先装上的换掉
+        # Curio slots unlock together with the emblem level; extra clicks would replace what is equipped
         curios, chosen = self._fill(
-            CURIO_TAB, lambda names: recommend((), names, effect=effect, emblem=emblem, slots=level)['收藏品'])
+            CURIO_TAB, lambda names: recommend((), names, effect=effect, emblem=emblem, slots=level)['curios'])
         self.config['_auto_slot'] = self._use_build(previous)
         self.config['_auto_emblem'], self.config['Emblem Level'] = [wished, emblem], level
         self.config['_auto_build'], self.config['_owned_dice'] = equipped, sorted(dice)
@@ -412,11 +421,12 @@ class SetupMixin:
             emblem=self.tr(EMBLEMS[emblem]), level=level, dice=wanted, curios=chosen))
 
     def _needs_equip(self, effect):
-        """上次配的仍是最优、也没有新装备时，就不用再进编辑页。"""
+        """No need to open the edit page if the last loadout is still the best and nothing new was unlocked."""
         last, owned = self.config.get('_auto_build'), self.config.get('_owned_dice')
         if not last or not owned:
             return True
-        # “已解锁新装备”或“有空槽位”；困难赢了接着打对决时先不管，重扫一遍要一分多钟，留到下一个对手
+        # "New equipment unlocked" or "empty slot". Ignored when returning for the Duel, as scanning again takes over a
+        # minute; done for the next opponent
         if not self._returning and self._has((.17, .61, .33, .67), '.'):
             return True
         wished, emblem = self.config.get('_auto_emblem') or ('', '')
@@ -424,7 +434,7 @@ class SetupMixin:
             return True
         worn, curios = self.config.get('_auto_curios') or [], self.config.get('_owned_curios') or []
         best = recommend(owned, curios, effect=effect, emblem=emblem, slots=len(worn))
-        return sorted(best['方块']) != sorted(last) or sorted(best['收藏品']) != sorted(worn)
+        return sorted(best['dice']) != sorted(last) or sorted(best['curios']) != sorted(worn)
 
     def _back_to_details(self):
         for _ in range(5):
@@ -435,9 +445,10 @@ class SetupMixin:
         raise SetupError(self.tr('Could not return to the challenge page'))
 
     def _prepare(self):
-        """在挑战详情页调用；每次打开只处理一次。返回是否做了操作。"""
+        """Called on the challenge page; acts once each time it is opened. Returns whether anything was done."""
         now = time.time()
-        if self._prepared:                  # 打过一局或回过大世界才算重新打开；中途去调装备不算
+        # Only a match or a return to the world counts as reopening the page, not a visit to the loadout
+        if self._prepared:
             return False
         if now - self._details_seen > 3:
             self._details_since = now
@@ -445,7 +456,7 @@ class SetupMixin:
         if now - self._details_since < 1.2 or not self._has((.02, .6, .18, .68), '装备调整'):
             return False
         self._prepared = True
-        difficulty = DIFFICULTIES.get(self.config.get('Difficulty'))        # 手动开始则为空
+        difficulty = DIFFICULTIES.get(self.config.get('Difficulty'))        # Empty for Manual Start
         ranked = False
         name = self.wait_until(lambda: self.next_frame() is not None and self._opponent_name(), time_out=2) or ''
         if not self._chain_check_opponent(name):
@@ -454,7 +465,7 @@ class SetupMixin:
             chained = self._facing_boss and self._chain_next()
             if self.config.get(ROW) and not chained:
                 difficulty = self._row_next()
-            if difficulty or chained:       # 不同难度的对手不一样，先选好再看特殊效果
+            if difficulty or chained:       # Opponents differ by difficulty, so select it before reading the special effect
                 ranked = self._select_difficulty(difficulty or '简单')
             elif self.config.get(ROW):
                 return True
@@ -472,5 +483,5 @@ class SetupMixin:
         return True
 
     def _opponent_name(self):
-        boxes = [b for b in self.ocr(.63, .455, .855, .505) if b.center()[1] < .5 * self.height]       # 下面是装饰
+        boxes = [b for b in self.ocr(.63, .455, .855, .505) if b.center()[1] < .5 * self.height]       # Decoration below the name
         return ' '.join(b.name for b in sorted(boxes, key=lambda b: b.x))

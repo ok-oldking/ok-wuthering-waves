@@ -16,14 +16,15 @@ from src.task.square_up.vision import read_dice, read_elixir
 ROLL_BUTTON, PROMPT = (.72, .78, .88, .92), (.34, .19, .66, .26)
 REROLL, END = (.704, .84), (.814, .84)
 SCORE, ENEMY_HP, OWN_HP = (.42, .72, .58, .84), (.69, .24, .8, .31), (.24, .84, .33, .9)
-ENERGY = (.085, .84, .12, .885)   # 热焰徽记下方的能量，如 3/7
-SPEED = (.77, .03, .865, .09)     # 右上角的倍速按钮
-DEADLY = 10 ** 6         # 会把自己打死的代价
-GAMBLE = 3000            # 快被打死时，对手血量在这以下才值得赌一把打死他
+ENERGY = (.085, .84, .12, .885)   # Energy shown under Emblem of Flare, such as 3/7
+SPEED = (.77, .03, .865, .09)     # Speed button in the top right corner
+DEADLY = 10 ** 6         # Cost of a choice that would defeat ourselves
+GAMBLE = 3000            # When about to lose, only gamble on a kill if the opponent has at most this much HP
 
 
 class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
-    """方块对决·命运博弈：走到对手面前打开挑战详情，自动配装、选难度并打完整局。"""
+    """Square Up: Game of Fate. Open an opponent's challenge page; the task equips a loadout, picks the difficulty and
+    plays the match."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -60,28 +61,28 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
         self._policies = {}
         self._details_seen = self._details_since = 0
         self._prepared = self._facing_boss = self._in_match = False
-        self._auto_started = ''     # 本任务用哪个难度（或排位）开始了这一局；玩家自己开始的则为空
+        self._auto_started = ''     # Difficulty (or 'ranked') this task started the match with; empty if the player started it
         self._reset_chain()
         self._reset_match()
 
     def _reset_match(self):
-        self._active_until = 0      # 最近在对局中；只有这时才会点结算界面
+        self._active_until = 0      # Recently in a match; the results screen is only clicked while this holds
         self._turn_score, self._enemy, self._skipped_hand = 0, None, None
-        self._effect = ''           # 对手的特殊效果原文
-        self._turn = 0              # 我方第几回合
-        self._own = None            # 我方剩余血量
-        self._hits, self._hit_seen = [], None      # 对手每回合打掉我方多少血；上一回合时的 (回合, 血量)
-        self._combo = False         # 本回合是否触发过连击
-        self._blazing = False       # 热焰徽记：是否在炽炎状态
-        self._elixir, self._elixir_left = 0, 4      # 灵药点数，以及本回合还能触发几次
-        self._counted = False       # 这局的胜负已经记过
-        self._replay = False        # 输了，要点再次挑战
-        self._roll_seen = 0         # 上次看到投掷按钮的时间
-        self._speed_clicks = 0      # 本局点过几次倍速
-        self._enemy_max = 0         # 见过的对手最高血量
-        self._size, self._first_roll = 6, False   # 有的对手会让双方多一个方块
+        self._effect = ''           # Original text of the opponent's special effect
+        self._turn = 0              # Number of our current turn
+        self._own = None            # Our remaining HP
+        self._hits, self._hit_seen = [], None      # Damage taken in each opponent turn; (turn, HP) when last recorded
+        self._combo = False         # Whether a Combo was triggered this turn
+        self._blazing = False       # Emblem of Flare: whether Blazing State is active
+        self._elixir, self._elixir_left = 0, 4      # Elixir Number, and how many times it can still trigger this turn
+        self._counted = False       # The result of this match has been counted
+        self._replay = False        # Lost, so click Challenge Again
+        self._roll_seen = 0         # When the Roll button was last seen
+        self._speed_clicks = 0      # How often the speed button was clicked this match
+        self._enemy_max = 0         # Highest opponent HP seen
+        self._size, self._first_roll = 6, False   # Some opponents give both sides an extra die
 
-    # ---- 读取画面 ----
+    # ---- Reading the screen ----
     def _has(self, region, pattern):
         boxes = self.ocr(*region, match=re.compile(both(pattern)))
         return boxes[0] if boxes else None
@@ -103,14 +104,14 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
         same = [(d.value, d.selected) for d in first] == [(d.value, d.selected) for d in second]
         return second if first and same else None
 
-    # ---- 触发 ----
+    # ---- Trigger ----
     def run(self):
         if self.in_team_and_world():
             self._reset_match()
             self._prepared = False
             return self._chain_return()
         if self._has(DETAILS, '挑战详情'):
-            if self._in_match:              # 再次挑战会直接回到这里，不经过大世界
+            if self._in_match:              # A rematch returns straight here without passing through the world
                 self._in_match = self._prepared = False
             self._auto_started = ''
             self._reset_match()
@@ -128,7 +129,7 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
         if roll and self._has((.84, .33, .97, .39), '查看方块'):
             now = time.time()
             self._in_match, self._active_until = True, now + 600
-            if now - self._roll_seen > 3:   # 中间隔了对手的回合；只隔一会儿是上次没点上
+            if now - self._roll_seen > 3:   # The opponent had a turn in between; a short gap means the last click was lost
                 self._turn += 1
             self._roll_seen = now
             if self._speed_up():
@@ -144,7 +145,7 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
         return False
 
     def _speed_up(self):
-        """1 倍速时点一下倍速按钮；每局最多试两次，免得来回切换。"""
+        """Click the speed button when it shows 1x; at most twice a match, to avoid toggling back and forth."""
         if not self.config.get('Switch to 2x Speed', True) or self._speed_clicks >= 2:
             return False
         button = self._has(SPEED, r'^1([.,]\d)?\s*[xX×]')
@@ -155,7 +156,7 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
         return True
 
     def _close_effect(self):
-        """开局或换阶段时弹出的特殊效果说明：记下原文，点击继续。"""
+        """Special effect shown at the start or on a new phase: remember its text and continue."""
         if not self._effect_shown():
             return False
         self._effect = self._effect_text()
@@ -165,14 +166,14 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
         return True
 
     def _close_tutorial(self):
-        """首次遇到新机制时的教学页：翻到最后一页再关闭。只在对局中处理，不碰别的玩法的教程。"""
+        """Tutorial shown for a new mechanic: go to the last page and close it. Only in a match, so other modes are left alone."""
         if time.time() > self._active_until:
             return False
         if self._has((.36, .9, .64, .96), '最后一页'):
             self.click(.758, .806, after_sleep=.6)
             return True
         button = self._has((.44, .88, .56, .95), '^确?认$')
-        if button and self._has((.06, .28, .32, .36), '.'):     # 教学页左上有标题
+        if button and self._has((.06, .28, .32, .36), '.'):     # Tutorial pages have a title in the top left
             self.click(button, after_sleep=.8)
             return True
         return False
@@ -184,22 +185,23 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
             won = self._has((.66, .7, .85, .79), '^下一步$')
             again = self._has((.62, .73, .78, .8), '^再次挑战$')
             if not self._counted and (won or again and not health):
-                self._counted = True        # 每局只记一次，但按钮没点上时会接着点
+                self._counted = True        # Count once per match, but keep clicking if the button did not respond
                 self._replay = self._chain_result(bool(won), self._auto_started)
             button = won or (again if self._replay else None)
         elif self._has((.42, .5, .6, .68), '获胜奖励') or self._has((.78, .84, .94, .92), '下一个对手'):
-            button = self._has((.64, .84, .94, .92), '^确定$')      # 升级命运等级时按钮靠右
+            button = self._has((.64, .84, .94, .92), '^确定$')      # The button moves right when the Fate Level goes up
         if not button:
             return False
         self._active_until = time.time() + 600
         self.click(button, after_sleep=1.2)
         return True
 
-    # ---- 选方块 ----
+    # ---- Choosing dice ----
     def _rules(self):
         emblem = self._wanted_emblem()
         if self.config.get('Auto Loadout') and self.config.get('_auto_emblem') or self._facing_boss and self._chain_next():
-            emblem = (self.config.get('_auto_emblem') or ['', emblem])[1]    # 想用的没解锁时，实际装的是命运徽记
+            # If the wanted emblem is locked, Emblem of Fate is equipped instead
+            emblem = (self.config.get('_auto_emblem') or ['', emblem])[1]
         if re.search(both('无视我方装备的.{0,2}残象徽记'), self._effect):
             emblem = ''
         rules = {
@@ -208,16 +210,16 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
         if emblem == '灵药徽记' and self._elixir_left > 0 and self._elixir:
             rules.update(free=self._elixir, free_damage=100)
         if emblem == '热焰徽记':
-            # 炽炎状态：每次投掷加点数总和×20，所有分数再加 20%；平时多掷一次能攒能量
+            # Blazing State: each roll adds 20x its sum and all points gain 20%; otherwise an extra roll builds up energy
             rules.update({'scale': 1.2, 'roll_gain': 84} if self._blazing else {'roll_worth': 80})
         rules.update(parse_effect(self._effect))
         limit = rules.pop('turn_limit', 0)
         rules.pop('hit_cap', None)
         if boost := rules.pop('single_boost', None):
-            single, other = boost           # 所有组合先按其他组合的倍率算，单方块再补回来
+            single, other = boost           # Scale every hand like the other hands, then raise the single dice to make up for it
             rules['scale'] = rules.get('scale', 1) * other
             rules['one'], rules['five'] = (rules.get(name, base) * single / other for name, base in (('one', 100), ('five', 50)))
-        if self._own:                       # 代价够把自己打死时，宁可少拿分也不选
+        if self._own:                       # If the cost would defeat us, take fewer points instead
             for name in ('bust_cost', 'group_cost', 'one_cost'):
                 if rules.get(name, 0) >= self._own:
                     rules[name] = DEADLY
@@ -225,24 +227,27 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
         return Rules(**rules, all_in=bool(limit) and self._turn >= limit or self._in_danger())
 
     def _track_hits(self):
-        """每回合开始时记下对手上回合造成的伤害。不同难度的对手强弱差很多，按实际挨的打估计最准。"""
+        """At the start of our turn, record the damage of the opponent's last turn. Strength varies a lot by difficulty,
+        so measure it."""
         turn, own = self._hit_seen or (None, None)
         if self._own is None or turn == self._turn:
             return
         if own is not None:
-            passed = max(1, self._turn - turn)      # 中间空掷的回合读不到血量，平均分摊
+            passed = max(1, self._turn - turn)      # HP cannot be read on turns that bust at once, so spread the damage evenly
             self._hits += [max(0, own - self._own) / passed] * passed
         self._hit_seen = self._turn, self._own
 
     def _in_danger(self):
-        """再挨一下多半就输了，而对手也快不行了：这回合要尽量直接打死他，攒小分没有意义。"""
+        """One more hit would probably lose the match and the opponent is weak too: try to finish it now, as small gains
+        are useless."""
         return bool(self._own and self._enemy and self._enemy <= GAMBLE and len(self._hits) >= 2
                     and self._own <= statistics.median(self._hits))
 
     def _policy(self, target):
         rules, cap = self._rules(), parse_effect(self._effect).get('hit_cap')
         limit = round(self._enemy_max * cap) if cap else 0
-        if target and limit and limit < target:     # 超过上限的分数不会造成伤害，也打不死
+        # Points above the cap deal no damage, so they cannot defeat the opponent either
+        if target and limit and limit < target:
             target, rules = limit, replace(rules, kill_bonus=0)
         key = target, rules
         if key not in self._policies:
@@ -250,7 +255,7 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
         return self._policies[key]
 
     def _pause(self, values, message):
-        """处理不了时只提示一次，把这一手留给玩家。"""
+        """Notify once when a hand cannot be handled, and leave it to the player."""
         if self._skipped_hand != values:
             self._skipped_hand = values
             self.screenshot('square_up_pause')
@@ -258,7 +263,7 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
         return False
 
     def _select(self, values, wanted):
-        for _ in range(10):                 # 点击偶尔会丢，多核对几次
+        for _ in range(10):                 # Clicks are sometimes lost, so check several times
             dice = self._stable_dice()
             if not dice or [d.value for d in dice] != values:
                 self.sleep(.2)
@@ -272,7 +277,8 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
         return False
 
     def _new_score(self, before):
-        """选中后屏幕上的分数，已包含方块和收藏品的加成；等它上涨并稳定，读不到则返回 None。"""
+        """Score shown after selecting, including bonuses from dice and curios. Waits until it rises and settles; None if
+        unreadable."""
         last = None
         for _ in range(8):
             self.sleep(.15)
@@ -284,7 +290,7 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
         return None
 
     def _probe(self, values):
-        """每种点数点一个试试，返回第一个游戏认可的；都不行则返回空。"""
+        """Try one die of each value and return the first one the game accepts, or an empty list."""
         for index in dict((v, i) for i, v in enumerate(values)).values():
             if self._select(values, {index}):
                 self.sleep(.2)
@@ -303,7 +309,7 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
             return False
         if self._first_roll or len(values) > self._size:
             self._size, self._first_roll = max(6, len(values)), False
-        # 已经有选中的方块时，屏幕上的分数包含了它们，只能用上一手记下的
+        # With dice already selected, the score shown includes them, so use the one from the previous hand
         shown = None if any(d.selected for d in dice) else self._number(SCORE)
         before = self._turn_score if shown is None else shown
         self._enemy = self._number(ENEMY_HP) or self._enemy
@@ -312,12 +318,12 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
         self._track_hits()
         self._elixir = read_elixir(self.frame)
         if self._wanted_emblem() == '热焰徽记' and self._has(ENERGY, '^7.?7$'):
-            self._blazing = True            # 直到这回合结束
+            self._blazing = True            # Until the end of this turn
         policy = self._policy(self._enemy)
-        if self._combo and policy.after:    # 本回合已经连击过，可以打死了
+        if self._combo and policy.after:    # A Combo was already triggered this turn, so the opponent can be defeated
             policy = policy.after
         choice = policy.choose(values, before)
-        if choice is None:                  # 徽记或方块的特殊效果让它们能选，逐个试出来
+        if choice is None:                  # An emblem or a die's effect may allow them, so try them one by one
             kept, expected = self._probe(values), before
             if not kept:
                 return self._pause(values, self.tr(

@@ -1,4 +1,4 @@
-"""方块对决·命运博弈：计分、策略、规则解析、识别、配装和对局流程。"""
+"""Square Up: Game of Fate. Scoring, strategy, special effects, recognition, loadouts and the course of a match."""
 import ast
 import gettext
 import random
@@ -74,7 +74,7 @@ class TestStrategy(unittest.TestCase):
         self.assertAlmostEqual(total / turns, self.policy.reroll_value(0, 6), delta=20)
 
     def test_matches_published_thresholds(self):
-        """与 tooltip.gg 助手公布的平均得分和收手分数一致。"""
+        """Same average score and banking thresholds as published by the tooltip.gg helper."""
         self.assertAlmostEqual(self.policy.reroll_value(0, 6), 617, delta=1)
         bedrock = Policy(rules=Rules(one=150, five=75))
         for policy, expected in ((self.policy, {5: 3450, 4: 1050, 3: 450, 2: 300, 1: 350}),
@@ -100,7 +100,7 @@ class TestStrategy(unittest.TestCase):
         self.assertFalse(careful.choose([5, 5, 5, 1, 2], 0)[1])
 
     def test_all_in_on_last_turn(self):
-        # 差一点就能打死、又是最后一回合：平时会收手，这时必须继续
+        # Almost enough for the kill, on the last turn: normally it would bank, now it must go on
         self.assertFalse(Policy(480).choose([1, 1, 1, 2, 3][2:], 350)[1])
         kept, again, total = Policy(480, rules=Rules(all_in=True)).choose([1, 2, 3], 350)
         self.assertTrue(again)
@@ -109,13 +109,13 @@ class TestStrategy(unittest.TestCase):
     def test_never_kills_itself(self):
         deadly = Policy(965, rules=Rules(group_cost=10 ** 6))
         kept, _, _ = deadly.choose([1, 1, 5, 5, 5, 5])
-        self.assertLess(sum(1 for i in kept if i >= 2), 3)      # 不能凑成三个 5
+        self.assertLess(sum(1 for i in kept if i >= 2), 3)      # Cannot be read as three 5s
         self.assertEqual(len(Policy(965, rules=Rules(group_cost=100)).choose([1, 1, 5, 5, 5, 5])[0]), 6)
-        pairs = Rules(**emblem_rules('聚响徽记', 1), group_cost=10 ** 6)       # 对子也会自伤
+        pairs = Rules(**emblem_rules('聚响徽记', 1), group_cost=10 ** 6)       # Pairs hurt as well
         self.assertEqual(Policy(965, rules=pairs).choose([1, 2, 3, 4, 6, 6])[0], [0])
 
     def test_pushes_for_a_close_kill(self):
-        # 对手剩 645，已有 630、还剩 3 个：只差一点时值得再掷
+        # 645 HP left, 630 points and three dice: worth another roll when so close
         self.assertFalse(Policy(645).choose([5, 5, 5, 3, 6, 6], 130)[1])
         self.assertTrue(Policy(645, rules=Rules(kill_bonus=500)).choose([5, 5, 5, 3, 6, 6], 130)[1])
 
@@ -133,7 +133,7 @@ class TestStrategy(unittest.TestCase):
                 self.assertFalse(policy.should_reroll(kept, 6, 300), (extra, kept))
 
     def test_combo_points_only_come_with_the_reroll(self):
-        # 全选得 550，加上连击的 450 才够打死 900：直接结算打不死，应该再掷
+        # Keeping all gives 550, and only the 450 for a Combo reaches 900: banking does not win, so roll again
         policy = Policy(900, rules=Rules(combo=450, kill_bonus=500))
         self.assertEqual(policy.choose([1, 1, 3, 3, 3, 5])[1:], (True, 550))
 
@@ -141,9 +141,9 @@ class TestStrategy(unittest.TestCase):
         rules = Rules(one=150, five=75, big=1.2, combo=450, kill_bonus=500)
         special, normal = Policy(187, rules=replace(rules, combo_to_kill=True)), Policy(187, rules=rules)
         self.assertFalse(normal.choose([1, 1, 1, 5, 5, 5])[1])
-        self.assertTrue(special.choose([1, 1, 1, 5, 5, 5])[1])      # 全选后必须再掷一次才算连击
-        self.assertTrue(special.choose([1, 1, 1, 2, 2, 6])[1])      # 分数早够了，但没连击过，收手没用
-        self.assertFalse(special.after.choose([1, 2, 3, 3, 4, 6], 1500)[1])     # 连击过了就收手
+        self.assertTrue(special.choose([1, 1, 1, 5, 5, 5])[1])      # Keeping all dice is only a Combo after rolling again
+        self.assertTrue(special.choose([1, 1, 1, 2, 2, 6])[1])      # Plenty of points but no Combo yet, so banking is pointless
+        self.assertFalse(special.after.choose([1, 2, 3, 3, 4, 6], 1500)[1])     # Bank once there was a Combo
 
         def win_rate(first):
             rng, wins = random.Random(3), 0
@@ -217,12 +217,12 @@ class TestEffects(unittest.TestCase):
             self.assertEqual(parse_effect(text), rules, text)
 
     def test_english_texts(self):
-        """英文客户端的原文，截图里的空格常被识别丢，所以也要能认出连在一起的。"""
+        """Texts of the English client. Spaces are often lost in recognition, so they must work without them too."""
         for text, rules in (
                 ('Each time a player goes Busted, they take 500 extra damage. Applies to both sides.', {'bust_cost': 500}),
                 ('Keeping an even number of Squares deals 444 damage to the person themselves.',
                  {'keep_cost': (0, 0, 444, 0, 444, 0, 444, 0, 444)}),
-                ('Take 444 damage when keeping an even number of Squares. Applies to both sides.',        # 游戏里的写法
+                ('Take 444 damage when keeping an even number of Squares. Applies to both sides.',        # Wording seen in game
                  {'keep_cost': (0, 0, 444, 0, 444, 0, 444, 0, 444)}),
                 ('Take 300 damage when keeping exactly 1 Square.', {'keep_cost': (0, 300, 0, 0, 0, 0, 0, 0, 0)}),
                 ('Take 150 damage for each rolled Square showing 1.', {'one_cost': 150}),
@@ -264,7 +264,7 @@ class TestEffects(unittest.TestCase):
                 self.assertEqual(parse_effect(seen), rules, seen)
 
     def test_expected_wordings(self):
-        """还没在游戏里见过原文，按攻略站的描述推测。"""
+        """Not seen in game yet; guessed from guides."""
         for text, rules in (
                 ('选取方块时，最多选取4个方块。', {'max_keep': 4}),
                 ('每次选取的方块需多于1个，否则视为空掷。', {'min_keep': 2}),
@@ -274,8 +274,8 @@ class TestEffects(unittest.TestCase):
     def test_floor_applies_even_when_enemy_is_almost_dead(self):
         policy = Policy(30, rules=Rules(end_floor=500))
         kept, again, total = policy.choose([1, 2, 3, 4, 4, 6])
-        self.assertTrue(again)                       # 100 分会被清零，必须继续
-        self.assertFalse(policy.choose([5, 5, 5, 2, 3])[1])   # 500 分够了
+        self.assertTrue(again)                       # 100 points would be cleared, so it must go on
+        self.assertFalse(policy.choose([5, 5, 5, 2, 3])[1])   # 500 points are enough
 
 
 class TestEmblems(unittest.TestCase):
@@ -287,7 +287,7 @@ class TestEmblems(unittest.TestCase):
 
     def test_resound_level_bonuses(self):
         rules = Rules(**emblem_rules('聚响徽记', 3))
-        self.assertEqual(score((1, 1), rules), 400)                         # 全是对子 +50
+        self.assertEqual(score((1, 1), rules), 400)                         # Only pairs, +50
         self.assertEqual(score((1, 1, 6, 6), rules), 710)                   # (350+250)*1.1+50
         kept, _, _ = Policy(1800, rules=rules).choose([1, 1, 2, 3, 4, 6])
         self.assertEqual(kept, [0, 1])
@@ -301,7 +301,7 @@ class TestEmblems(unittest.TestCase):
         self.assertEqual(score((2, 3, 4), Rules(**emblem_rules('共舞徽记', 3))), 720)
 
     def test_banks_when_rerolling_cannot_help(self):
-        # 聚响下掷 6 个不会空掷，分数已经够打死时应直接结算
+        # Six dice never bust with Resound, but it should bank as soon as the points are enough
         policy = Policy(115, rules=Rules(**emblem_rules('聚响徽记', 3), kill_bonus=500))
         self.assertFalse(policy.choose([5, 5, 5, 5, 6, 6], 50)[1])
 
@@ -310,7 +310,7 @@ IMAGES = Path(__file__).with_name('images') / 'square_up'
 
 
 def load(path):
-    """测试图只保存了数字牌那一条，贴回整帧的位置。"""
+    """Test images only hold the strip with the labels; put it back in place in a full frame."""
     strip = cv2.imdecode(np.fromfile(path, np.uint8), cv2.IMREAD_COLOR)
     frame = np.zeros((HEIGHT, WIDTH, 3), np.uint8)
     frame[LABEL_Y - STRIP:LABEL_Y + STRIP] = strip
@@ -319,7 +319,7 @@ def load(path):
 
 class TestVision(unittest.TestCase):
     def test_real_screens(self):
-        # 文件名：序号_点数_选中情况.jpg
+        # File name: number_values_selection.jpg
         files = sorted(IMAGES.glob('*.jpg'))
         self.assertTrue(files)
         for path in files:
@@ -332,7 +332,7 @@ class TestVision(unittest.TestCase):
                 self.assertEqual(''.join(str(int(d.selected)) for d in dice), selected, (path.name, size))
 
     def test_elixir_number(self):
-        # 文件名：序号_灵药点数.png
+        # File name: number_elixir.png
         files = sorted((IMAGES / 'elixir').glob('*.png'))
         self.assertTrue(files)
         for path in files:
@@ -351,28 +351,28 @@ EVEN = '选取方块时若选取了偶数个方块，将受到444点「伤害」
 class TestLoadout(unittest.TestCase):
     def test_new_player_gets_what_they_have(self):
         build = recommend(['苍白方块'] * 6 + ['翠蓝方块'], ['机兵模型'])
-        self.assertEqual(build['方块'], ['翠蓝方块'] + ['苍白方块'] * 5)
-        self.assertEqual(build['收藏品'], ['机兵模型'])
+        self.assertEqual(build['dice'], ['翠蓝方块'] + ['苍白方块'] * 5)
+        self.assertEqual(build['curios'], ['机兵模型'])
 
     def test_full_collection(self):
         build = recommend(DICE, ['机兵模型', '仿制长剑'], '每回合第一次投掷方块时，1个非「1或5点」的方块会变为「5点」。')
-        self.assertNotIn('苍白方块', build['方块'])
-        self.assertIn('瑰盐方块·二', build['方块'])
-        self.assertEqual(build['收藏品'], ['仿制长剑'])
+        self.assertNotIn('苍白方块', build['dice'])
+        self.assertIn('瑰盐方块·二', build['dice'])
+        self.assertEqual(build['curios'], ['仿制长剑'])
 
     def test_emblem_changes_preferences(self):
         bag = DICE + ['黑曜方块', '黑曜方块', '暗金方块', '紫晶方块·二', '紫晶方块·二']
-        self.assertIn('暗金方块', recommend(bag, emblem='聚响徽记')['方块'])
+        self.assertIn('暗金方块', recommend(bag, emblem='聚响徽记')['dice'])
         dance = recommend(bag, ['旧闹钟', '单车模型'], emblem='共舞徽记')
-        self.assertEqual((dance['方块'].count('紫晶方块·二'), dance['收藏品']), (2, ['单车模型']))
-        self.assertFalse({'暗金方块', '黑曜方块'} & set(dance['方块']))
+        self.assertEqual((dance['dice'].count('紫晶方块·二'), dance['curios']), (2, ['单车模型']))
+        self.assertFalse({'暗金方块', '黑曜方块'} & set(dance['dice']))
 
     def test_curios_are_unique(self):
         seen_twice = ['旧闹钟', '旧闹钟', '微缩世界', '棱镜碎片', '棱镜碎片']
-        self.assertEqual(recommend([], seen_twice, slots=3)['收藏品'], ['旧闹钟', '微缩世界', '棱镜碎片'])
+        self.assertEqual(recommend([], seen_twice, slots=3)['curios'], ['旧闹钟', '微缩世界', '棱镜碎片'])
 
     def test_ignores_misread_cells(self):
-        self.assertNotIn('000', recommend(['000', '翠蓝方块'] + ['苍白方块'] * 6)['方块'])
+        self.assertNotIn('000', recommend(['000', '翠蓝方块'] + ['苍白方块'] * 6)['dice'])
 
     def test_same_choice_whatever_the_order(self):
         bag = DICE + ['新方块甲', '新方块乙', '新方块丙']
@@ -384,19 +384,19 @@ class TestLoadout(unittest.TestCase):
                            ('Portable S.', 'Portable Stereo'), ('Magma Sq..', 'Magma Square'), ('Multi-Tool.', 'Multi-Tool Knife')):
             self.assertEqual(full_name(text), name)
         build = recommend(['Ebony Sq..', 'Turquoise...', 'Gold Squa...'] + ['Pale Squa...'] * 6, ['Replica S...'])
-        self.assertEqual((build['方块'][:2], build['收藏品']), (['翠蓝方块', '乌木方块'], ['仿制长剑']))
-        self.assertIn('Gold Square', build['方块'])
+        self.assertEqual((build['dice'][:2], build['curios']), (['翠蓝方块', '乌木方块'], ['仿制长剑']))
+        self.assertIn('Gold Square', build['dice'])
 
     def test_pairs_and_legendary_limits(self):
-        build = recommend(DICE + ['黑曜方块', '黑曜方块', '桂冠方块', '暗金方块'])['方块']
+        build = recommend(DICE + ['黑曜方块', '黑曜方块', '桂冠方块', '暗金方块'])['dice']
         self.assertEqual((build.count('黑曜方块'), '暗金方块' in build, '桂冠方块' in build), (2, True, False))
-        self.assertNotIn('黑曜方块', recommend(DICE + ['黑曜方块'])['方块'])
-        self.assertEqual(len(recommend(['黑曜方块'] + ['苍白方块'] * 5)['方块']), 6)
+        self.assertNotIn('黑曜方块', recommend(DICE + ['黑曜方块'])['dice'])
+        self.assertEqual(len(recommend(['黑曜方块'] + ['苍白方块'] * 5)['dice']), 6)
 
     def test_adapts_to_effect(self):
-        self.assertEqual(recommend(DICE, ['仿制长剑', '机兵模型'], '所有掷出的「5点」均会变为「6点」。')['收藏品'], ['机兵模型'])
-        self.assertEqual(recommend(DICE, effect=EVEN)['方块'][0], '靛青方块')
-        self.assertNotIn('乌木方块', recommend(DICE + ['深空方块'], effect=EVEN)['方块'])
+        self.assertEqual(recommend(DICE, ['仿制长剑', '机兵模型'], '所有掷出的「5点」均会变为「6点」。')['curios'], ['机兵模型'])
+        self.assertEqual(recommend(DICE, effect=EVEN)['dice'][0], '靛青方块')
+        self.assertNotIn('乌木方块', recommend(DICE + ['深空方块'], effect=EVEN)['dice'])
 
     def test_adapts_to_english_effect(self):
         for effect, wanted, avoided in (
@@ -405,16 +405,16 @@ class TestLoadout(unittest.TestCase):
                 ('On the first roll of each turn, 1 Square showing numbers other than 1 or 5 change to 5.', '仿制长剑', '机兵模型'),
                 ('You lose the match after 4 turns.', '气泡陷阱', '机兵模型')):
             build = recommend(DICE, ['机兵模型', '仿制长剑', '气泡陷阱'], effect)
-            chosen = build['方块'][:1] + build['收藏品']
+            chosen = build['dice'][:1] + build['curios']
             self.assertIn(wanted, chosen)
             self.assertNotIn(avoided, chosen)
 
     def test_only_reacts_to_rules_that_matter(self):
-        every_time = '每次完成选取时，自身受到200点「伤害」。'      # 和奇偶无关，不该影响配装
+        every_time = '每次完成选取时，自身受到200点「伤害」。'      # Unrelated to odd or even, so the loadout must not change
         self.assertEqual(recommend(DICE, effect=every_time), recommend(DICE))
 
 
-# 按钮文字右边缘的位置：普通对手三个按钮，有的对手只有两个
+# Right edge of the text on the tabs: most opponents have three, some have only two
 THREE = {'简单': .3617, '困难': .5258, '对决': .6766}
 TWO = {'简单': .4437, '对决': .595}
 RED, WHITE = (75, 53, 195), (224, 237, 244)
@@ -439,14 +439,14 @@ class SetupTask(SetupMixin, ChainMixin):
         for name, right in self.layout.items():
             x = right - .077
             self.frame[960:1015, round((x - .012) * 2560):round((x + .15) * 2560)] = RED if name == tab else WHITE
-            if name in self.beaten:         # 勾在选中的红底上会偏黄
+            if name in self.beaten:         # The check looks yellowish on a red selected tab
                 self.frame[975:1000, round((right + .03) * 2560):round((right + .05) * 2560)] = \
                     (82, 145, 155) if name == tab else (152, 214, 184)
 
     def _has(self, region, pattern):
         if '槽位' in pattern and not any('槽位' in t for t in self.texts):
-            return None                     # 确认框没弹出来
-        if region[:2] == (.43, .74):        # 押注的数量
+            return None                     # The confirmation is not shown
+        if region[:2] == (.43, .74):        # The wager
             return SimpleNamespace(name=f'旧瓶盖：{self.wager}') if self.wager is not None else None
         if pattern == '.':
             return next((t for t in self.texts if '已解锁' in t or '丰饶' in t), None) if region[0] in (.17, .66) else None
@@ -470,7 +470,7 @@ class SetupTask(SetupMixin, ChainMixin):
     def _cells(self): return [(n, .1, .27, True) for n in self.equipped]
     def _number(self, region): return None if self.wager is None else 30 if region[0] > .5 else 5
     def ocr(self, *region, **_):
-        if region[:2] == (.1, .69):         # 特殊效果的原文，每个难度写得不一样
+        if region[:2] == (.1, .69):         # The special effect, worded differently for each difficulty
             return [SimpleNamespace(name=self.selected()[0] + '的效果', x=1, y=1000)]
         if region[:2] != (.28, .66):
             return []
@@ -512,10 +512,10 @@ class TestSetup(unittest.TestCase):
     def test_ranked_opponent_has_no_tabs(self):
         task = SetupTask(['开始挑战'], tab=None, layout={})
         task._start_match('对决')
-        self.assertEqual((task.actions, task._auto_started), (['开始挑战'], '排位'))      # 排位不付瓶盖
+        self.assertEqual((task.actions, task._auto_started), (['开始挑战'], 'ranked'))      # Ranked matches cost no caps
 
     def test_failed_ocr_is_not_mistaken_for_ranked(self):
-        # 按钮在画面上、文字却一直没认出来：可能停在「对决」，不能直接开始
+        # The tabs are there but their text is never read: Duel may be selected, so it must not start
         task = SetupTask(['开始挑战'], tab='对决')
         task.ocr = lambda *_, **__: []
         with self.assertRaises(SetupError):
@@ -533,7 +533,7 @@ class TestSetup(unittest.TestCase):
 
     def test_reuses_own_build(self):
         texts = ['编辑', '完成调整', '空白方案', '新建方案', '请选择残象徽记']
-        for slot, reused in (('04', True), ('01', False)):      # 01 是玩家自己的，方块恰好一样
+        for slot, reused in (('04', True), ('01', False)):      # 01 is the player's own, with exactly the same dice
             task = SetupTask(texts, equipped=OURS, _auto_build=OURS, _auto_slot='04')
             task._current_slot = lambda: slot
             task._open_own_build()
@@ -563,7 +563,7 @@ class TestSetup(unittest.TestCase):
             def _current_slot(self): return self.slot
 
         self.assertEqual(Builds(lost=1)._use_build('01'), '04')
-        with self.assertRaises(SetupError):         # 一直没启用成功，不能把玩家的编号记成自己的
+        with self.assertRaises(SetupError):         # Never activated, so the player's number must not be recorded as ours
             Builds(lost=99)._use_build('01')
 
     def test_reads_current_slot_below_its_tag(self):
@@ -603,7 +603,7 @@ class TestSetup(unittest.TestCase):
         grid._replace(lambda names: ['暗金方块', '翠蓝方块', '苍白方块'])
         self.assertEqual(sorted(grid.names[i] for i in grid.on), ['暗金方块', '翠蓝方块', '苍白方块'])
 
-        class OneSlot(Grid):                # 只解锁了一个栏位：装第一个，并如实返回
+        class OneSlot(Grid):                # Only one slot is unlocked: equip the first and report it truthfully
             def click(self, x, y, **_):
                 if y < .25 or not self.on:
                     super().click(x, y)
@@ -613,7 +613,7 @@ class TestSetup(unittest.TestCase):
 
     def test_waits_for_tab_and_refills(self):
         class Slow(SetupTask):
-            # 第一次点标签没反应；第一次换装漏了一个
+            # The first click on the tab is lost, and the first attempt misses one die
             def __init__(self):
                 super().__init__()
                 self.tries, self.fills = 0, 0
@@ -645,7 +645,7 @@ class TestSetup(unittest.TestCase):
         self.assertEqual([c[0] for c in SetupMixin._cells(Page())], ['翠蓝方块', '铸铁方块·二'])
 
     def test_tells_tiers_apart_by_colour(self):
-        """名字都截断成 “Amethyst ...”，底边紫色的是一型、蓝色的是二型。"""
+        """Names are all cut off as "Amethyst ..."; a purple strip means tier I, a blue one tier II."""
         class Page(SetupTask):
             def ocr(self, *_, **__):
                 return [SimpleNamespace(name=name, center=lambda x=x: (x * 2560, .33 * 1440)) for name, x in (
@@ -657,7 +657,7 @@ class TestSetup(unittest.TestCase):
 
     def test_finds_dice_beyond_first_page(self):
         class Bag(SetupTask):
-            """4 列、每屏 4 行，每次滚动 2 行。"""
+            """4 columns, 4 rows per page, 2 rows per scroll."""
             def __init__(self, names, on):
                 super().__init__()
                 self.names, self.on, self.top = names, set(on), 0
@@ -686,7 +686,7 @@ class TestSetup(unittest.TestCase):
         self.assertEqual(sorted(worn), sorted(wanted))
         self.assertEqual(sorted(names[i] for i in bag.on), sorted(wanted))
 
-        class Slippery(Bag):                # 每隔一次滚动就丢一次，不能当成已经到底
+        class Slippery(Bag):                # Every other scroll is lost, which must not be taken for the bottom
             tries = 0
 
             def _scroll_grid(self, direction, amount=4):
@@ -697,7 +697,8 @@ class TestSetup(unittest.TestCase):
         names = [f'方块{i:02}' for i in range(40)]
         self.assertEqual(Slippery(names, [0])._replace(lambda seen: [])[0], names)
 
-        class HalfRow(Bag):                 # 滚到半行时最上面一行被切掉，只认得出三行
+        # The top row is cut off after scrolling by half a row, so only three rows are readable
+        class HalfRow(Bag):
             def _cells(self): return super()._cells()[4 if self.top else 0:]
 
             def scroll(self, x, y, count):
@@ -708,7 +709,7 @@ class TestSetup(unittest.TestCase):
 
         self.assertEqual(HalfRow(names, [0])._replace(lambda seen: [])[0], names)
 
-        class Blurry(Bag):                  # 每页漏认一个，也不能把同一个方块数两遍
+        class Blurry(Bag):                  # Misses one cell on each page, but must never count a die twice
             reads = 0
 
             def _cells(self):
@@ -729,7 +730,7 @@ class TestSetup(unittest.TestCase):
 
             def click(self, x, *_, **__):
                 self.taps += 1
-                if self.taps != 2:          # 第二次点击丢了
+                if self.taps != 2:          # The second click is lost
                     self.on = self.on - {'甲方块' if x < .12 else '乙方块'}
 
         task = Sticky()
@@ -753,7 +754,7 @@ class TestSetup(unittest.TestCase):
         self.assertFalse(SetupTask(**config)._needs_equip(''))
         self.assertTrue(SetupTask(['已解锁新装备'], **config)._needs_equip(''))
         again = SetupTask(['已解锁新装备'], **config)
-        again._returning = True                 # 连打回来的，不为新物品重扫
+        again._returning = True                 # Reopened by the chain, so no new scan for new items
         self.assertFalse(again._needs_equip(''))
         self.assertTrue(SetupTask(**config)._needs_equip('选取方块时若选取了偶数个方块，将受到444点「伤害」。'))
         self.assertTrue(SetupTask()._needs_equip(''))
@@ -772,7 +773,7 @@ class TestSetup(unittest.TestCase):
             self.assertEqual(task.actions.count('开始挑战'), 1)
             manual = SetupTask(['装备调整', '开始挑战'], tab='简单', Difficulty='Manual Start')
             broken = SetupTask(['装备调整'], tab='简单', Difficulty='Easy')
-            other = SetupTask(['开始挑战'], tab='简单', Difficulty='Easy')       # 别的玩法也可能叫「挑战详情」
+            other = SetupTask(['开始挑战'], tab='简单', Difficulty='Easy')       # Other modes may also have a page with this title
             for t in np.arange(200, 210, .4):
                 now.return_value = t
                 manual._prepare()
@@ -780,7 +781,8 @@ class TestSetup(unittest.TestCase):
                 other._prepare()
             self.assertEqual((manual.actions, len(broken.warnings), other.actions), ([], 1, []))
             broken.texts.add('开始挑战')
-            now.return_value = 300              # 交给玩家之后，去调了很久装备再回来，也不能抢着开始
+            # After handing over, returning from a long visit to the loadout must not start the match
+            now.return_value = 300
             broken._prepare()
             now.return_value = 302
             broken._prepare()
@@ -788,7 +790,7 @@ class TestSetup(unittest.TestCase):
 
 
     def test_never_starts_a_duel(self):
-        # 「对决」输了扣旧瓶盖，不提供；设置里出现认不得的值时也只能留给玩家
+        # A lost Duel costs caps, so it is not offered; an unknown value must be left to the player as well
         with mock.patch.object(setup_module.time, 'time') as now:
             for value in ('Duel', '对决', '', None):
                 task = SetupTask(['装备调整', '开始挑战'], tab='对决', Difficulty=value)
@@ -828,11 +830,11 @@ class TestSetup(unittest.TestCase):
                 task._start_match('对决')
                 self.assertEqual((task.wager, task.actions[-1]), (wager, '开始挑战'))
         task = SetupTask(['开始挑战'], tab='对决', **{'Duel Wager': 'Minimum'})
-        task.wager, task.stuck = 30, True       # 押注改不动时宁可不开始
+        task.wager, task.stuck = 30, True       # Rather not start if the wager cannot be changed
         self.assertRaises(SetupError, task._start_match, '对决')
         self.assertNotIn('开始挑战', task.actions)
         task = SetupTask(['开始挑战'], tab='对决')
-        task.wager = None                       # 对手没有旧瓶盖了，不用押
+        task.wager = None                       # The opponent has no caps left, so there is nothing to wager
         task._start_match('对决')
         self.assertEqual(task.actions, ['开始挑战'])
 
@@ -842,7 +844,7 @@ class TestSetup(unittest.TestCase):
         task._needs_equip = lambda effect: seen.append(effect)
         self.visit(task)
         self.assertEqual((seen, task.actions[-1]), (['困难的效果'], '开始挑战'))
-        self.assertEqual(SetupTask(['挑战详情'])._read_effect(), '')      # 有的对手没有特殊效果
+        self.assertEqual(SetupTask(['挑战详情'])._read_effect(), '')      # Some opponents have no special effect
 
     def test_starts_the_chosen_difficulty(self):
         with mock.patch.object(setup_module.time, 'time') as now:
@@ -877,22 +879,22 @@ class TestChain(unittest.TestCase):
         while task.config['Manfred Emblem Chain']:
             self.assertTrue(task._chain_check_opponent('曼弗雷德'))
             used.append(task._wanted_emblem())
-            task._chain_result(True, '排位')
+            task._chain_result(True, 'ranked')
         self.assertEqual(tuple(used), CHAIN)
         self.assertEqual((task.config['_chain_done'], task._chain_until), ([], 0))
 
     def test_repeats_emblem_after_loss_and_gives_up(self):
         task = ChainTask(_chain_done=['深岩徽记'])
         task._chain_check_opponent('曼弗雷德')
-        results = [task._chain_result(False, '排位') for _ in range(MAX_LOSSES)]
+        results = [task._chain_result(False, 'ranked') for _ in range(MAX_LOSSES)]
         self.assertEqual(results, [True] * (MAX_LOSSES - 1) + [False])
         self.assertEqual((task._wanted_emblem(), len(task.warnings)), ('灵药徽记', 1))
 
     def test_only_affects_the_boss(self):
         task = ChainTask(Emblem='Emblem of Bedrock', _chain_done=['深岩徽记'])
-        self.assertTrue(task._chain_check_opponent('贝拉克'))        # 玩家自己打开的，照常打
+        self.assertTrue(task._chain_check_opponent('贝拉克'))        # Opened by the player, so played as usual
         self.assertEqual(task._wanted_emblem(), '深岩徽记')
-        self.assertFalse(task._chain_result(True, '排位'))
+        self.assertFalse(task._chain_result(True, 'ranked'))
         task.config['Manfred Emblem Chain'] = False
         task._chain_check_opponent('曼弗雷德')
         self.assertEqual(task._wanted_emblem(), '深岩徽记')
@@ -902,7 +904,7 @@ class TestChain(unittest.TestCase):
         self.assertFalse(task._chain_check_opponent(''))
         self.assertEqual((task._facing_boss, len(task.warnings), task.keys), (False, 1, []))
         task.config['Manfred Emblem Chain'] = False
-        self.assertTrue(task._chain_check_opponent(''))         # 没开连打时不受影响
+        self.assertTrue(task._chain_check_opponent(''))         # Nothing changes while the chain is off
 
     def test_only_counts_matches_it_started(self):
         task = ChainTask()
@@ -913,16 +915,16 @@ class TestChain(unittest.TestCase):
     def test_stops_at_once_when_turned_off(self):
         task = ChainTask()
         task._chain_check_opponent('曼弗雷德')
-        task._chain_result(True, '排位')
+        task._chain_result(True, 'ranked')
         task.config['Manfred Emblem Chain'] = False
         self.assertFalse(task._chain_return())
         self.assertEqual((task.keys, task._chain_until), ([], 0))
 
     def test_reopens_and_backs_out_of_wrong_opponent(self):
         task = ChainTask()
-        self.assertFalse(task._chain_return())                      # 平时在大世界不会乱走
+        self.assertFalse(task._chain_return())                      # Does nothing in the world normally
         task._chain_check_opponent('曼弗雷德')
-        task._chain_result(True, '排位')
+        task._chain_result(True, 'ranked')
         task._chain_return()
         task.texts = {'再次挑战'}
         task._chain_return()
@@ -933,11 +935,11 @@ class TestChain(unittest.TestCase):
     def test_hard_then_duel(self):
         task = ChainTask(**{ROW: True, 'Manfred Emblem Chain': False})
         self.assertTrue(task._chain_check_opponent('"Crafty" Sevigny'))
-        self.assertTrue(task._chain_result(False, '困难'))            # 输了点再次挑战
+        self.assertTrue(task._chain_result(False, '困难'))            # Lost, so click Challenge Again
         self.assertFalse(task._chain_result(True, '困难'))
-        for prompt in ('Challenge again', 'Start'):                   # 不同对手的按键提示不一样
+        for prompt in ('Challenge again', 'Start'):                   # The prompt differs between opponents
             task.texts = {prompt}
-            self.assertTrue(task._chain_return())                     # 回去找同一个人
+            self.assertTrue(task._chain_return())                     # Reopen the same opponent
         self.assertEqual(task.keys, ['f', 'f'])
         self.assertTrue(task._chain_check_opponent('Crafty Sevigny'))
         self.assertTrue(task._returning)
@@ -991,7 +993,7 @@ class TestChain(unittest.TestCase):
     def test_waits_in_place_and_never_walks(self):
         task = ChainTask()
         task._chain_check_opponent('曼弗雷德')
-        task._chain_result(True, '排位')
+        task._chain_result(True, 'ranked')
         start = task._chain_until - 119
         with mock.patch.object(chain_module.time, 'time') as now:
             for second in range(40):
@@ -1003,7 +1005,7 @@ class TestChain(unittest.TestCase):
 
 class MatchTask(task_module.SquareUpTask):
     height = 1440
-    frame = None        # 真实任务从截图读取，这里由测试提供
+    frame = None        # The real task reads these from the screen; here the test provides them
 
     def __init__(self, texts=(), dice='', score=0, world=False, frozen=False):
         super().__init__(mock.MagicMock(), None)
@@ -1074,7 +1076,7 @@ class TestTrigger(unittest.TestCase):
             self.assertEqual(task.clicks[-1], button)
 
     def test_waits_for_score_animation(self):
-        # 分数还停在 0 或正在滚动时不能当真，否则 700 分会被误判为该重投
+        # A score still at 0 or counting up must not be trusted, or 700 points would be rolled again
         for shown in ([], [0, 0, 0, 310, 640, 750, 750], [None] * 9):
             task = MatchTask(['选择需要计分的方块'], '115556')
             task.lagging = shown
@@ -1089,7 +1091,7 @@ class TestTrigger(unittest.TestCase):
 
     def test_turns_tutorial_pages(self):
         task = MatchTask(['切换至最后一页后可关闭界面'])
-        self.assertFalse(task.run())                # 不在对局中，是别的玩法的教程
+        self.assertFalse(task.run())                # Not in a match, so it belongs to another mode
         task._active_until = task_module.time.time() + 60
         self.assertTrue(task.run())
         self.assertEqual(task.clicks, [(.758, .806)])
@@ -1107,7 +1109,7 @@ class TestTrigger(unittest.TestCase):
                              'Increase the base points of Single Squares by 100% and reduce that of all other Scoring Hands by 50%.'):
             rules = task._rules()
             points = [score(dice, rules) for dice in ((1,), (5,), (2, 2, 2), (1, 1, 1), (1, 2, 3, 4, 5))]
-            self.assertEqual(points, [200, 100, 100, 600, 250])     # 三个 1 拆成单方块反而更高
+            self.assertEqual(points, [200, 100, 100, 600, 250])     # Three 1s score more as single dice here
 
     def test_reads_rules_from_effect_text(self):
         task = MatchTask()
@@ -1126,7 +1128,7 @@ class TestTrigger(unittest.TestCase):
         self.assertEqual(task.clicks, ['确认'])
 
     def test_unknown_hand_does_not_pause_the_executor(self):
-        # BaseTask 用 _paused 表示任务已暂停，占用它会让任务永远停住
+        # BaseTask uses _paused for a paused task; reusing the name would stop the task forever
         task = MatchTask(['选择需要计分的方块'], '223346')
         task.run()
         self.assertFalse(task._paused)
@@ -1156,18 +1158,19 @@ class TestTrigger(unittest.TestCase):
     def test_gambles_only_when_about_to_lose(self):
         task = MatchTask()
         for turn, own in enumerate((6500, 5900, 5200, 5200, 4500), 1):
-            for _ in range(2):              # 一回合里要选好几次，只记一次
+            for _ in range(2):              # Several choices per turn, but recorded once
                 task._turn, task._own = turn, own
                 task._track_hits()
         self.assertEqual(task._hits, [600, 700, 0, 700])
         busted = MatchTask()
-        for busted._turn, busted._own in ((1, 6500), (4, 3200)):        # 第 2、3 回合空掷了，3300 是三回合的总和
+        # Turns 2 and 3 were busts, so 3300 is the damage of three turns
+        for busted._turn, busted._own in ((1, 6500), (4, 3200)):
             busted._track_hits()
         self.assertEqual(busted._hits, [1100] * 3)
         for own, enemy, expected in ((4500, 1000, False), (600, 1000, True), (600, 5000, False), (700, 1000, False), (None, 1000, False)):
             task._own, task._enemy = own, enemy
             self.assertEqual(task._rules().all_in, expected, (own, enemy))
-        task._own, task._enemy, task._hits = 100, 1000, [600]       # 只挨过一次还看不出来
+        task._own, task._enemy, task._hits = 100, 1000, [600]       # One hit is not enough to judge
         self.assertFalse(task._rules().all_in)
 
     def test_switches_slow_speed_to_fast(self):
@@ -1179,7 +1182,7 @@ class TestTrigger(unittest.TestCase):
         self.assertEqual(len(task.clicks), 2)
         self.assertNotIn('2.0X', task.clicks)
 
-        stubborn = MatchTask(['投掷', '查看方块', '1.0X'])         # 点了没反应也不会一直点
+        stubborn = MatchTask(['投掷', '查看方块', '1.0X'])         # Stops clicking even if nothing happens
         for _ in range(3):
             stubborn.run()
         self.assertEqual((stubborn.clicks.count('1.0X'), len(stubborn.clicks)), (2, 3))
@@ -1197,7 +1200,7 @@ class TestTrigger(unittest.TestCase):
         self.assertEqual((task._rules().one, task._rules().combo), (100, 0))
 
     def test_probes_hands_allowed_by_emblem(self):
-        task = MatchTask(['选择需要计分的方块'], '223346')          # 灵药点数是 4：只有 4 能选
+        task = MatchTask(['选择需要计分的方块'], '223346')          # The Elixir Number is 4, so only the 4 can be kept
         task.allowed = (4,)
         self.assertTrue(task.run())
         self.assertEqual((task.selected, task.clicks[-1]), ({4}, task_module.REROLL))
@@ -1221,7 +1224,7 @@ class TestTrigger(unittest.TestCase):
         task.config['Emblem'] = 'Emblem of Flare'
         task.run()
         self.assertEqual((task._blazing, task._rules().roll_gain), (True, 84))
-        self.assertEqual(task.clicks[-1], task_module.REROLL)        # 平时 700 分会收手，这时该继续
+        self.assertEqual(task.clicks[-1], task_module.REROLL)        # Normally banks at 700, but must go on here
 
     def test_rematch_starts_clean(self):
         task = MatchTask(['挑战详情'])
@@ -1233,7 +1236,7 @@ class TestTrigger(unittest.TestCase):
     def test_counts_a_turn_once(self):
         task = MatchTask(['投掷', '查看方块'], '115556')
         task.run()
-        task.run()                                  # 第一下没点上
+        task.run()                                  # The first click is lost
         task.texts = {'选择需要计分的方块'}
         task.run()
         self.assertEqual(task._turn, 1)
@@ -1241,7 +1244,7 @@ class TestTrigger(unittest.TestCase):
     def test_counts_turns_that_bust_at_once(self):
         with mock.patch.object(task_module.time, 'time') as now:
             task = MatchTask(['投掷', '查看方块'])
-            for turn in range(1, 5):                # 首掷就空掷：不会进入选方块，直接轮到对手
+            for turn in range(1, 5):                # Busts on the first roll: no choice is offered and the opponent is next
                 now.return_value = 1000 + 20 * turn
                 task.run()
                 self.assertEqual(task._turn, turn)
@@ -1257,14 +1260,14 @@ class TestTrigger(unittest.TestCase):
         return task
 
     def test_chain_retries_but_never_replays_paid_duels(self):
-        for started in ('简单', '排位'):             # 页面没动就是没点上，接着点
+        for started in ('简单', 'ranked'):             # The page did not change, so the click was lost and is repeated
             self.assertEqual(self.lose_to_boss(started).clicks, ['再次挑战'] * 5)
-        task = self.lose_to_boss('')                 # 玩家自己开始的，可能是要付瓶盖的「对决」
+        task = self.lose_to_boss('')                 # Started by the player, so it may be a Duel that costs caps
         self.assertEqual((task.clicks, len(task.warnings)), ([], 1))
-        self.assertEqual(self.lose_to_boss('简单')._chain_losses, 1)      # 同一个结算页只记一次
+        self.assertEqual(self.lose_to_boss('简单')._chain_losses, 1)      # The same results screen is counted once
 
     def test_win_goes_to_the_next_page(self):
-        task = self.lose_to_boss('排位', ('得分统计', '下一步', '再次挑战'))
+        task = self.lose_to_boss('ranked', ('得分统计', '下一步', '再次挑战'))
         self.assertEqual(set(task.clicks), {'下一步'})
         self.assertEqual(len(task.config['_chain_done']), 1)
 
@@ -1272,10 +1275,11 @@ class TestTrigger(unittest.TestCase):
         task = MatchTask(['挑战详情'])
         task._prepared, task._auto_started = True, '简单'
         task.run()
-        self.assertEqual((task._prepared, task._auto_started), (True, ''))      # 玩家去调装备，还是同一次
+        # The player adjusts the loadout; still the same visit
+        self.assertEqual((task._prepared, task._auto_started), (True, ''))
         task._in_match = True
         task.run()
-        self.assertFalse(task._prepared)                                        # 打完一局又回来了
+        self.assertFalse(task._prepared)                                        # Back after a match
 
     def test_undoes_wrong_selection(self):
         task = MatchTask(['选择需要计分的方块'], '115556')
@@ -1306,7 +1310,7 @@ class TestTrigger(unittest.TestCase):
 
 class TestTranslations(unittest.TestCase):
     def texts(self):
-        """设置界面上的文字，加上代码里所有 self.tr('...')。"""
+        """Texts in the settings, plus every self.tr('...') in the code."""
         task = MatchTask()
         found = {task.name, task.description, *task.config_description, *task.config_description.values(),
                  *(key for key in task.default_config if not key.startswith('_'))}

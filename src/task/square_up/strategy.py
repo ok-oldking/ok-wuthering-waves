@@ -1,7 +1,7 @@
-"""方块对决·命运博弈：计分与出牌策略（纯计算，不依赖 ok-ww）。
+"""Square Up: Game of Fate. Scoring and decisions; pure calculation without ok-ww.
 
-规则：掷 6 个方块，每次至少保留一组能得分的，剩下的可以继续掷；
-掷出的方块完全不能得分则爆掉，本回合分数清零；6 个全部保留（连击）后可重新掷 6 个。
+Rules: roll six dice and keep at least one scoring hand each time; the rest can be rolled again. A roll without any
+scoring hand is a bust and clears the points of the turn. Keeping all six is a Combo: all six can be rolled again.
 """
 from collections import Counter
 from dataclasses import dataclass, replace
@@ -13,7 +13,7 @@ import numpy as np
 
 FACES = range(1, 7)
 STEP = 25
-COMBO_TURN = 1200        # 触发连击的回合大约能打多少分
+COMBO_TURN = 1200        # Rough score of a turn with a Combo
 STRAIGHTS = (
     ((1, 1, 1, 1, 1, 1), 1500),
     ((0, 1, 1, 1, 1, 1), 750),
@@ -23,36 +23,36 @@ STRAIGHTS = (
 
 @dataclass(frozen=True)
 class Rules:
-    """徽记、收藏品和对手环境对规则的影响，默认是基础规则。"""
-    one: int = 100                 # 单独的 1
-    five: int = 50                 # 单独的 5
-    big: float = 1.0               # 4 个及以上方块组成的组合的倍率
-    groups: bool = True            # 同点、三对是否得分
-    pairs: tuple = ()              # 一对 1～6 的分数，空表示对子不得分
-    pairs_bonus: float = 1.        # 一次选两对及以上时的倍率
-    only_pairs: int = 0            # 选的全是对子时的额外得分
+    """Effects of emblems, curios and opponents on the rules. The defaults are the basic rules."""
+    one: int = 100                 # A single 1
+    five: int = 50                 # A single 5
+    big: float = 1.0               # Factor for hands of four or more dice
+    groups: bool = True            # Whether three or more of a kind and three pairs score
+    pairs: tuple = ()              # Points for a pair of 1 to 6; empty if pairs do not score
+    pairs_bonus: float = 1.        # Factor for keeping two or more pairs at once
+    only_pairs: int = 0            # Extra points if only pairs are kept
     straights: tuple = STRAIGHTS
-    free: int = 0                  # 灵药点数：可以单独选取，但不得分
-    free_damage: int = 0           # 每选取一个灵药点数直接造成的伤害
-    scale: float = 1.              # 所有组合得分的倍率
-    roll_gain: int = 0             # 每掷一个方块平均直接得到的分数（炽炎状态）
-    roll_worth: int = 0            # 每次成功投掷的额外价值，如积攒能量，不计入分数
-    combo: int = 0                 # 每次连击的额外得分
-    min_keep: int = 1              # 每次至少保留的个数，做不到就算爆掉
+    free: int = 0                  # Elixir Number: can be kept alone, but scores nothing
+    free_damage: int = 0           # Damage dealt directly by each Elixir Number kept
+    scale: float = 1.              # Factor for all hands
+    roll_gain: int = 0             # Average points gained by rolling each die (Blazing State)
+    roll_worth: int = 0            # Extra value of each successful roll, such as energy; not part of the score
+    combo: int = 0                 # Extra points for each Combo
+    min_keep: int = 1              # Fewest dice to keep each time; a bust if impossible
     max_keep: int = 8
-    size: int = 6                  # 每次重新投掷全部方块时的个数
-    keep_cost: tuple = (0,) * 9    # 保留 n 个时的代价（按自己损失的血量折算）
-    group_cost: int = 0            # 选取同点、三对时自己损失的血量
-    one_cost: int = 0              # 每掷出一个 1 时自己损失的血量
-    bust_cost: int = 0             # 空掷时自己额外损失的血量
-    end_floor: int = 0             # 结算时低于这个分数则清零
-    end_bonus: tuple = (0, 0)      # 结算时低于 [0] 分则加 [1] 分
-    reroll_tax: float = 0.         # 每次重投平均损失已有分数的比例
-    kill_bonus: int = 0            # 打死对手能少挨一回合，折算成的分数
-    no_combo_keep: float = 1.      # 本回合没连击过时，结算只能拿到的比例
-    combo_to_kill: bool = False    # 本回合触发过连击才能打死对手
-    all_in: bool = False           # 本回合打不死对手就输了
-    faces: tuple = (1, 2, 3, 4, 5, 6)  # 每个面实际算作几点
+    size: int = 6                  # Number of dice when all are rolled again
+    keep_cost: tuple = (0,) * 9    # Cost of keeping n dice, as our own HP lost
+    group_cost: int = 0            # Our HP lost by keeping three or more of a kind or three pairs
+    one_cost: int = 0              # Our HP lost for each 1 rolled
+    bust_cost: int = 0             # Our extra HP lost by a bust
+    end_floor: int = 0             # Banking fewer points than this gives nothing
+    end_bonus: tuple = (0, 0)      # Banking fewer than [0] points adds [1] points
+    reroll_tax: float = 0.         # Average share of the points lost by each reroll
+    kill_bonus: int = 0            # Defeating the opponent saves us a hit, expressed as points
+    no_combo_keep: float = 1.      # Share of the points that can be banked without a Combo this turn
+    combo_to_kill: bool = False    # The opponent can only be defeated in a turn with a Combo
+    all_in: bool = False           # The match is lost unless the opponent is defeated this turn
+    faces: tuple = (1, 2, 3, 4, 5, 6)  # What each face counts as
 
 
 BASE = Rules()
@@ -65,7 +65,7 @@ def _counts(dice):
 
 @lru_cache(maxsize=None)
 def score_counts(counts, rules=BASE):
-    """这些方块全部保留时的最高分；只要有一个不能参与得分就返回 None。"""
+    """Best score when all these dice are kept, or None if any of them cannot be part of a hand."""
     if not any(counts):
         return 0
     best = None
@@ -107,7 +107,7 @@ def score(dice, rules=BASE):
 
 @lru_cache(maxsize=None)
 def best_keeps(roll, rules=BASE):
-    """排好序的一次投掷 -> ((保留个数, 分数, 保留的点数, 代价), ...)，每种个数和代价只留最高分。"""
+    """A sorted roll -> ((number kept, points, dice kept, cost), ...), with only the best score for each number and cost."""
     best = {}
     for bits in range(1, 1 << len(roll)):
         kept = tuple(d for i, d in enumerate(roll) if bits >> i & 1)
@@ -127,7 +127,8 @@ def best_keeps(roll, rules=BASE):
 
 @lru_cache(maxsize=None)
 def _outcomes(n, rules=BASE):
-    """n 个方块的所有结果，按 (个数, 分数) 选项合并：((选项, 概率), ...)，选项为 (个数, 分数, 代价)。"""
+    """All results of rolling n dice, merged by options: ((options, probability), ...), each option being (number kept,
+    points, cost)."""
     merged = Counter()
     for roll in combinations_with_replacement(FACES, n):
         ways = factorial(n)
@@ -143,23 +144,23 @@ def bust_rate(n, rules=BASE):
 
 
 class Policy:
-    """最大化本回合的期望有效伤害；target 为对手剩余血量，超出部分不计。"""
+    """Maximises the expected useful damage of this turn. target is the opponent's remaining HP; anything above it is wasted."""
 
     def __init__(self, target=None, cap=30000, rules=BASE):
         self.target, self.rules = target, rules
         size = rules.size
-        # 连击前后规则不同的对手：连击之后按普通规则打
+        # For rules that change with a Combo: use the normal rules after it
         needs_combo = target and (rules.combo_to_kill or rules.no_combo_keep < 1)
         self.after = Policy(target, cap, replace(rules, combo_to_kill=False, no_combo_keep=1.)) if needs_combo else None
         limit = cap if target is None else min(cap, max(target, rules.end_floor, rules.end_bonus[0]))
         self.top = -(-limit // STEP)
-        # reroll[n][a]：已有 a*STEP 分、还剩 n 个方块时继续掷的期望；末尾一格代表“已超过上限”
+        # reroll[n][a]: expected value of rolling n dice with a*STEP points; the last column means "above the limit"
         self.reroll = np.zeros((size + 1, self.top + 1))
         tables = [self._table(n) for n in range(1, size + 1)]
         stop = np.array([self.bank(a * STEP) for a in range(self.top + 1)], float)
         best = np.tile(stop, (size + 1, 1))
         lethal = np.array([self.lethal(a * STEP) for a in range(self.top + 1)])
-        # 全部保留后：可以直接结算，也可以重投，这时才算触发连击、得到连击加分
+        # After keeping all dice, either bank or roll again; only rolling again triggers the Combo and its bonus
         combo_reroll, combo_steps = (self.after or self).reroll[size], round(rules.combo / STEP)
         risk = [0.] + [bust_rate(n, rules) * rules.bust_cost + rules.one_cost * n / 6
                        - rules.roll_worth * (1 - bust_rate(n, rules)) for n in range(1, size + 1)]
@@ -176,7 +177,8 @@ class Policy:
                 value = np.where(left > 0, value - cost, -np.inf)
                 self.reroll[n, a] = float(prob @ value.max(axis=1)) - risk[n] - rules.reroll_tax * a * STEP
                 if a == self.top and not lethal[a]:
-                    # 分数够了但还打不死（要先连击）：会转移到自己这一格、方块更少，所以要立刻更新
+                    # Enough points but no kill yet (a Combo is needed): leads back to this column with fewer dice, so update
+                    # it right away
                     best[n, a] = max(stop[a], self.reroll[n, a])
             if a < self.top:
                 best[:, a] = np.maximum(stop[a], self.reroll[:, a])
@@ -199,11 +201,11 @@ class Policy:
         if 0 < points < self.rules.end_bonus[0]:
             points += self.rules.end_bonus[1]
         if self.rules.combo_to_kill and self.after:
-            # 一个连击回合通常能打一千多，血量压到那以下之后，没连击的伤害就没有意义了
+            # A Combo turn usually scores over a thousand; once the HP is below that, damage without a Combo is pointless
             return min(points, max(0, self.target - COMBO_TURN)) + points / 1000
         points *= self.rules.no_combo_keep
         if self.rules.all_in and self.target and points < self.target:
-            return points / 1000            # 只在必然打不死时用来分高低
+            return points / 1000            # Only used to rank choices that cannot win
         if self.target is None or points < self.target:
             return points
         return self.target + self.rules.kill_bonus
@@ -215,15 +217,16 @@ class Policy:
         return float(self.reroll[n][a]) if a < self.top else 0.0
 
     def after_keeping(self, kept, total):
-        """保留 kept 个、一共 total 个之后该用的策略：全部保留再重投就触发了连击。"""
+        """The policy to use after keeping kept of total dice; keeping all and rolling again triggers a Combo."""
         return self.after if self.after and kept == total else self
 
     def lethal(self, points):
-        """现在结算就能打死对手。"""
+        """Whether banking now defeats the opponent."""
         return bool(self.target) and self.bank(points) >= self.target
 
     def should_reroll(self, kept, total, points):
-        """保留 kept 个（共 total 个）、得到 points 分之后，是否继续掷。能打死就不再冒险。"""
+        """Whether to roll again after keeping kept of total dice with this many points. Takes no more risks once the kill
+        is certain."""
         return not self.lethal(points) and self._next_roll(kept, total, points) > self.bank(points) + 1
 
     def _next_roll(self, kept, total, points):
@@ -232,7 +235,7 @@ class Policy:
         return self.reroll_value(points, total - kept)
 
     def choose(self, dice, points=0):
-        """返回 (保留的方块下标, 是否继续掷, 保留后的分数)；爆掉时返回 None。"""
+        """Returns (indexes to keep, whether to roll again, points afterwards), or None on a bust."""
         options = best_keeps(tuple(sorted(dice)), self.rules)
         if not options:
             return None
@@ -242,7 +245,7 @@ class Policy:
             value = self.bank(total)
             if not self.lethal(total):
                 value = max(value, self._next_roll(option[0], len(dice), total))
-            return round(value - option[3]), option[1]      # 价值相同时选分数高的，免得白白多掷
+            return round(value - option[3]), option[1]      # Prefer more points for the same value, to avoid needless rolls
 
         k, pts, kept, _ = max(options, key=key)
         total = points + pts
