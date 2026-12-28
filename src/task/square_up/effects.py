@@ -1,6 +1,7 @@
 """Parse special effects, in Simplified Chinese or English, into strategy parameters: the fields of Rules, plus
 turn_limit (turns before losing), hit_cap (largest hit as a share of the opponent's max HP) and single_boost
-(score factors for single dice and for other hands). Unknown sentences are ignored."""
+(score factors for single dice and for other hands) and lose_below (share of our max HP that loses the match).
+Unknown sentences are ignored."""
 import re
 
 _NUMBERS = {'一': 1, '两': 2, '二': 2, '三': 3, '四': 4, '五': 5}
@@ -60,6 +61,8 @@ def _parse_english(text):
         rules['turn_limit'] = turns
     if m := re.search(r'singlesquares?by(\d+)%.{0,60}?(?:reduce|decrease|lower).{0,60}?by(\d+)%', text):
         rules['single_boost'] = 1 + int(m.group(1)) / 100, 1 - int(m.group(2)) / 100
+    if (percent := number(r'yourhp(?:falls|drops|is)?(?:below|lowerthan|lessthan)(\d+)%.{0,20}?lose')) is not None:
+        rules['lose_below'] = percent / 100
     if m := re.search(r'every([1-6])rolledbecomesa([1-6])', text):
         a, b = int(m.group(1)), int(m.group(2))
         rules['faces'] = tuple(b if f == a else f for f in range(1, 7))
@@ -104,6 +107,8 @@ def _parse_chinese(text):
         rules['hit_cap'] = int(m.group(1)) / 100
     if m := re.search(r'方块.{0,6}?基础分数提高(\d+)%，?其他分数组合.{0,10}?降低(\d+)%', text):
         rules['single_boost'] = 1 + int(m.group(1)) / 100, 1 - int(m.group(2)) / 100
+    if m := re.search(r'我方生命值低于(\d+)%时，?.{0,6}?失败', text):
+        rules['lose_below'] = int(m.group(1)) / 100
     if m := re.search(r'(\d+)个?回合后.{0,6}?我方失败', text):
         rules['turn_limit'] = int(m.group(1))
     if m := re.search(r'([1-6])点.{0,12}?(?:变为|变成|视为|转化为)([1-6])点', text):

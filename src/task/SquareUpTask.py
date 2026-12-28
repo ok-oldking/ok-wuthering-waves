@@ -70,7 +70,7 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
         self._turn_score, self._enemy, self._skipped_hand = 0, None, None
         self._effect = ''           # Original text of the opponent's special effect
         self._turn = 0              # Number of our current turn
-        self._own = None            # Our remaining HP
+        self._own, self._own_max = None, 0      # Our remaining HP, and the highest seen
         self._hits, self._hit_seen = [], None      # Damage taken in each opponent turn; (turn, HP) when last recorded
         self._combo = False         # Whether a Combo was triggered this turn
         self._blazing = False       # Emblem of Flare: whether Blazing State is active
@@ -219,11 +219,12 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
             single, other = boost           # Scale every hand like the other hands, then raise the single dice to make up for it
             rules['scale'] = rules.get('scale', 1) * other
             rules['one'], rules['five'] = (rules.get(name, base) * single / other for name, base in (('one', 100), ('five', 50)))
-        if self._own:                       # If the cost would defeat us, take fewer points instead
+        rules.pop('lose_below', None)
+        if own := self._own_left():         # If the cost would defeat us, take fewer points instead
             for name in ('bust_cost', 'group_cost', 'one_cost'):
-                if rules.get(name, 0) >= self._own:
+                if rules.get(name, 0) >= own:
                     rules[name] = DEADLY
-            rules['keep_cost'] = tuple(DEADLY if c >= self._own else c for c in rules.get('keep_cost', (0,) * 9))
+            rules['keep_cost'] = tuple(DEADLY if c >= own else c for c in rules.get('keep_cost', (0,) * 9))
         return Rules(**rules, all_in=bool(limit) and self._turn >= limit or self._in_danger())
 
     def _track_hits(self):
@@ -237,11 +238,17 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
             self._hits += [max(0, own - self._own) / passed] * passed
         self._hit_seen = self._turn, self._own
 
+    def _own_left(self):
+        """HP we can still lose; some opponents win as soon as ours falls below a share of the maximum."""
+        if not self._own:
+            return 0
+        return max(1, self._own - self._own_max * parse_effect(self._effect).get('lose_below', 0))
+
     def _in_danger(self):
         """One more hit would probably lose the match and the opponent is weak too: try to finish it now, as small gains
         are useless."""
-        return bool(self._own and self._enemy and self._enemy <= GAMBLE and len(self._hits) >= 2
-                    and self._own <= statistics.median(self._hits))
+        return bool(self._own_left() and self._enemy and self._enemy <= GAMBLE and len(self._hits) >= 2
+                    and self._own_left() <= statistics.median(self._hits))
 
     def _policy(self, target):
         rules, cap = self._rules(), parse_effect(self._effect).get('hit_cap')
@@ -314,7 +321,7 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
         before = self._turn_score if shown is None else shown
         self._enemy = self._number(ENEMY_HP) or self._enemy
         self._own = self._number(OWN_HP)
-        self._enemy_max = max(self._enemy_max, self._enemy or 0)
+        self._enemy_max, self._own_max = max(self._enemy_max, self._enemy or 0), max(self._own_max, self._own or 0)
         self._track_hits()
         self._elixir = read_elixir(self.frame)
         if self._wanted_emblem() == '热焰徽记' and self._has(ENERGY, '^7.?7$'):

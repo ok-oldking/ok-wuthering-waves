@@ -201,6 +201,7 @@ class TestEffects(unittest.TestCase):
                 ('选取方块时若正好选取1枚方块，将受到300点「伤害」。该效果对双方均生效。',
                  {'keep_cost': (0, 300, 0, 0, 0, 0, 0, 0, 0)}),
                 ('对局开始4个回合后，我方失败。', {'turn_limit': 4}),
+                ('我方「生命值」低于20%时，本局挑战失败。', {'lose_below': .2}),
                 ('若对手在对局开始后的3个回合内被击败，则会重新复活，并恢复当前阶段50%的「生命值」。', {}),
                 ('手单次受到的「伤害」大于阶段内总「生命值」的25%时，只会受到相当于总「生命值」25%的伤害', {'hit_cap': .25}),
                 ('生命阶段一：选取「同点」、「三对」和「对子」时，自身受到100点「伤害」。生命阶段二：包含偶数点的分数组合「基础分数」提高10%。',
@@ -251,6 +252,7 @@ class TestEffects(unittest.TestCase):
                  {'group_cost': 100}),
                 ('Increase the base points of Single Squares by 100% and reduce that of all other Scoring Hands by 50%. '
                  'Applies to both sides.', {'single_boost': (2, .5)}),
+                ('If your HP falls below 20%, you lose the match.', {'lose_below': .2}),
                 ('On odd-numbered turns, going Busted causes you to take 500 damage.', {'bust_cost': 500}),
                 ('Before you trigger a Combo in this turn, your opponent cannot be defeated and their HP cannot be reduced '
                  'to below 1 by damage.', {'combo_to_kill': True}),
@@ -1170,6 +1172,11 @@ class TestTrigger(unittest.TestCase):
         for own, enemy, expected in ((4500, 1000, False), (600, 1000, True), (600, 5000, False), (700, 1000, False), (None, 1000, False)):
             task._own, task._enemy = own, enemy
             self.assertEqual(task._rules().all_in, expected, (own, enemy))
+        task._own, task._own_max, task._enemy = 1800, 6500, 1000
+        self.assertFalse(task._rules().all_in)
+        task._effect = 'If your HP falls below 20%, you lose the match.'
+        self.assertTrue(task._rules().all_in)          # Only 500 HP left before losing
+        task._effect = ''
         task._own, task._enemy, task._hits = 100, 1000, [600]       # One hit is not enough to judge
         self.assertFalse(task._rules().all_in)
 
