@@ -2382,3 +2382,9 @@ msgstr "領取版本獎勵"
 
 msgid "Check event gifts and collect all mail attachments at the start of each run."
 msgstr "每次開始日常任務時，檢查並領取簽到等活動贈禮和全部郵件附件。"
+
+msgid "Cloud Error Restarts"
+msgstr "雲遊戲出錯重啟次數"
+
+msgid "Cloud game only: how many times the browser may restart after a freeze, a disconnect or a screen that keeps timing out, before the task stops. 0 keeps the old behaviour (no restart). Entering the cloud game again can queue or use play time, so this is off by default."
+msgstr "僅雲遊戲：畫面卡死、斷線或持續辨識逾時後，瀏覽器最多重啟幾次，超過就停止任務。0 保持原行為（不重啟）。重新進入雲遊戲可能需要排隊或消耗時長，所以預設關閉。"

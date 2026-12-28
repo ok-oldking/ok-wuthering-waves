@@ -18,7 +18,37 @@ DIRECT_WORLD = object()
 
 
 class RealmRestartError(WaitFailedException):
-    """An unverified restart must bypass generic dialog and teleport recovery."""
+    """An unverified restart must bypass generic dialog and teleport recovery.
+
+    它继承 ``WaitFailedException``（那类异常默认允许重开浏览器恢复），但它表示
+    "重新挑战到底有没有进去没确认"：角色可能已经在本里、也可能刚复活。重开浏览器会
+    把这个上下文一起丢掉，下一轮从传送重新开始，等于把"未确认"当成"没进本"重来，
+    更容易刷到一半就断。所以显式标记为不可重启，交给上层停止等人工看一眼。
+    """
+
+    no_cloud_restart = True
+
+
+def _cloud_auto_restart_enabled(task) -> bool:
+    """云鸣潮 + 传送进本 + 用户把「Cloud Error Restarts」调大于 0 时才自动重启浏览器续刷。
+
+    传送关掉（自己走进副本）时，重启浏览器会退回大世界还得手动跑图进本，不如沿用
+    原来的「领奖/月卡/断线」轻量重试；本地客户端也不做重启；次数默认 0（关闭），
+    因为重开浏览器要重新排队进云游戏。任务子类或测试替身没有这些能力时按不启用处理。
+    """
+    try:
+        # DailyTask can call this task inline. Never restart its browser.
+        if getattr(getattr(task, 'executor', None), 'current_task', task) is not task:
+            return False
+        teleport = getattr(task, 'teleport_to_boss_enabled', None)
+        is_browser = getattr(task, 'is_browser', None)
+        if not (teleport and teleport() and is_browser and is_browser()):
+            return False
+        from src.cloud_restart import restart_limit
+        return restart_limit(task) > 0
+    except Exception as error:  # 设备尚未就绪时取不到，按不启用处理
+        logger.debug(f'farm 4c cloud restart check failed: {error}')
+        return False
 
 
 class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
@@ -43,6 +73,7 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
             'Which Weekly Boss to Teleport': 1,
             'Which Boss Challenge to Teleport': 1,
             'Which Special Nightmare to Teleport': 1,
+            'Cloud Error Restarts': '0',
         })
         self.config_description.update({
             'Boss': 'Select boss profile (includes Combat Wait Time)',
@@ -54,6 +85,10 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
             'Which Weekly Boss to Teleport': 'From Top to Bottom, Starting with 1',
             'Which Boss Challenge to Teleport': 'From Top to Bottom, Starting with 1',
             'Which Special Nightmare to Teleport': 'From Top to Bottom, Starting with 1',
+            'Cloud Error Restarts': 'Cloud game only: how many times the browser may restart after a freeze, '
+                                    'a disconnect or a screen that keeps timing out, before the task stops. '
+                                    '0 keeps the old behaviour (no restart). Entering the cloud game again can '
+                                    'queue or use play time, so this is off by default.',
         })
         self.find_echo_method = ['Yolo', 'Run in Circle', 'Walk']
         self.config_type['Teleport to Boss'] = {'type': "drop_down",
@@ -68,6 +103,7 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
                                                 }}
         self.config_type['Boss Level'] = {'type': "drop_down", 'options': ['50', '60', '70', '80', '90'], }
         self.config_type['Echo Pickup Method'] = {'type': "drop_down", 'options': self.find_echo_method}
+        self.config_type['Cloud Error Restarts'] = {'type': "drop_down", 'options': ['0', '1', '3', '5']}
         self.boss_list = ['Other', 'Hyvatia', 'Fallacy of No Return', 'Sentry Construct', 'Lorelei', 'Lioness of Glory',
                           'Nightmare: Hecate', 'Fenrico', 'Nameless Explorer']
         self.config_type['Boss'] = {'type': "drop_down", 'options': self.boss_list}
@@ -131,6 +167,19 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
         return True
 
     def run(self, retries=3):
+        """刷 4C 入口。
+
+        云鸣潮且开了传送时，异常交给 src.cloud_restart：重启浏览器、重新进入大世界，
+        再按配置传送回首领继续刷，而不是一次识别超时就停掉任务。
+        """
+        if _cloud_auto_restart_enabled(self):
+            from src.cloud_restart import run_with_cloud_restart
+            self.log_info('cloud game: on error the browser will restart and teleport back to the boss')
+            return run_with_cloud_restart(self, lambda: self.farm_once(retries),
+                                          name=getattr(self, 'name', None))
+        return self.farm_once(retries)
+
+    def farm_once(self, retries=3):
         # 一条龙经 run_task_by_class 调用时执行器不会设置 start_time, 每小时声骸数会按 1970 年起算而恒为 0;
         # 领奖/月卡重试会再次进入 run, 已有计数时不重新计时
         if not self.info.get('Echo Count'):
@@ -146,11 +195,12 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
         except Exception as e:
             logger.error('farm 4c error, try handle monthly card', e)
             # 有上限: 认不出的双按钮弹窗会被当成领奖弹窗关掉, 重进后又弹, 无限循环 (#1649)
+            # 重跑 farm_once 而不是 run: 云游戏自动重启由外层恢复链统一计次，否则
+            # 两层各自计数、重启次数会相乘。
             if retries > 0 and (self.handle_claim_button() or self.handle_monthly_card()
                                 or self.handle_cloud_disconnect()):
-                self.run(retries - 1)
-            else:
-                raise
+                return self.farm_once(retries - 1)
+            raise
 
     def post_init(self):
         super().post_init()

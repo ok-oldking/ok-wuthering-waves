@@ -2232,3 +2232,9 @@ msgstr "Reclamar recompensas de versión"
 
 msgid "Check event gifts and collect all mail attachments at the start of each run."
 msgstr "Al iniciar cada tarea diaria, busca regalos de eventos y recoge todos los adjuntos del correo."
+
+msgid "Cloud Error Restarts"
+msgstr "Reinicios por error en la nube"
+
+msgid "Cloud game only: how many times the browser may restart after a freeze, a disconnect or a screen that keeps timing out, before the task stops. 0 keeps the old behaviour (no restart). Entering the cloud game again can queue or use play time, so this is off by default."
+msgstr "Solo nube: cuántas veces puede reiniciarse el navegador tras un congelamiento, una desconexión o una pantalla que no deja de dar tiempo de espera, antes de detener la tarea. 0 mantiene el comportamiento anterior (sin reinicio). Volver a entrar al juego en la nube puede implicar cola o consumo de tiempo de juego, por eso está desactivado por defecto."
