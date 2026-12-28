@@ -2269,3 +2269,9 @@ msgstr "絶対座標"
 
 msgid "Fake Lock (legacy)"
 msgstr "偽ロック（旧）"
+
+msgid "Cloud Error Restarts"
+msgstr "クラウドゲームの再起動回数"
+
+msgid "Cloud game only: how many times the browser may restart after a freeze, a disconnect or a screen that keeps timing out, before the task stops. 0 keeps the old behaviour (no restart). Entering the cloud game again can queue or use play time, so this is off by default."
+msgstr "クラウドゲーム専用：画面のフリーズ、切断、認識タイムアウトが続いたときにブラウザを再起動する回数です。超えるとタスクは停止します。0 は従来どおり（再起動しない）。クラウドゲームへの再入場は順番待ちやプレイ時間の消費を伴うため、既定では無効です。"

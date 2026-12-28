@@ -12,6 +12,7 @@ class FakeFarmEchoTask:
     echo; with fail_first the first one ends on a claim popup after an hour."""
 
     run = FarmEchoTask.run
+    farm_once = FarmEchoTask.farm_once
     incr_drop = BaseWWTask.incr_drop
 
     def __init__(self, fail_first=False):
