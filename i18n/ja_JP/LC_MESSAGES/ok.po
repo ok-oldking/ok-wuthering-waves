@@ -2260,3 +2260,12 @@ msgstr "マウスロックモード"
 
 msgid "How the cloud game page is allowed to lock the mouse. Fake Lock (legacy) is the default and keeps the previous behaviour. Real Pointer Lock: let the page lock it, so the platform hides its in-game pointer and camera input is exact; the window must stay in the foreground. Absolute Coordinates: refuse the lock, the pointer always follows the page coordinates and the in-game pointer stays visible."
 msgstr "クラウドゲームのページがマウスロックを要求したときの扱い。偽ロック（旧）が既定で、従来の動作を保つ。リアルロック: ページにロックを許可し、プラットフォームがゲーム内ポインタを隠してカメラ入力が正確になる。ウィンドウは前面に保つ必要がある。絶対座標: ロックを拒否し、ポインタは常にページ座標に従い、ゲーム内ポインタは表示されたままになる。"
+
+msgid "Real Pointer Lock"
+msgstr "リアルロック"
+
+msgid "Absolute Coordinates"
+msgstr "絶対座標"
+
+msgid "Fake Lock (legacy)"
+msgstr "偽ロック（旧）"

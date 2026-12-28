@@ -2324,3 +2324,12 @@ msgid ""
 msgstr ""
 "仅手动运行。通过数据坞连续标准融合，全选后不足 5 "
 "件时停在融合页。仅自动确认已知的品质和稀有度提示。已弃置优先只是排序，可能消耗未锁定且未弃置的声骸。请先锁定要保留的声骸。"
+
+msgid "Real Pointer Lock"
+msgstr "真实锁定"
+
+msgid "Absolute Coordinates"
+msgstr "绝对坐标"
+
+msgid "Fake Lock (legacy)"
+msgstr "伪锁定（旧）"
