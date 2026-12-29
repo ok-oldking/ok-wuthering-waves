@@ -6,6 +6,7 @@ import numpy as np
 from ok import Box
 from src.task.SkipBaseTask import SkipBaseTask
 from src.task.quest_story import StoryHandover
+from src.task.quest_trial import has_mapless_quest_hud
 from tests.TestQuestHandover import Quest
 
 
@@ -31,6 +32,20 @@ class StoryQuest(StoryHandover, Quest):
 
 
 class TestQuestStory(unittest.TestCase):
+    def test_reduced_train_hud_requires_skills_and_tracked_destination(self):
+        q = self.q
+        q.find_one.side_effect = lambda name, **kw: name in ('e', 'r', 'q')
+        q.read_quest_hud.return_value = ('继续向前', 13, None)
+        self.assertTrue(has_mapless_quest_hud(q))
+        q.find_one.side_effect = lambda name, **kw: name == 'e'
+        self.assertFalse(has_mapless_quest_hud(q))
+        q.find_one.side_effect = lambda *a, **kw: True
+        q.read_quest_hud.return_value = ('继续向前', None, None)
+        self.assertFalse(has_mapless_quest_hud(q))
+        q.read_quest_hud.return_value = ('继续向前', 13, None)
+        q.is_main_quest_tracked.return_value = False
+        self.assertFalse(has_mapless_quest_hud(q))
+
     def setUp(self):
         self.idle = self.enterContext(patch('src.task.quest_story.player_idle', return_value=True))
         self.q = StoryQuest()
