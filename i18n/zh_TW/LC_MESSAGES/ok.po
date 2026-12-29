@@ -2403,3 +2403,12 @@ msgstr "雲遊戲出錯重啟次數"
 
 msgid "Cloud game only: how many times the browser may restart after a freeze, a disconnect or a screen that keeps timing out, before the task stops. 0 keeps the old behaviour (no restart). Entering the cloud game again can queue or use play time, so this is off by default."
 msgstr "僅雲遊戲：畫面卡死、斷線或持續辨識逾時後，瀏覽器最多重啟幾次，超過就停止任務。0 保持原行為（不重啟）。重新進入雲遊戲可能需要排隊或消耗時長，所以預設關閉。"
+
+msgid "Game Folder"
+msgstr "遊戲目錄"
+
+msgid "If automatic detection fails, select the folder containing Wuthering Waves.exe."
+msgstr "自動搜尋失敗時，請選擇包含 Wuthering Waves.exe 的資料夾。"
+
+msgid "Select the game folder containing Wuthering Waves.exe and the Client folder."
+msgstr "請選擇同時包含 Wuthering Waves.exe 和 Client 資料夾的遊戲目錄。"
