@@ -4,6 +4,7 @@ from unittest.mock import patch
 import cv2
 
 from ok import Box
+from src.task.quest_bright_skip import bright_icon, bright_story_skip
 from src.task.quest_dialogue import letterbox_choice_skip
 from tests.TestQuestStory import StoryQuest
 
@@ -24,6 +25,26 @@ class TestQuestDialogue(unittest.TestCase):
     def toolbar(self):
         for x in (842, 878, 915):
             cv2.circle(self.q.frame, (x, 94), 8, (255, 255, 255), 2)
+
+    def test_bright_sky_requires_toolbar_bars_and_skip_glyph(self):
+        q = self.q
+        skip = Box(28, 84, 20, 20, name='skip_dialog_new')
+        q.find_one.return_value = skip
+        self.assertIsNone(bright_story_skip(q))
+        self.toolbar()
+        self.assertIs(bright_story_skip(q), skip)
+        q.find_one.assert_called_with('skip_dialog_new', threshold=.80, frame_processor=bright_icon)
+        q.frame[:60] = 234
+        self.assertIsNone(bright_story_skip(q))
+        q.frame[:60] = 0
+        q.find_one.return_value = None
+        self.assertIsNone(bright_story_skip(q))
+
+    def test_bright_mask_separates_icon_from_pale_sky(self):
+        patch = self.q.frame[:20, :20].copy()
+        patch[:] = (232, 241, 238)
+        patch[5:15, 5:15] = 253
+        self.assertEqual((bright_icon(patch)[:, :, 0] > 0).sum(), 100)
 
     def test_letterbox_without_subtitles_waits_for_idle_and_clicks_once(self):
         self.toolbar()
