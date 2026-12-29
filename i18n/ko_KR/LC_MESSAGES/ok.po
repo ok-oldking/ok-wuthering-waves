@@ -2215,3 +2215,30 @@ msgstr "버전 보상 수령"
 
 msgid "Check event gifts and collect all mail attachments at the start of each run."
 msgstr "매일 임무를 시작할 때마다 출석 등 이벤트 선물을 확인하고 우편 첨부 보상을 모두 받습니다."
+
+msgid "Automatic control restored. Main quest continues."
+msgstr "자동 조작을 재개했습니다. 메인 임무를 계속 진행합니다."
+
+msgid "Waiting for player"
+msgstr "플레이어 조작 대기 중"
+
+msgid "Quest marker lost. Move toward the objective. Control will resume automatically."
+msgstr "임무 표식을 찾을 수 없습니다. 목표에 가까이 가면 자동 조작을 재개합니다."
+
+msgid "Revive your character. Control will resume automatically."
+msgstr "캐릭터를 부활시키면 자동 조작을 재개합니다."
+
+msgid "Complete the current screen. Control will resume automatically."
+msgstr "현재 화면을 완료하세요. 임무로 돌아가면 자동 조작을 재개합니다."
+
+msgid "Move past the obstacle toward the objective. Control will resume automatically."
+msgstr "장애물을 피해 목표에 가까이 가면 자동 조작을 재개합니다."
+
+msgid "Automatically progress through Main Story Quests (dialogue, combat, travel, and interaction). Waits for manual help when stuck and resumes automatically."
+msgstr "대화, 전투, 이동, 상호작용을 포함한 메인 임무를 자동 진행합니다. 막히면 플레이어의 도움을 기다린 뒤 자동으로 재개합니다."
+
+msgid "Seconds without navigation progress before requesting help."
+msgstr "이동이 막힌 후 도움을 요청하기까지의 시간(초)입니다."
+
+msgid "Seconds without progress outside the open world before requesting help."
+msgstr "오픈 월드 밖에서 진행이 막힌 후 도움을 요청하기까지의 시간(초)입니다."

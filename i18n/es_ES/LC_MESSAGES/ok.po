@@ -2188,3 +2188,30 @@ msgstr "Reclamar recompensas de versión"
 
 msgid "Check event gifts and collect all mail attachments at the start of each run."
 msgstr "Al iniciar cada tarea diaria, busca regalos de eventos y recoge todos los adjuntos del correo."
+
+msgid "Automatic control restored. Main quest continues."
+msgstr "Se ha retomado el control automático. La misión principal continúa."
+
+msgid "Waiting for player"
+msgstr "Esperando al jugador"
+
+msgid "Quest marker lost. Move toward the objective. Control will resume automatically."
+msgstr "No se encuentra el marcador. Acércate al objetivo para reanudar el control automático."
+
+msgid "Revive your character. Control will resume automatically."
+msgstr "Revive a tu personaje para reanudar el control automático."
+
+msgid "Complete the current screen. Control will resume automatically."
+msgstr "Completa la pantalla actual. El control automático se reanudará al volver a la misión."
+
+msgid "Move past the obstacle toward the objective. Control will resume automatically."
+msgstr "Rodea el obstáculo y acércate al objetivo. El control automático se reanudará."
+
+msgid "Automatically progress through Main Story Quests (dialogue, combat, travel, and interaction). Waits for manual help when stuck and resumes automatically."
+msgstr "Avanza en la misión principal con diálogos, combates, viajes e interacciones. Si se atasca, espera tu ayuda y reanuda el control automáticamente."
+
+msgid "Seconds without navigation progress before requesting help."
+msgstr "Segundos sin avanzar antes de solicitar ayuda."
+
+msgid "Seconds without progress outside the open world before requesting help."
+msgstr "Segundos sin progreso fuera del mundo abierto antes de solicitar ayuda."

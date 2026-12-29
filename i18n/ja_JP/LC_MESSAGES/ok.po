@@ -2212,3 +2212,30 @@ msgstr "バージョン報酬を受け取る"
 
 msgid "Check event gifts and collect all mail attachments at the start of each run."
 msgstr "デイリータスクの開始時に毎回、ログインボーナスなどのイベント報酬を確認し、メールの添付品をすべて受け取ります。"
+
+msgid "Automatic control restored. Main quest continues."
+msgstr "自動操作を再開しました。メイン任務を続行します。"
+
+msgid "Waiting for player"
+msgstr "プレイヤーの操作を待っています"
+
+msgid "Quest marker lost. Move toward the objective. Control will resume automatically."
+msgstr "任務マーカーが見つかりません。目標に近づくと自動操作を再開します。"
+
+msgid "Revive your character. Control will resume automatically."
+msgstr "キャラを復活させると自動操作を再開します。"
+
+msgid "Complete the current screen. Control will resume automatically."
+msgstr "現在の画面を操作してください。任務に戻ると自動操作を再開します。"
+
+msgid "Move past the obstacle toward the objective. Control will resume automatically."
+msgstr "障害物を避けて目標に近づいてください。自動操作を再開します。"
+
+msgid "Automatically progress through Main Story Quests (dialogue, combat, travel, and interaction). Waits for manual help when stuck and resumes automatically."
+msgstr "会話、戦闘、移動、操作を含むメイン任務を自動で進めます。進行できない場合は手動操作を待ち、自動で再開します。"
+
+msgid "Seconds without navigation progress before requesting help."
+msgstr "移動が進まない場合に手動操作を求めるまでの秒数。"
+
+msgid "Seconds without progress outside the open world before requesting help."
+msgstr "オープンワールド外で進行が止まった場合に手動操作を求めるまでの秒数。"
