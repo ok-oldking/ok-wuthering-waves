@@ -113,9 +113,80 @@ def _find_pc_exe_near_registered_path(registered_path):
     return None
 
 
+def _game_shortcuts():
+    import pythoncom
+    from win32com.shell import shell, shellcon
+
+    desktops = (shellcon.CSIDL_DESKTOPDIRECTORY, shellcon.CSIDL_COMMON_DESKTOPDIRECTORY)
+    programs = (shellcon.CSIDL_PROGRAMS, shellcon.CSIDL_COMMON_PROGRAMS)
+    for folder in desktops + programs:
+        try:
+            root = Path(shell.SHGetFolderPath(0, folder, 0, 0))
+            if not root.is_absolute() or root.drive.startswith("\\\\"):
+                continue
+            # Include one Start menu group level, without recursively searching the desktop.
+            patterns = ("*.lnk", "*/*.lnk") if folder in programs else ("*.lnk",)
+            for pattern in patterns:
+                for shortcut in root.glob(pattern):
+                    if any(name in shortcut.stem.casefold() for name in ("鸣潮", "鳴潮", "wuthering waves")):
+                        yield shortcut
+        except (OSError, pythoncom.com_error):
+            continue
+
+
+def _find_pc_exe_from_shortcuts():
+    try:
+        from ctypes import windll
+        import pythoncom
+        import winerror
+    except ImportError:
+        return None
+
+    # Balance only our own COM initialization, including on an existing startup worker.
+    result = windll.ole32.CoInitialize(None)
+    if result < 0 and result != winerror.RPC_E_CHANGED_MODE:
+        return None
+    try:
+        for shortcut in _game_shortcuts():
+            try:
+                if game_exe := _game_exe_from_shortcut(shortcut):
+                    return game_exe
+            except (OSError, pythoncom.com_error):
+                continue
+    finally:
+        if result >= 0:
+            windll.ole32.CoUninitialize()
+    return None
+
+
+def _game_exe_from_shortcut(shortcut):
+    import pythoncom
+    from win32com.shell import shell
+
+    # Read the stored target only. Never run the shortcut or forward its arguments.
+    link = pythoncom.CoCreateInstance(shell.CLSID_ShellLink, None, pythoncom.CLSCTX_INPROC_SERVER,
+                                      shell.IID_IShellLink)
+    link.QueryInterface(pythoncom.IID_IPersistFile).Load(str(shortcut))
+    target = Path(os.path.expandvars(link.GetPath(shell.SLGP_RAWPATH)[0]))
+    if not target.is_absolute() or target.drive.startswith("\\\\"):
+        return None
+    if target.name.casefold() == "wuthering waves.exe" and target.is_file():
+        game_exe = str(target)
+    elif target.name.casefold() == "launcher.exe" and target.is_file():
+        game_exe = _find_pc_exe_near_registered_path(str(target))
+    else:
+        return None
+
+    # A matching shortcut and executable name alone do not establish a game installation.
+    if game_exe and (Path(game_exe).parent / "Client/Binaries/Win64/Client-Win64-Shipping.exe").is_file():
+        return game_exe
+    return None
+
+
 def calculate_pc_exe_path(running_path):
     if running_path is None:
-        return _find_most_recently_run_pc_exe() or _find_pc_exe_from_registry()
+        return (_find_most_recently_run_pc_exe() or _find_pc_exe_from_registry()
+                or _find_pc_exe_from_shortcuts())
     game_exe_folder = Path(running_path).parents[3]
     return str(game_exe_folder / "Wuthering Waves.exe")
 
