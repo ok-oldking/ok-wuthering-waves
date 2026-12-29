@@ -4,6 +4,8 @@ from unittest.mock import Mock, patch
 import numpy as np
 
 from src.task.quest_combat import SoloQuestCombat, enemy_bar_x
+from src.task.quest_enemy import marked_enemy
+from ok import Box
 from tests.TestQuestHandover import Quest
 
 
@@ -105,3 +107,14 @@ class TestQuestCombat(unittest.TestCase):
         self.assertEqual(q._manual_wait.reason, 'combat')
         q.click.assert_not_called()
         q.send_key.assert_not_called()
+
+    def test_dim_bar_needs_aligned_star_and_nearby_fight(self):
+        q = self.q
+        q.frame = np.zeros((520, 925, 3), np.uint8)
+        q.frame[6:9, 492:535] = (85, 83, 170)
+        q.world_marker_candidates = Mock(return_value=[(116, Box(491, 61, 16, 15))])
+        self.assertTrue(marked_enemy(q, ('击败残象', 21, None)))
+        self.assertFalse(marked_enemy(q, ('探索这片区域', 21, None)))
+        self.assertFalse(marked_enemy(q, ('Defeat enemies', 60, None)))
+        q.world_marker_candidates.return_value = [(116, Box(452, 61, 16, 15))]
+        self.assertFalse(marked_enemy(q, ('击败残象', 21, None)))
