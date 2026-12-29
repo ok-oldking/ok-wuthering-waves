@@ -108,6 +108,28 @@ class TestQuestCombat(unittest.TestCase):
         q.click.assert_not_called()
         q.send_key.assert_not_called()
 
+    def test_short_loss_reacquires_then_sustained_loss_returns_without_navigation(self):
+        q = self.q
+        q._manual_wait = None
+        q._solo_lock_visible.side_effect = lambda: q.next_frame.call_count in (1, 4)
+        q.check_health_bar.return_value = False
+        q._read_quest_hud_cached.return_value = ('探索这片区域', None, None)
+        q._solo_skill_ready = Mock(return_value=False)
+        clock = [0.]
+
+        def advance():
+            clock[0] += .75
+
+        q.next_frame.side_effect = advance
+        with patch('src.task.quest_combat.time') as timer:
+            timer.monotonic.side_effect = lambda: clock[0]
+            q._run_solo_trial_combat(max_duration=10)
+        self.assertEqual(q.click.call_count, 2)
+        self.assertLess(clock[0], 10)
+        q._navigate_to_quest_objective.assert_not_called()
+        q.target_enemy.assert_not_called()
+        self.assertIsNone(q._manual_wait)
+
     def test_dim_bar_needs_aligned_star_and_nearby_fight(self):
         q = self.q
         q.frame = np.zeros((520, 925, 3), np.uint8)
