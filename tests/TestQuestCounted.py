@@ -2,7 +2,38 @@ import unittest
 from unittest.mock import Mock, patch
 
 from ok import Box
-from src.task.quest_counted import checklist_hud
+from src.task.quest_counted import approach_checklist, checklist_hud, checklist_recovery
+
+
+class TestChecklistWalk(unittest.TestCase):
+    def setUp(self):
+        self.marker = self.enterContext(patch('src.task.quest_counted.checklist_star',
+                                              return_value=Box(1212, 794, 28, 28)))
+        self.idle = self.enterContext(patch('src.task.quest_counted.player_idle', return_value=True))
+        q = self.q = Mock(_last_progress_time=0.)
+        q.width_of_screen.side_effect = lambda v: round(v * 1920)
+        q.height_of_screen.side_effect = lambda v: round(v * 1080)
+        q.read_quest_hud.return_value = ('和乘客交谈(0/3)', None, None)
+        q.find_one.return_value = None
+
+    def test_confirm_newly_located_star_then_turn_and_reacquire(self):
+        q = self.q
+        self.assertIsNone(checklist_recovery(q, Mock(reason='stalled')))
+        self.assertEqual(checklist_recovery(q, Mock(reason='marker'))[-1], (30, 20))
+        approach_checklist(q, 1, 20)
+        q.send_key.assert_called_once_with('s', down_time=.22, after_sleep=.08)
+        q.middle_click.assert_called_once()
+        self.marker.return_value = None
+        approach_checklist(q, 2, 20)
+        q.send_key.assert_called_once()
+
+    def test_no_move_during_player_input_or_after_timeout(self):
+        self.idle.return_value = False
+        approach_checklist(self.q, 2, 20)
+        self.idle.return_value = True
+        approach_checklist(self.q, 21, 20)
+        self.q._wait_for_player.assert_called_once_with('stalled')
+        self.q.send_key.assert_not_called()
 
 
 @patch('src.task.quest_counted.follow_marker', return_value=Box(1043, 381, 28, 28))
