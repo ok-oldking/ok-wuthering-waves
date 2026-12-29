@@ -72,6 +72,7 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
             'Switch to Healer before and after Combat': True,
             'Which Weekly Boss to Teleport': 1,
             'Which Boss Challenge to Teleport': 1,
+            **dict.fromkeys(boss_picker.IDS.values(), 0),  # 0 keeps selection by number.
             'Which Special Nightmare to Teleport': 1,
             'Cloud Error Restarts': '0',
         })
