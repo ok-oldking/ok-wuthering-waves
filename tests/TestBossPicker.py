@@ -1,10 +1,11 @@
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from tempfile import TemporaryDirectory
 from pathlib import Path
 
 import numpy as np
 
+from ok import Config
 from src.task import boss_picker as picker
 from src.task.FarmEchoTask import FarmEchoTask
 
@@ -53,6 +54,22 @@ class TestBossPicker(unittest.TestCase):
         config = {'Teleport to Boss': picker.FIELD, picker.KEYS[picker.FIELD]: 11}
         self.assertIsNone(picker.selected(config))
         self.assertIsNone(picker.profile(config))
+
+    def test_portrait_selection_survives_config_reload(self):
+        self.enterContext(patch.object(Config, 'config_folder', str(picker.CUSTOM)))
+        task = FarmEchoTask(Mock(), None)
+        task.load_config()
+        for mode, code in ((picker.FIELD, 11), (picker.WEEKLY, 3)):
+            with self.subTest(mode=mode):
+                task.config['Teleport to Boss'] = mode
+                task.config[picker.KEYS[mode]] = 7
+                task.config[picker.IDS[mode]] = code
+
+                task.load_config()
+                target = picker.selected(task.config)
+                self.assertIsNotNone(target)
+                self.assertEqual(target[:2], (mode, code))
+                self.assertEqual(task.config[picker.KEYS[mode]], 7)
 
     def test_fenrico_profile_is_scoped_to_the_run(self):
         class ChineseTask(FarmEchoTask):
