@@ -2403,3 +2403,69 @@ msgstr "雲遊戲出錯重啟次數"
 
 msgid "Cloud game only: how many times the browser may restart after a freeze, a disconnect or a screen that keeps timing out, before the task stops. 0 keeps the old behaviour (no restart). Entering the cloud game again can queue or use play time, so this is off by default."
 msgstr "僅雲遊戲：畫面卡死、斷線或持續辨識逾時後，瀏覽器最多重啟幾次，超過就停止任務。0 保持原行為（不重啟）。重新進入雲遊戲可能需要排隊或消耗時長，所以預設關閉。"
+
+msgid "🧭 Auto Main Quest"
+msgstr "🧭 自動主線任務"
+
+msgid ""
+"Automatically progress through Main Story Quests (dialogue, combat, travel, "
+"and interaction). Waits for manual help when stuck and resumes "
+"automatically."
+msgstr "自動推進主線任務，包括對話、戰鬥、移動和互動。卡住時等待玩家協助，脫困後自動接管。"
+
+msgid "Skip Dialog"
+msgstr "自動跳過對話"
+
+msgid "Auto Fast Travel"
+msgstr "自動快速旅行"
+
+msgid "Stuck Timeout (s)"
+msgstr "卡住判定時間(秒)"
+
+msgid "Non-World Stuck Timeout (s)"
+msgstr "非大世界卡住判定時間(秒)"
+
+msgid "Automatically skip or advance quest dialogue, choices, and messages."
+msgstr "自動跳過或推進任務對話、選項與訊息彈窗。"
+
+msgid "Automatically fight enemies encountered during main story quests."
+msgstr "自動擊敗主線任務中遭遇的敵人。"
+
+msgid ""
+"Automatically fast travel to nearby beacons when the objective is far away."
+msgstr "當任務目標較遠或跨區域時，自動快速旅行至附近信標。"
+
+msgid "Seconds without navigation progress before requesting help."
+msgstr "尋路無進展達到此秒數後請求手動協助。"
+
+msgid ""
+"Seconds without progress outside the open world before requesting help."
+msgstr "在開放世界外無進展達到此秒數後請求手動協助。"
+
+msgid "Waiting for player"
+msgstr "等待玩家脫困"
+
+msgid "No active Main Story Quest found. Stopping task."
+msgstr "未找到可進行的主線任務，任務已停止。"
+
+msgid "Automatic control restored. Main quest continues."
+msgstr "已自動接管，主線任務繼續執行。"
+
+msgid ""
+"Quest marker lost. Move toward the objective. Control will resume "
+"automatically."
+msgstr "找不到主線標記，請手動靠近目標。脫困後將自動接管。"
+
+msgid "Revive your character. Control will resume automatically."
+msgstr "請手動復活角色，恢復後將自動接管。"
+
+msgid "Main Quest Stuck - Manual Takeover Needed"
+msgstr "主線任務卡住 - 請手動接管"
+
+msgid "Complete the current screen. Control will resume automatically."
+msgstr "請手動處理目前畫面，返回主線後將自動接管。"
+
+msgid ""
+"Move past the obstacle toward the objective. Control will resume "
+"automatically."
+msgstr "主線尋路卡住，請手動繞過障礙並靠近目標。脫困後將自動接管。"

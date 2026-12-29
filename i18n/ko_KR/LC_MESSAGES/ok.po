@@ -2278,3 +2278,70 @@ msgstr "클라우드 게임 재시작 횟수"
 
 msgid "Cloud game only: how many times the browser may restart after a freeze, a disconnect or a screen that keeps timing out, before the task stops. 0 keeps the old behaviour (no restart). Entering the cloud game again can queue or use play time, so this is off by default."
 msgstr "클라우드 게임 전용: 화면 멈춤, 연결 끊김, 인식 시간 초과가 이어질 때 브라우저를 다시 시작할 횟수입니다. 초과하면 작업이 중지됩니다. 0 은 기존 동작(재시작 안 함)입니다. 클라우드 게임 재입장은 대기열이나 플레이 시간을 사용할 수 있어 기본은 꺼짐입니다."
+
+msgid "🧭 Auto Main Quest"
+msgstr "🧭 메인 퀘스트 자동 진행"
+
+msgid ""
+"Automatically progress through Main Story Quests (dialogue, combat, travel, "
+"and interaction). Waits for manual help when stuck and resumes "
+"automatically."
+msgstr ""
+"대화, 전투, 이동, 상호작용을 포함한 메인 임무를 자동 진행합니다. 막히면 플레이어의 도움을 기다린 뒤 자동으로 재개합니다."
+
+msgid "Skip Dialog"
+msgstr "대화 건너뛰기"
+
+msgid "Auto Fast Travel"
+msgstr "자동 빠른 이동"
+
+msgid "Stuck Timeout (s)"
+msgstr "막힘 감지 시간(초)"
+
+msgid "Non-World Stuck Timeout (s)"
+msgstr "비필드 막힘 감지 시간(초)"
+
+msgid "Automatically skip or advance quest dialogue, choices, and messages."
+msgstr "퀘스트 대화, 선택지, 메시지를 자동으로 건너뛰거나 진행합니다."
+
+msgid "Automatically fight enemies encountered during main story quests."
+msgstr "메인 퀘스트 중 만나는 적과 자동으로 전투합니다."
+
+msgid ""
+"Automatically fast travel to nearby beacons when the objective is far away."
+msgstr "목표가 멀리 있을 때 가까운 비콘으로 자동 빠른 이동합니다."
+
+msgid "Seconds without navigation progress before requesting help."
+msgstr "이동이 막힌 후 도움을 요청하기까지의 시간(초)입니다."
+
+msgid ""
+"Seconds without progress outside the open world before requesting help."
+msgstr "오픈 월드 밖에서 진행이 막힌 후 도움을 요청하기까지의 시간(초)입니다."
+
+msgid "Waiting for player"
+msgstr "플레이어 조작 대기 중"
+
+msgid "No active Main Story Quest found. Stopping task."
+msgstr "진행 가능한 메인 퀘스트를 찾지 못해 작업을 중지합니다."
+
+msgid "Automatic control restored. Main quest continues."
+msgstr "자동 조작을 재개했습니다. 메인 임무를 계속 진행합니다."
+
+msgid ""
+"Quest marker lost. Move toward the objective. Control will resume "
+"automatically."
+msgstr "임무 표식을 찾을 수 없습니다. 목표에 가까이 가면 자동 조작을 재개합니다."
+
+msgid "Revive your character. Control will resume automatically."
+msgstr "캐릭터를 부활시키면 자동 조작을 재개합니다."
+
+msgid "Main Quest Stuck - Manual Takeover Needed"
+msgstr "메인 퀘스트 막힘 - 수동 조작 필요"
+
+msgid "Complete the current screen. Control will resume automatically."
+msgstr "현재 화면을 완료하세요. 임무로 돌아가면 자동 조작을 재개합니다."
+
+msgid ""
+"Move past the obstacle toward the objective. Control will resume "
+"automatically."
+msgstr "장애물을 피해 목표에 가까이 가면 자동 조작을 재개합니다."

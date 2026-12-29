@@ -2253,3 +2253,83 @@ msgstr "Reinicios por error en la nube"
 
 msgid "Cloud game only: how many times the browser may restart after a freeze, a disconnect or a screen that keeps timing out, before the task stops. 0 keeps the old behaviour (no restart). Entering the cloud game again can queue or use play time, so this is off by default."
 msgstr "Solo nube: cuántas veces puede reiniciarse el navegador tras un congelamiento, una desconexión o una pantalla que no deja de dar tiempo de espera, antes de detener la tarea. 0 mantiene el comportamiento anterior (sin reinicio). Volver a entrar al juego en la nube puede implicar cola o consumo de tiempo de juego, por eso está desactivado por defecto."
+
+msgid "🧭 Auto Main Quest"
+msgstr "🧭 Misión Principal Automática"
+
+msgid ""
+"Automatically progress through Main Story Quests (dialogue, combat, travel, "
+"and interaction). Waits for manual help when stuck and resumes "
+"automatically."
+msgstr ""
+"Avanza en la misión principal con diálogos, combates, viajes e "
+"interacciones. Si se atasca, espera tu ayuda y reanuda el control "
+"automáticamente."
+
+msgid "Skip Dialog"
+msgstr "Omitir diálogos"
+
+msgid "Auto Fast Travel"
+msgstr "Viaje rápido automático"
+
+msgid "Stuck Timeout (s)"
+msgstr "Tiempo de atasco (s)"
+
+msgid "Non-World Stuck Timeout (s)"
+msgstr "Tiempo de atasco fuera del mundo (s)"
+
+msgid "Automatically skip or advance quest dialogue, choices, and messages."
+msgstr ""
+"Omite o avanza automáticamente diálogos, opciones y mensajes de misión."
+
+msgid "Automatically fight enemies encountered during main story quests."
+msgstr ""
+"Lucha automáticamente contra los enemigos durante las misiones principales."
+
+msgid ""
+"Automatically fast travel to nearby beacons when the objective is far away."
+msgstr ""
+"Viaja rápido automáticamente a balizas cercanas cuando el objetivo está "
+"lejos."
+
+msgid "Seconds without navigation progress before requesting help."
+msgstr "Segundos sin avanzar antes de solicitar ayuda."
+
+msgid ""
+"Seconds without progress outside the open world before requesting help."
+msgstr ""
+"Segundos sin progreso fuera del mundo abierto antes de solicitar ayuda."
+
+msgid "Waiting for player"
+msgstr "Esperando al jugador"
+
+msgid "No active Main Story Quest found. Stopping task."
+msgstr "No se encontró ninguna misión principal activa. Deteniendo tarea."
+
+msgid "Automatic control restored. Main quest continues."
+msgstr "Se ha retomado el control automático. La misión principal continúa."
+
+msgid ""
+"Quest marker lost. Move toward the objective. Control will resume "
+"automatically."
+msgstr ""
+"No se encuentra el marcador. Acércate al objetivo para reanudar el control "
+"automático."
+
+msgid "Revive your character. Control will resume automatically."
+msgstr "Revive a tu personaje para reanudar el control automático."
+
+msgid "Main Quest Stuck - Manual Takeover Needed"
+msgstr "Misión principal atascada - Control manual necesario"
+
+msgid "Complete the current screen. Control will resume automatically."
+msgstr ""
+"Completa la pantalla actual. El control automático se reanudará al volver a "
+"la misión."
+
+msgid ""
+"Move past the obstacle toward the objective. Control will resume "
+"automatically."
+msgstr ""
+"Rodea el obstáculo y acércate al objetivo. El control automático se "
+"reanudará."

@@ -2275,3 +2275,69 @@ msgstr "クラウドゲームの再起動回数"
 
 msgid "Cloud game only: how many times the browser may restart after a freeze, a disconnect or a screen that keeps timing out, before the task stops. 0 keeps the old behaviour (no restart). Entering the cloud game again can queue or use play time, so this is off by default."
 msgstr "クラウドゲーム専用：画面のフリーズ、切断、認識タイムアウトが続いたときにブラウザを再起動する回数です。超えるとタスクは停止します。0 は従来どおり（再起動しない）。クラウドゲームへの再入場は順番待ちやプレイ時間の消費を伴うため、既定では無効です。"
+
+msgid "🧭 Auto Main Quest"
+msgstr "🧭 メイン任務自動進行"
+
+msgid ""
+"Automatically progress through Main Story Quests (dialogue, combat, travel, "
+"and interaction). Waits for manual help when stuck and resumes "
+"automatically."
+msgstr "会話、戦闘、移動、操作を含むメイン任務を自動で進めます。進行できない場合は手動操作を待ち、自動で再開します。"
+
+msgid "Skip Dialog"
+msgstr "会話スキップ"
+
+msgid "Auto Fast Travel"
+msgstr "自動ファストトラベル"
+
+msgid "Stuck Timeout (s)"
+msgstr "スタック判定時間(秒)"
+
+msgid "Non-World Stuck Timeout (s)"
+msgstr "非フィールド時のスタック判定時間(秒)"
+
+msgid "Automatically skip or advance quest dialogue, choices, and messages."
+msgstr "任務の会話・選択肢・メッセージを自動でスキップまたは進行します。"
+
+msgid "Automatically fight enemies encountered during main story quests."
+msgstr "メイン任務中に遭遇した敵と自動で戦闘します。"
+
+msgid ""
+"Automatically fast travel to nearby beacons when the objective is far away."
+msgstr "目的地が遠い場合に近くの信号塔へ自動でファストトラベルします。"
+
+msgid "Seconds without navigation progress before requesting help."
+msgstr "移動が進まない場合に手動操作を求めるまでの秒数。"
+
+msgid ""
+"Seconds without progress outside the open world before requesting help."
+msgstr "オープンワールド外で進行が止まった場合に手動操作を求めるまでの秒数。"
+
+msgid "Waiting for player"
+msgstr "プレイヤーの操作を待っています"
+
+msgid "No active Main Story Quest found. Stopping task."
+msgstr "進行可能なメイン任務が見つかりませんでした。タスクを停止します。"
+
+msgid "Automatic control restored. Main quest continues."
+msgstr "自動操作を再開しました。メイン任務を続行します。"
+
+msgid ""
+"Quest marker lost. Move toward the objective. Control will resume "
+"automatically."
+msgstr "任務マーカーが見つかりません。目標に近づくと自動操作を再開します。"
+
+msgid "Revive your character. Control will resume automatically."
+msgstr "キャラを復活させると自動操作を再開します。"
+
+msgid "Main Quest Stuck - Manual Takeover Needed"
+msgstr "メイン任務スタック - 手動操作が必要です"
+
+msgid "Complete the current screen. Control will resume automatically."
+msgstr "現在の画面を操作してください。任務に戻ると自動操作を再開します。"
+
+msgid ""
+"Move past the obstacle toward the objective. Control will resume "
+"automatically."
+msgstr "障害物を避けて目標に近づいてください。自動操作を再開します。"

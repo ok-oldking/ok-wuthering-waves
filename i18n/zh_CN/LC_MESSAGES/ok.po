@@ -2339,3 +2339,69 @@ msgstr "绝对坐标"
 
 msgid "Fake Lock (legacy)"
 msgstr "伪锁定（旧）"
+
+msgid "🧭 Auto Main Quest"
+msgstr "🧭 自动主线任务"
+
+msgid ""
+"Automatically progress through Main Story Quests (dialogue, combat, travel, "
+"and interaction). Waits for manual help when stuck and resumes "
+"automatically."
+msgstr "自动推进主线任务，包括对话、战斗、移动和交互。卡住时等待玩家协助，脱困后自动接管。"
+
+msgid "Skip Dialog"
+msgstr "自动跳过对话"
+
+msgid "Auto Fast Travel"
+msgstr "自动快速旅行"
+
+msgid "Stuck Timeout (s)"
+msgstr "卡住判定时间(秒)"
+
+msgid "Non-World Stuck Timeout (s)"
+msgstr "非大世界卡住判定时间(秒)"
+
+msgid "Automatically skip or advance quest dialogue, choices, and messages."
+msgstr "自动跳过或推进任务对话、选项与消息弹窗。"
+
+msgid "Automatically fight enemies encountered during main story quests."
+msgstr "自动击败主线任务中遭遇的敌人。"
+
+msgid ""
+"Automatically fast travel to nearby beacons when the objective is far away."
+msgstr "当任务目标较远或跨区域时，自动快速旅行至附近信标。"
+
+msgid "Seconds without navigation progress before requesting help."
+msgstr "寻路无进展达到该秒数后请求手动协助。"
+
+msgid ""
+"Seconds without progress outside the open world before requesting help."
+msgstr "在开放世界外无进展达到该秒数后请求手动协助。"
+
+msgid "Waiting for player"
+msgstr "等待玩家脱困"
+
+msgid "No active Main Story Quest found. Stopping task."
+msgstr "未找到可进行的主线任务，任务已停止。"
+
+msgid "Automatic control restored. Main quest continues."
+msgstr "已自动接管，主线任务继续执行。"
+
+msgid ""
+"Quest marker lost. Move toward the objective. Control will resume "
+"automatically."
+msgstr "找不到主线标记，请手动靠近目标。脱困后将自动接管。"
+
+msgid "Revive your character. Control will resume automatically."
+msgstr "请手动复活角色，恢复后将自动接管。"
+
+msgid "Main Quest Stuck - Manual Takeover Needed"
+msgstr "主线任务卡住 - 请手动接管"
+
+msgid "Complete the current screen. Control will resume automatically."
+msgstr "请手动处理当前界面，返回主线后将自动接管。"
+
+msgid ""
+"Move past the obstacle toward the objective. Control will resume "
+"automatically."
+msgstr "主线寻路卡住，请手动绕过障碍并靠近目标。脱困后将自动接管。"
