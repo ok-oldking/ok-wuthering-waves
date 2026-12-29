@@ -2,7 +2,9 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from src.task.quest_painting import observe_painting
+import numpy as np
+
+from src.task.quest_playback import observe_playback
 from tests.TestQuestHandover import Quest
 
 
@@ -12,7 +14,7 @@ def line(name, x=0):
 
 class TestQuestPainting(unittest.TestCase):
     def setUp(self):
-        self.idle = self.enterContext(patch('src.task.quest_painting.player_idle', return_value=True))
+        self.idle = self.enterContext(patch('src.task.quest_playback.player_idle', return_value=True))
         q = self.q = Quest()
         q._last_objective = '继续查看挂画'
         q.config = {}
@@ -25,7 +27,35 @@ class TestQuestPainting(unittest.TestCase):
     def frames(self, count):
         for _ in range(count):
             self.now += 1
-            observe_painting(self.q, self.now)
+            observe_playback(self.q, self.now)
+
+    def test_keycap_with_caption_when_ocr_omits_q(self):
+        q = self.q
+        q._last_objective = '继续向前'
+        q.frame = np.zeros((1080, 1920, 3), np.uint8)
+        self.controls.pop(0)
+        self.frames(4)
+        q.frame[42:66, 1574:1598] = 255
+        self.frames(4)
+        self.assertEqual(q.events, [])
+        q.frame[48:60, 1580:1592] = 40
+        self.frames(5)
+        self.caption[-1] = line('下一行')
+        self.frames(4)
+        self.assertEqual(q.events, ['q'])
+
+    @patch('src.task.quest_playback.continue_prompt', return_value=True)
+    def test_page_yields_to_skip_and_advances_once_per_line(self, prompt):
+        q = self.q
+        q.find_skip = Mock(return_value=object())
+        q._wait_for_player('screen')
+        self.frames(4)
+        self.assertEqual(len(q.events), 2)
+        q.find_skip.return_value = None
+        self.frames(6)
+        self.caption[-1] = line('下一页')
+        self.frames(5)
+        self.assertEqual(q.events[2:], ['space', 'Automatic control restored. Main quest continues.', 'space'])
 
     def test_wait_for_idle_then_take_over_once_on_key(self):
         q = self.q
