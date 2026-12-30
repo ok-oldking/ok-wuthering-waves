@@ -2333,3 +2333,12 @@ msgid ""
 msgstr ""
 "Rodea el obstáculo y acércate al objetivo. El control automático se "
 "reanudará."
+
+msgid "Game Folder"
+msgstr "Carpeta del juego"
+
+msgid "If automatic detection fails, select the folder containing Wuthering Waves.exe."
+msgstr "Si falla la detección automática, selecciona la carpeta que contiene Wuthering Waves.exe."
+
+msgid "Select the game folder containing Wuthering Waves.exe and the Client folder."
+msgstr "Selecciona la carpeta del juego que contiene Wuthering Waves.exe y la carpeta Client."

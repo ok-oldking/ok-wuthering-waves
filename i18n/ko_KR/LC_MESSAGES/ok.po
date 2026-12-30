@@ -2345,3 +2345,12 @@ msgid ""
 "Move past the obstacle toward the objective. Control will resume "
 "automatically."
 msgstr "장애물을 피해 목표에 가까이 가면 자동 조작을 재개합니다."
+
+msgid "Game Folder"
+msgstr "게임 폴더"
+
+msgid "If automatic detection fails, select the folder containing Wuthering Waves.exe."
+msgstr "자동으로 찾지 못하면 Wuthering Waves.exe가 있는 폴더를 선택하세요."
+
+msgid "Select the game folder containing Wuthering Waves.exe and the Client folder."
+msgstr "Wuthering Waves.exe와 Client 폴더가 모두 있는 게임 폴더를 선택하세요."

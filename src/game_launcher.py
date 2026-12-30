@@ -103,12 +103,8 @@ def _read_launcher_config(path, encoded=False):
         return {}
 
 
-def detect_game_package(game_exe_path):
-    """Read the selected Wuthering Waves bundle from this installation's launcher."""
-    game_folder = Path(game_exe_path).parent
-    state = _read_launcher_config(
-        game_folder.parent / 'kr_game_cache' / 'platform_ui_state.bin', encoded=True,
-    )
+def _selected_game_package(cache):
+    state = _read_launcher_config(cache / 'platform_ui_state.bin', encoded=True)
     active = state.get('activeGameScope')
     recent_games = state.get('recentGames')
     recent = recent_games.get('Aki') if isinstance(recent_games, dict) else None
@@ -120,6 +116,61 @@ def detect_game_package(game_exe_path):
         package = scope.get('bundleName')
         if isinstance(package, str) and package.lower() in GAME_PACKAGES:
             return package.lower()
+    return None
+
+
+def game_exe_in_folder(folder):
+    if not isinstance(folder, str) or not folder:
+        return None
+    root = Path(folder)
+    if not root.is_absolute() or root.drive.startswith("\\\\"):
+        return None
+    exe = root / "Wuthering Waves.exe"
+    client = root / "Client/Binaries/Win64/Client-Win64-Shipping.exe"
+    try:
+        if exe.is_file() and client.is_file():
+            return str(exe)
+    except OSError:
+        return None
+    return None
+
+
+def find_launcher_game_exe(launcher_folder):
+    """The selected bundle may have moved even when the legacy installDirPath has not."""
+    cache = launcher_folder / 'kr_game_cache'
+    preferences = cache / 'kr_game_temp.bin'
+    if not preferences.is_file():
+        return None
+    data = _read_launcher_config(preferences, encoded=True)
+    resources = data.get('resources')
+    if isinstance(resources, str):
+        try:
+            resources = json.loads(resources)
+        except ValueError:
+            resources = None
+    if isinstance(resources, list):
+        selected = _selected_game_package(cache)
+        matches = set()
+        for entry in resources:
+            if not isinstance(entry, dict):
+                continue
+            bundle = str(entry.get('bundleName')).lower()
+            if bundle not in GAME_PACKAGES or (selected and bundle != selected):
+                continue
+            if exe := game_exe_in_folder(entry.get('installDirPath')):
+                matches.add(Path(exe))
+        if len(matches) == 1:
+            return str(matches.pop())
+        if matches:
+            return None
+    return game_exe_in_folder(data.get('installDirPath'))
+
+
+def detect_game_package(game_exe_path):
+    """Read the selected Wuthering Waves bundle from this installation's launcher."""
+    game_folder = Path(game_exe_path).parent
+    if selected := _selected_game_package(game_folder.parent / 'kr_game_cache'):
+        return selected
 
     # A download manifest can identify the package only when it is unambiguous.
     manifest = _read_launcher_config(game_folder / 'launcherDownloadConfig.json')

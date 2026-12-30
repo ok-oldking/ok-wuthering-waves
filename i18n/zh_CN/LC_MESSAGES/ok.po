@@ -2405,3 +2405,12 @@ msgid ""
 "Move past the obstacle toward the objective. Control will resume "
 "automatically."
 msgstr "主线寻路卡住，请手动绕过障碍并靠近目标。脱困后将自动接管。"
+
+msgid "Game Folder"
+msgstr "游戏目录"
+
+msgid "If automatic detection fails, select the folder containing Wuthering Waves.exe."
+msgstr "自动查找失败时，选择包含 Wuthering Waves.exe 的文件夹。"
+
+msgid "Select the game folder containing Wuthering Waves.exe and the Client folder."
+msgstr "请选择同时包含 Wuthering Waves.exe 和 Client 文件夹的游戏目录。"

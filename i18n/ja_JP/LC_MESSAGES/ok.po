@@ -2341,3 +2341,12 @@ msgid ""
 "Move past the obstacle toward the objective. Control will resume "
 "automatically."
 msgstr "障害物を避けて目標に近づいてください。自動操作を再開します。"
+
+msgid "Game Folder"
+msgstr "ゲームフォルダー"
+
+msgid "If automatic detection fails, select the folder containing Wuthering Waves.exe."
+msgstr "自動検出できない場合は、Wuthering Waves.exe があるフォルダーを選択してください。"
+
+msgid "Select the game folder containing Wuthering Waves.exe and the Client folder."
+msgstr "Wuthering Waves.exe と Client フォルダーの両方があるゲームフォルダーを選択してください。"

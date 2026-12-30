@@ -2,14 +2,15 @@ import os
 import re
 from pathlib import Path
 
-from ok import Box, ConfigOption, Icon
-from ok.util.GlobalConfig import create_basic_options
-from src.game_launcher import get_game_launch_arguments
+from ok import Box, ConfigOption, Icon, og
+from ok.util.GlobalConfig import BASIC_GROUP_GAME, create_basic_options
+from src.game_launcher import find_launcher_game_exe, game_exe_in_folder, get_game_launch_arguments
 from src.task.process_feature import process_feature
 from src.task.redeem_codes import codes_active
 from src.task.task_icons import task_icon
 
 version = "dev"
+GAME_FOLDER = 'Game Folder'
 
 
 def _find_most_recently_run_pc_exe():
@@ -102,6 +103,8 @@ def _find_pc_exe_near_registered_path(registered_path):
 
     registered = Path(path_text)
     install_folder = registered.parent if registered.suffix.casefold() == ".exe" else registered
+    if game_exe := find_launcher_game_exe(install_folder):
+        return game_exe
     candidates = (
         install_folder / "Wuthering Waves.exe",
         install_folder / "Wuthering Waves Game" / "Wuthering Waves.exe",
@@ -113,11 +116,26 @@ def _find_pc_exe_near_registered_path(registered_path):
     return None
 
 
+def _validate_basic_option(key, value):
+    if key == GAME_FOLDER and value and not game_exe_in_folder(value):
+        message = 'Select the game folder containing Wuthering Waves.exe and the Client folder.'
+        return False, og.app.tr(message) if og.app else message
+    return True, ''
+
+
 def calculate_pc_exe_path(running_path):
-    if running_path is None:
-        return _find_most_recently_run_pc_exe() or _find_pc_exe_from_registry()
-    game_exe_folder = Path(running_path).parents[3]
-    return str(game_exe_folder / "Wuthering Waves.exe")
+    # The device manager also passes the last client path when the game is closed.
+    if running_path:
+        client = Path(running_path)
+        if len(client.parents) >= 4 and client.is_file():
+            exe = client.parents[3] / "Wuthering Waves.exe"
+            if exe.is_file():
+                return str(exe)
+    if exe := _find_most_recently_run_pc_exe() or _find_pc_exe_from_registry():
+        return exe
+    if og.global_config is not None:
+        return game_exe_in_folder(og.global_config.get_config(basic_config_option.name).get(GAME_FOLDER))
+    return None
 
 
 def blur_area(width, height):
@@ -127,6 +145,13 @@ def blur_area(width, height):
 
 
 basic_config_option = create_basic_options(enable_blur=True)
+basic_config_option.default_config[GAME_FOLDER] = ''
+basic_config_option.config_type[GAME_FOLDER] = {
+    'type': 'file_selector', 'selector_type': 'folder', 'group': BASIC_GROUP_GAME,
+}
+basic_config_option.config_description[GAME_FOLDER] = (
+    'If automatic detection fails, select the folder containing Wuthering Waves.exe.')
+basic_config_option.validator = _validate_basic_option
 
 key_config_option = ConfigOption('Game Hotkey', {
     'Echo Key': 'q',
