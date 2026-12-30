@@ -2,6 +2,15 @@
 
 El historial comienza en v3.0.0.
 
+## v4.0.3 (2026-12-30)
+- La Misión Principal Automática te avisa y te cede el control si se atasca. Cuando superas el obstáculo, se reanuda automáticamente y te avisa una sola vez.
+- Con el juego en chino simplificado puedes elegir jefes de coste 4 por retrato. La selección se conserva al reiniciar. Con la aplicación en chino simplificado también puedes elegir varios nidos o un Campo Tácito por icono y nombre.
+- En la nube puedes elegir el modo de bloqueo del ratón. Al farmear Ecos de coste 4 con teletransporte, puedes permitir que el navegador se reinicie tras un error. La opción está desactivada por defecto.
+- La fusión estándar manual con el juego en chino simplificado permite procesar varios lotes y permanecer en la pantalla de fusión. Bloquea primero todos los Ecos que quieras conservar. Los demás pueden consumirse aunque no estén marcados para descartar.
+- Se corrigió el tiempo de espera agotado tras elegir el atributo principal de un Eco. La mejora por lotes conserva las demás capturas de pantalla.
+- Se corrigieron la selección de jefes semanales y Campos Tácitos en F2, la lectura del progreso semanal y la ubicación de la quinta recompensa de cultivo cuando la última carta se ve recortada.
+- Se corrigió un fallo que impedía reintentar la conexión del agente cuando el escritorio de la sesión secundaria ya estaba conectado.
+
 ## v4.0.2 (2026-12-27)
 - La Tarea Diaria reclama uno por uno los regalos de inicio de sesión de siete días pendientes, en lugar de omitir la página cuando hay dos o más (#1974).
 - La Tarea Diaria cierra el aviso con el resultado de las recompensas del pase de batalla y ya no indica como omitidas las recompensas reclamadas (#1972).
