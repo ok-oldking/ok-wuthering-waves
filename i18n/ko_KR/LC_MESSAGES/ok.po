@@ -2169,8 +2169,11 @@ msgid "Could not return to the open world after the Echo box step: {error}"
 msgstr "에코 상자 단계 후 오픈 월드로 돌아가지 못했습니다: {error}"
 
 #: src/task/DailyTask.py
-msgid "Cultivation Target requires Simplified Chinese; farming Tacet Suppression instead."
-msgstr "육성 목표는 중국어 간체에서만 지원됩니다. 대신 무음 구역을 파밍합니다."
+msgid "Could not detect Simplified Chinese from the game window title. Check the game language and restart the game. Farming Tacet Suppression instead."
+msgstr "게임 창 제목에서 중국어 간체를 감지하지 못했습니다. 게임 언어를 확인하고 게임을 다시 시작하세요. 이번에는 대신 무음 구역을 파밍합니다."
+
+msgid "Cultivation Target was not loaded. Farming Tacet Suppression instead."
+msgstr "육성 목표 작업을 불러오지 못했습니다. 이번에는 대신 무음 구역을 파밍합니다."
 
 msgid "🎁 4.0 Livestream Code Redemption"
 msgstr "🎁 4.0 방송 교환 코드"
