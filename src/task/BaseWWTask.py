@@ -1,6 +1,7 @@
 import math
 import re
 import time
+from contextlib import ExitStack
 from datetime import datetime, timedelta
 from typing import List
 
@@ -10,6 +11,9 @@ from ok import BaseTask, Logger, find_boxes_by_name, og, find_color_rectangles, 
 from ok import CannotFindException
 from ok.core.events import communicate
 import cv2
+from ok import PostMessageInteraction
+from ok.device.interaction_methods.pynput import PynputInteraction
+from ok.util.os_support import IS_WINDOWS
 
 from src import cloud_compat
 from src.Labels import Labels
@@ -84,6 +88,73 @@ def _login_timeout(task, login_screen_visible):
         task.executor.submit(communicate.quit.emit, name='quit after login timeout')
     if login_screen_visible:
         raise CannotFindException(task.tr('Timed out on the game login screen.'))
+
+
+def _walk_keys(task):
+    driver = task.executor.interaction
+    window = getattr(driver, 'hwnd_window', None)
+    hwnd = getattr(window, 'hwnd', None)
+    parent = getattr(window, 'top_hwnd', None) or hwnd
+
+    def same_window():
+        if (task.executor.interaction is not driver or getattr(driver, 'hwnd_window', None) is not window
+                or getattr(window, 'hwnd', None) != hwnd or (getattr(window, 'top_hwnd', None) or hwnd) != parent):
+            return False
+        return not isinstance(driver, PynputInteraction) or (driver.clickable() and window.is_foreground())
+
+    def hold(stack, key):
+        if not same_window():
+            return False
+        if IS_WINDOWS and window is not None and window.is_foreground():
+            import win32api
+            if win32api.GetAsyncKeyState(2 if key == 'right' else ord(key.upper())) & 0x8000:
+                return False
+        pressed = task.mouse_down(key=key) if key == 'right' else task.send_key_down(key)
+        if pressed is False:
+            return False
+        target = getattr(driver, 'hwnd', None)
+        position = getattr(driver, 'mouse_pos', None)
+
+        def release(exc_type, *_):
+            try:
+                if not same_window():
+                    return
+                if getattr(driver, 'hwnd', None) != target:
+                    # A mouse press can select a child after W went to its parent.
+                    if isinstance(driver, PostMessageInteraction):
+                        _release_walk_target(driver, parent, target, key, position)
+                elif key == 'right':
+                    driver.mouse_up(key=key)
+                elif exc_type is not None or isinstance(driver, (PynputInteraction, PostMessageInteraction)):
+                    driver.send_key_up(key)
+                else:
+                    task.send_key_up(key)
+                # The mouse closes first. Do not pause between the two releases.
+                if key != 'right' and exc_type is None and isinstance(driver, (PynputInteraction, PostMessageInteraction)):
+                    task.executor.reset_scene()
+            except Exception as failure:
+                if exc_type is None:
+                    raise
+                logger.warning(f'Could not release {key}: {failure}')
+
+        stack.push(release)
+        return True
+
+    return hold, same_window
+
+
+def _release_walk_target(driver, parent, target, key, position):
+    import win32api
+    import win32con
+    import win32gui
+
+    if not win32gui.IsWindow(target) or (target != parent and not win32gui.IsChild(parent, target)):
+        return
+    if key == 'right':
+        driver.post(win32con.WM_RBUTTONUP, 0, win32api.MAKELONG(*position), hwnd=target)
+    else:
+        vk = driver.get_key_by_str(key)
+        driver.post(win32con.WM_KEYUP, vk, driver.make_lparam(vk, is_up=True), hwnd=target)
 
 
 class BaseWWTask(BaseTask):
@@ -281,6 +352,12 @@ class BaseWWTask(BaseTask):
         if find_function:
             self.wait_until(lambda: (not end_condition or end_condition()) or find_function(), raise_if_not_found=True,
                             time_out=time_out)
+        with ExitStack() as movement, ExitStack() as sprint:
+            return self._follow_box(find_function, time_out, end_condition, y_offset, x_threshold, use_hook,
+                                    movement, sprint)
+
+    def _follow_box(self, find_function, time_out, end_condition, y_offset, x_threshold, use_hook, movement, sprint):
+        hold, same_window = _walk_keys(self)
         last_direction = None
         start = time.time()
         ended = False
@@ -329,31 +406,35 @@ class BaseWWTask(BaseTask):
                         next_direction = 'w'
             if next_direction != last_direction:
                 if last_direction:
-                    self.send_key_up(last_direction)
+                    sprint.close()
+                    running = False
+                    movement.close()
                     self.sleep(0.001)
-                last_direction = next_direction
+                last_direction = None
                 if next_direction:
-                    self.send_key_down(next_direction)
+                    if not hold(movement, next_direction):
+                        continue
+                    last_direction = next_direction
             if running:
                 if not self.find_one('on_the_wall', threshold=0.7):
                     self.log_info(self.tr('not on the wall, stop running'))
-                    self.mouse_up(key='right')
-            else:
-                if next_direction == 'w' and self.find_one('on_the_wall', threshold=0.7):
-                    self.log_info(self.tr('on the wall, start running'))
-                    running = True
-                    self.mouse_down(key='right')
+                    sprint.close()
+                    running = False
+                    self.executor.reset_scene()
+            elif next_direction == 'w' and self.find_one('on_the_wall', threshold=0.7):
+                self.log_info(self.tr('on the wall, start running'))
+                running = hold(sprint, 'right')
+                if running:
                     self.sleep(0.1)
-            if use_hook and next_direction == 'w':
+            if use_hook and next_direction == 'w' and same_window():
                 if self.find_one('tool_teleport', 0.75):
                     self.send_key(self.key_config['Tool Key'])
                     self.sleep(3)
                     continue
         if last_direction:
-            self.send_key_up(last_direction)
+            sprint.close()
+            movement.close()
             self.sleep(0.001)
-        if running:
-            self.send_key_up(self.key_config.get('Dodge Key'))
         if not end_condition:
             return last_direction is not None
         else:
