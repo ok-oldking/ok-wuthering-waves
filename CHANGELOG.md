@@ -2,6 +2,15 @@
 
 Release history starts at v3.0.0.
 
+## v4.0.3 (2026-12-30)
+- Auto Main Quest alerts you and hands over control when it gets stuck. Once you clear the obstacle, it resumes automatically and notifies you once.
+- On the Simplified Chinese game client, you can pick 4-Cost bosses by portrait. Your selection survives restarts. The Simplified Chinese app also lets you choose multiple nests or one Tacet Field by icon and name.
+- Cloud players can choose how the game locks the mouse. When farming 4-Cost Echoes with teleport enabled, you can allow browser restarts after errors. This is off by default.
+- Manual Standard Fusion on the Simplified Chinese client can repeat batches and stay on the fusion screen. Lock every Echo you want to keep first. Unlocked Echoes may be consumed even without a discard mark.
+- Fixed timeouts after selecting an Echo’s main stat. Batch enhancement now preserves other screenshots.
+- Fixed F2 targeting for weekly bosses and Tacet Fields, weekly progress readings and detection of the fifth cultivation reward when the last card is clipped.
+- Fixed a retry failure when connecting to an already connected child session.
+
 ## v4.0.2 (2026-12-27)
 - Daily Task claims pending seven-day sign-in gifts one at a time instead of skipping the page when two or more are available (#1974).
 - Daily Task closes the Battle Pass reward result popup, so it no longer reports claimed rewards as skipped (#1972).
