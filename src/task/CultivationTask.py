@@ -97,6 +97,9 @@ class CultivationTask(DomainTask):
     COST = 60
     READ_ATTEMPTS = 3
     COMBAT_TIMEOUT = 600
+    SOLO_CLICK_ATTEMPTS = 3
+    SOLO_RETRY_INTERVAL = 3.0
+    EARLY_ACCESS_CHECK_INTERVAL = 1.5
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -333,13 +336,54 @@ class CultivationTask(DomainTask):
         if early_access and (confirm := self.early_access_confirm()):
             return 'early_access', confirm
 
+    def solo_challenge_button(self):
+        buttons = self.ocr(0.55, 0.82, 0.96, 0.98)
+        solo = [b for b in buttons if compact_text(b.name) == '单人挑战']
+        return solo[0] if len(solo) == 1 else None
+
     def early_access_confirm(self):
         """Return the confirm button of the "area opened early" story notice."""
         texts = self.ocr(0.2, 0.3, 0.8, 0.7)
-        if not any('提前开放' in compact_text(b.name) for b in texts):
+        if not any('提前开放' in material_name(b.name) for b in texts):
             return None
-        confirm = [b for b in texts if compact_text(b.name) == '确认']
+        confirm = [b for b in texts if material_name(b.name) == '确认']
         return confirm[0] if len(confirm) == 1 else None
+
+    def enter_solo_challenge(self, solo, settle_delay=0.0):
+        """Click 单人挑战, confirm a late early-access notice once, and retry if the click is dropped."""
+        if settle_delay > 0:
+            self.sleep(settle_delay)
+        self.click(solo, after_sleep=1)
+        clicks = 1
+        last_click = time.monotonic()
+        last_notice_check = last_click
+        notice_confirmed = False
+        deadline = last_click + 20
+
+        def poll():
+            nonlocal clicks, last_click, last_notice_check, notice_confirmed
+            if self.find_one('team_start_challenge'):
+                return True
+            now = time.monotonic()
+            if not notice_confirmed and now - last_notice_check >= self.EARLY_ACCESS_CHECK_INTERVAL:
+                last_notice_check = now
+                if confirm := self.early_access_confirm():
+                    self.click(confirm, after_sleep=1)
+                    notice_confirmed = True
+                    last_click = time.monotonic()
+                    return False
+            if clicks < self.SOLO_CLICK_ATTEMPTS and now - last_click >= self.SOLO_RETRY_INTERVAL:
+                if self.early_access_confirm():
+                    return False
+                if button := self.solo_challenge_button():
+                    self.log_info(
+                        f'Solo challenge did not open team page; retrying ({clicks + 1}/{self.SOLO_CLICK_ATTEMPTS})')
+                    self.click(button, after_sleep=1)
+                    clicks += 1
+                    last_click = time.monotonic()
+            return False
+
+        return bool(self.wait_until(poll, time_out=max(1, deadline - time.monotonic()), raise_if_not_found=False))
 
     def enter_challenge(self, material_type):
         row = self.read_target_row(material_type)
@@ -361,7 +405,8 @@ class CultivationTask(DomainTask):
                 label=self.material_label(material_type)))
         self.click(buttons[0], after_sleep=1)
         destination, solo = self.wait_until(self.challenge_destination, time_out=20) or (None, None)
-        if destination == 'early_access':
+        after_early_access = destination == 'early_access'
+        if after_early_access:
             # Confirm once; the notice may still be fading out on the next frames.
             self.click(solo, after_sleep=1)
             destination, solo = self.wait_until(
@@ -370,8 +415,11 @@ class CultivationTask(DomainTask):
             raise CultivationError(self.tr('The map opened instead of the challenge. Check the cultivation target.'))
         team_ready = destination == 'team'
         if destination == 'detail' and material_type == self.WEEKLY_MATERIAL:
-            self.click(solo, after_sleep=1)
-            team_ready = self.wait_feature('team_start_challenge', time_out=20, raise_if_not_found=False)
+            if after_early_access:
+                team_ready = self.enter_solo_challenge(solo, settle_delay=0.5)
+            else:
+                self.click(solo, after_sleep=1)
+                team_ready = self.wait_feature('team_start_challenge', time_out=20, raise_if_not_found=False)
         if not team_ready:
             raise CultivationError(self.tr('Team page did not open. Stopped. Check the selected challenge.'))
         self.click_team_challenge()
