@@ -5,6 +5,7 @@ import cv2
 import numpy as np
 
 from src.char.BaseChar import BaseChar, SwitchPriority
+from src.char.dynamic_rotation import healer_renewal_needed
 
 
 class Lumi(BaseChar):
@@ -87,12 +88,17 @@ class Lumi(BaseChar):
 
     def get_switch_priority(self, current_char=None, has_intro=False,
                             target_low_con=False):
-        # 반주 대상이나 다른 캐릭터의 MUST 우선순위를 강제 변경하지 않는다.
-        if (self.QUICKSWAP_ENABLED and not has_intro
+        base = super().get_switch_priority(current_char, has_intro, target_low_con)
+        # Return is a preference, not an override of intro or support renewal.
+        if (base == SwitchPriority.NORMAL and self.QUICKSWAP_ENABLED
+                and not has_intro and not target_low_con
+                and current_char is not None and current_char is not self
+                and not self.is_current_char
                 and time.monotonic() < self._return_until
-                and self.time_elapsed_accounting_for_freeze(self.last_switch_time) > 1.0):
+                and not self.task._target_has_switch_cd(self)
+                and not healer_renewal_needed(self, current_char)):
             return SwitchPriority.HIGH
-        return super().get_switch_priority(current_char, has_intro, target_low_con)
+        return base
 
     def _finish(self):
         self._return_until = 0.0

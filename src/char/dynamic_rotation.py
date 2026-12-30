@@ -3,6 +3,18 @@
 from src.char.BaseChar import SwitchPriority
 
 
+def healer_renewal_needed(actor, current_char):
+    """Use the existing burst policy's eligibility rules for buff renewal."""
+    return any(
+        char is not None and char is not current_char
+        and char.is_healer and not char.has_buff()
+        and not char.healer_full_con_switch_locked()
+        and not actor.task._target_has_switch_cd(char)
+        and actor.time_elapsed_accounting_for_freeze(char.last_switch_in_time) >= 10.0
+        for char in actor.task.chars
+    )
+
+
 def burst_switch_priority(actor, base, current_char, has_intro, target_low_con):
     # Preserve existing non-normal priorities and outro allocation.
     if (base != SwitchPriority.NORMAL or has_intro or target_low_con
@@ -11,13 +23,8 @@ def burst_switch_priority(actor, base, current_char, has_intro, target_low_con):
             or not actor._liberation_available
             or actor.task._target_has_switch_cd(actor)):
         return base
-    # Let the normal selector handle support buff renewal when needed.
-    for char in actor.task.chars:
-        if (char is not None and char is not current_char and char.is_healer
-                and not char.has_buff() and not char.healer_full_con_switch_locked()
-                and not actor.task._target_has_switch_cd(char)
-                and actor.time_elapsed_accounting_for_freeze(char.last_switch_in_time) >= 10.0):
-            return base
+    if healer_renewal_needed(actor, current_char):
+        return base
     return SwitchPriority.HIGH + 5
 
 
