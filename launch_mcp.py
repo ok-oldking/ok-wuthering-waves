@@ -62,7 +62,9 @@ def start(project, config, admin):
         args.append('--require-admin')
     try:
         result = shell.ShellExecuteEx(
-            fMask=shellcon.SEE_MASK_NOCLOSEPROCESS, lpVerb='runas' if admin else 'open',
+            # This CLI has no message loop. pywin32 311 names SEE_MASK_NOASYNC FLAG_DDEWAIT.
+            fMask=shellcon.SEE_MASK_NOCLOSEPROCESS | shellcon.SEE_MASK_FLAG_DDEWAIT,
+            lpVerb='runas' if admin else 'open',
             lpFile=sys.executable, lpParameters=subprocess.list2cmdline(args),
             lpDirectory=str(project), nShow=win32con.SW_HIDE)
     except win32api.error as exc:

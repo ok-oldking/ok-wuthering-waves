@@ -66,6 +66,16 @@ class TestMcpLaunch(unittest.TestCase):
 
 @unittest.skipUnless(os.name == 'nt', 'Windows MCP launcher')
 class TestWindowsLaunch(unittest.TestCase):
+    def test_synchronous_launch_retains_process_handle(self):
+        for admin, verb in ((True, 'runas'), (False, 'open')):
+            with self.subTest(verb=verb), patch.object(launcher.shell, 'ShellExecuteEx') as execute:
+                handle = object()
+                execute.return_value = {'hProcess': handle}
+                self.assertIs(launcher.start(Path.cwd(), 'config:config', admin), handle)
+                execute.assert_called_once()
+                self.assertEqual(execute.call_args.kwargs['fMask'], 0x140)
+                self.assertEqual(execute.call_args.kwargs['lpVerb'], verb)
+
     def test_readiness_waits_for_identity_probe(self):
         server = dict(pid=22, url='http://127.0.0.1:1234/mcp', token='test-only')
         with patch('mcp.client.streamable_http.streamable_http_client') as transport, \
