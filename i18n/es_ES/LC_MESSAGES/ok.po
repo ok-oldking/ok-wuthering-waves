@@ -2136,8 +2136,11 @@ msgstr ""
 "No se pudo volver al mundo abierto tras el paso de la caja de Eco: {error}"
 
 #: src/task/DailyTask.py
-msgid "Cultivation Target requires Simplified Chinese; farming Tacet Suppression instead."
-msgstr "El Objetivo de mejora requiere chino simplificado; se usará Supresión Tácita en su lugar."
+msgid "Could not detect Simplified Chinese from the game window title. Check the game language and restart the game. Farming Tacet Suppression instead."
+msgstr "No se detectó chino simplificado en el título de la ventana del juego. Comprueba el idioma del juego y reinícialo. Esta vez se usará Supresión Tácita."
+
+msgid "Cultivation Target was not loaded. Farming Tacet Suppression instead."
+msgstr "No se cargó la tarea Objetivo de mejora. Esta vez se usará Supresión Tácita."
 
 msgid "🎁 4.0 Livestream Code Redemption"
 msgstr "🎁 Canje de códigos de la transmisión 4.0"

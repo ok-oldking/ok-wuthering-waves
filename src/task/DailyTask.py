@@ -124,16 +124,20 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
         target = self.config.get('Which to Farm', self.support_tasks[0])
         additional_tasks = self.config.get(ADDITIONAL_TASKS) or []
         farm_all_nests = AUTO_FARM_NIGHTMARE_NEST in additional_tasks
-        # CultivationTask requires Simplified Chinese game UI (game_lang, not app UI locale).
-        cultivation_task = (
-            self.get_task_by_class(CultivationTask)
-            if target == CULTIVATION_TARGET and self.game_lang == 'zh_CN'
-            else None
-        )
-        if target == CULTIVATION_TARGET and cultivation_task is None:
-            self.log_info(self.tr('Cultivation Target requires Simplified Chinese; farming Tacet Suppression instead.'),
-                          notify=True)
-            target = self.support_tasks[0]
+        cultivation_task = None
+        if target == CULTIVATION_TARGET:
+            # Check the game language, independent of the OK-WW interface language.
+            simplified = self.game_lang == 'zh_CN'
+            if simplified:
+                cultivation_task = self.get_task_by_class(CultivationTask)
+            if cultivation_task is None:
+                if simplified:
+                    message = self.tr('Cultivation Target was not loaded. Farming Tacet Suppression instead.')
+                else:
+                    message = self.tr('Could not detect Simplified Chinese from the game window title. '
+                                      'Check the game language and restart the game. Farming Tacet Suppression instead.')
+                self.log_info(message, notify=True)
+                target = self.support_tasks[0]
         farm_daily_echo = (
             self.config.get('Farm Nightmare Nest for Daily Echo')
             and not daily_reward_ready

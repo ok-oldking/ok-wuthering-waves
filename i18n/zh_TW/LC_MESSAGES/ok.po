@@ -2294,8 +2294,11 @@ msgid "Could not return to the open world after the Echo box step: {error}"
 msgstr "聲骸箱子流程結束後返回大世界失敗：{error}"
 
 #: src/task/DailyTask.py
-msgid "Cultivation Target requires Simplified Chinese; farming Tacet Suppression instead."
-msgstr "培養目標僅支援簡體中文，改為刷無音區。"
+msgid "Could not detect Simplified Chinese from the game window title. Check the game language and restart the game. Farming Tacet Suppression instead."
+msgstr "未能從遊戲視窗標題辨識出簡體中文。請確認遊戲語言已設為簡體中文，並重新啟動遊戲。這次改刷無音區。"
+
+msgid "Cultivation Target was not loaded. Farming Tacet Suppression instead."
+msgstr "培養目標任務未載入，這次改刷無音區。"
 
 msgid "🎁 4.0 Livestream Code Redemption"
 msgstr "🎁 4.0前瞻兌換碼"

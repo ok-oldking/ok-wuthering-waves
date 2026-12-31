@@ -665,7 +665,7 @@ class TestDailyCultivationTarget(unittest.TestCase):
         lookup = {CultivationTask: cultivation}
         daily.get_task_by_class = Mock(side_effect=lambda cls: lookup.get(cls) or (
             tacet if cls.__name__ == 'TacetTask' else nightmare))
-        for name in ('ensure_main', 'leave_realm_after_login', 'sleep', 'claim_daily', 'claim_mail',
+        for name in ('ensure_main', 'leave_realm_after_login', 'redeem_codes_once', 'sleep', 'claim_daily', 'claim_mail',
                      'claim_battle_pass', 'run_additional_tasks', 'log_info', 'log_debug', 'log_error',
                      'screenshot', 'run_task_by_class'):
             setattr(daily, name, Mock())
@@ -687,14 +687,34 @@ class TestDailyCultivationTarget(unittest.TestCase):
         self.assertEqual([], task.supported_languages)
 
     def test_daily_falls_back_to_tacet_when_game_lang_is_not_zh_cn(self):
-        daily, cultivation, tacet, _ = self.make_daily(used=30)
+        for lang in ('zh_TW', 'en_US', 'unknown_lang'):
+            with self.subTest(lang=lang):
+                daily, cultivation, tacet, _ = self.make_daily(used=30)
+                tacet.farm_tacet.return_value = 60
+
+                self.run_daily(daily, game_lang=lang)
+
+                cultivation.farm_cultivation.assert_not_called()
+                tacet.farm_tacet.assert_called_once_with(daily=True, used_stamina=30, config=daily.config)
+                daily.claim_daily.assert_called_once_with()
+                warning = daily.log_info.call_args_list[0]
+                self.assertIn('window title', warning.args[0])
+                self.assertIn('restart the game', warning.args[0])
+                self.assertTrue(warning.kwargs['notify'])
+
+    def test_daily_missing_cultivation_task_is_not_a_language_error(self):
+        daily, _, tacet, _ = self.make_daily(used=30)
+        lookup = daily.get_task_by_class.side_effect
+        daily.get_task_by_class.side_effect = lambda cls: None if cls is CultivationTask else lookup(cls)
         tacet.farm_tacet.return_value = 60
 
-        self.run_daily(daily, game_lang='en_US')
+        self.run_daily(daily, game_lang='zh_CN')
 
-        cultivation.farm_cultivation.assert_not_called()
         tacet.farm_tacet.assert_called_once_with(daily=True, used_stamina=30, config=daily.config)
-        daily.claim_daily.assert_called_once_with()
+        warning = daily.log_info.call_args_list[0]
+        self.assertIn('not loaded', warning.args[0])
+        self.assertNotIn('Chinese', warning.args[0])
+        self.assertTrue(warning.kwargs['notify'])
 
     def test_skipped_pass_still_runs_remaining_tasks_and_reports_skip(self):
         daily, _, _, _ = self.make_daily()
