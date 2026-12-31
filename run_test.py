@@ -2,7 +2,6 @@
 
 import faulthandler
 import os
-import sys
 import unittest
 from unittest.mock import patch
 
@@ -24,13 +23,7 @@ def main():
     # needs OCR. Template-only tests never start the native model loader.
     with patch('ok.task.TaskExecutor.TaskExecutor.init_default_ocr', lambda self: None), \
             patch('ok.task.task.BaseTask.tr', translate_for_test):
-        program = unittest.main(module=None, verbosity=2, exit=False)
-    result = program.result
-    if not result.wasSuccessful():
-        for test, tb in result.failures + result.errors:
-            last = tb.strip().splitlines()[-1] if tb.strip() else ''
-            print(f'::error title=Test failed::{os.path.basename(sys.argv[1])} | {test} | {last}')
-        raise SystemExit(1)
+        unittest.main(module=None, verbosity=2)
 
 
 if __name__ == '__main__':

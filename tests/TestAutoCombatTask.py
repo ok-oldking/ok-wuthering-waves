@@ -180,7 +180,7 @@ class TestAutoCombatTask(unittest.TestCase):
 
         self.assertTrue(self.task.run())
 
-        self.task.get_current_char.assert_called_with(raise_exception=False)
+        self.task.get_current_char.assert_called_once_with()
         self.task.sleep.assert_called_once_with(0.1)
         self.task.reset_auto_combat.assert_not_called()
         self.task.combat_end.assert_called_once()
