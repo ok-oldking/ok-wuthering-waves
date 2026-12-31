@@ -7,7 +7,7 @@ import numpy as np
 from ok import Logger, TaskDisabledException, WaitFailedException, color_range_to_bound
 from src.task.BaseCombatTask import BaseCombatTask, CharDeadException, CharRevivedException, white_color
 from src.task import boss_picker
-from src.task.BaseWWTask import FIELD_BOSS_COUNT, RECHALLENGE_TEXT, TEAM_SCREEN_FEATURES
+from src.task.BaseWWTask import FIELD_BOSS_COUNT, RECHALLENGE_TEXT, TEAM_SCREEN_FEATURES, invert_for_ocr
 from src.task.WWOneTimeTask import WWOneTimeTask
 from ok import find_boxes_by_name
 from src.task.task_icons import task_icon
@@ -978,13 +978,26 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
         self.wait_click_feature('gray_start_battle', relative_x=-1, raise_if_not_found=True,
                                 click_after_delay=0.5, threshold=0.8)
 
+    def ocr_boss_name(self, box):
+        """Read the boss name, retrying the crop inverted when the normal pass drops it."""
+        texts = self.ocr(box=box, target_height=540, name='boss_lv_text') or []
+        if sum(len(str(getattr(b, 'name', '') or '').strip()) for b in texts) >= 2:
+            return texts
+        inverted = self.ocr(box=box, target_height=540, name='boss_lv_text',
+                            frame_processor=invert_for_ocr) or []
+        if sum(len(str(getattr(b, 'name', '') or '').strip()) for b in inverted) > sum(
+                len(str(getattr(b, 'name', '') or '').strip()) for b in texts):
+            logger.info('boss name OCR: inverted pass recovered more text')
+            return inverted
+        return texts
+
     def check_boss_name(self):
         # self.combat_wait_time = self.config.get("Combat Wait Time", 0)
         # self.set_night = self.config.get('Change Time to Night')
         if self.game_lang != 'zh_CN':
             return
-        texts = self.ocr(box=self.box_of_screen(1269 / 3840, 10 / 2160, 2533 / 3840, 140 / 2160, hcenter=True),
-                         target_height=540, name='boss_lv_text')
+        texts = self.ocr_boss_name(self.box_of_screen(
+            1269 / 3840, 10 / 2160, 2533 / 3840, 140 / 2160, hcenter=True))
         for key, value in self.boss_dict.items():
             s = value.get('name')
             fps_text = find_boxes_by_name(texts, re.compile(s, re.IGNORECASE))
