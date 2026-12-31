@@ -311,21 +311,25 @@ class TestCultivationTask(unittest.TestCase):
         self.task.ocr.return_value = [text, cancel, confirm]
         self.assertIs(confirm, self.task.early_access_confirm())
 
-    def test_early_access_then_dropped_solo_click_retries_and_succeeds(self):
+    def run_early_access_solo(self, on_solo, on_late_confirm=None, expect_error=False):
+        self.setUp()
         button = self.prepare_weekly_entry()
         text = Box(600, 500, 700, 30, name='目标区域限时提前开放，提前到达可能影响剧情体验，是否确认前往？')
         cancel = Box(600, 680, 60, 25, name='取消')
         confirm = Box(1230, 680, 60, 25, name='确认')
         solo = Box(1520, 980, 60, 25, name='单人挑战')
+        self.task.click.reset_mock()
+        self.task.sleep.reset_mock()
+        self.task.click_team_challenge.reset_mock()
         state = {'stage': 'direct'}
         now = [0.0]
 
         def ocr(x1, y1, x2, y2):
             if x1 == 0.82:
                 return [button]
-            if x1 == 0.2 and state['stage'] == 'early_access':
+            if x1 == 0.2 and state['stage'] in ('early_access', 'late_early_access'):
                 return [text, cancel, confirm]
-            if x1 == 0.55 and state['stage'] == 'detail':
+            if x1 == 0.55 and state['stage'] in ('detail', 'late_early_access'):
                 return [solo]
             return []
 
@@ -333,11 +337,17 @@ class TestCultivationTask(unittest.TestCase):
             now[0] += after_sleep
             if target is button:
                 state['stage'] = 'early_access'
-            elif target is confirm:
+            elif target is confirm and state['stage'] == 'early_access':
                 state['stage'] = 'detail'
             elif target is solo:
-                if sum(1 for c in self.task.click.call_args_list if c.args[0] is solo) >= 2:
-                    state['stage'] = 'team'
+                solo_clicks = sum(1 for c in self.task.click.call_args_list if c.args[0] is solo)
+                next_stage = on_solo(solo_clicks)
+                if next_stage:
+                    state['stage'] = next_stage
+            elif target is confirm and state['stage'] == 'late_early_access' and on_late_confirm:
+                next_stage = on_late_confirm()
+                if next_stage:
+                    state['stage'] = next_stage
 
         def sleep(seconds):
             now[0] += seconds
@@ -355,11 +365,22 @@ class TestCultivationTask(unittest.TestCase):
         self.task.click.side_effect = click
         self.task.sleep.side_effect = sleep
         self.task.wait_until.side_effect = wait_until
-        self.task.find_one.side_effect = lambda name: True if (name == 'team_start_challenge' and state['stage'] == 'team') else None
+        self.task.find_one.side_effect = (
+            lambda name: True if (name == 'team_start_challenge' and state['stage'] == 'team') else None
+        )
 
         with patch('src.task.CultivationTask.time.monotonic', side_effect=lambda: now[0]):
-            self.task.enter_challenge('技能升级材料')
+            if expect_error:
+                with self.assertRaises(CultivationError):
+                    self.task.enter_challenge('技能升级材料')
+            else:
+                self.task.enter_challenge('技能升级材料')
+        return button, confirm, solo
 
+    def test_early_access_then_dropped_solo_click_retries_and_succeeds(self):
+        button, confirm, solo = self.run_early_access_solo(
+            on_solo=lambda clicks: 'team' if clicks >= 2 else None,
+        )
         self.assertEqual(
             [call(button, after_sleep=1), call(confirm, after_sleep=1),
              call(solo, after_sleep=1), call(solo, after_sleep=1)],
@@ -369,120 +390,28 @@ class TestCultivationTask(unittest.TestCase):
         self.task.click_team_challenge.assert_called_once()
 
     def test_late_early_access_after_solo_confirmed_once_only(self):
-        button = self.prepare_weekly_entry()
-        text = Box(600, 500, 700, 30, name='目标区域限时提前开放，提前到达可能影响剧情体验，是否确认前往？')
-        cancel = Box(600, 680, 60, 25, name='取消')
-        confirm = Box(1230, 680, 60, 25, name='确认')
-        solo = Box(1520, 980, 60, 25, name='单人挑战')
         for opens_team in (True, False):
             with self.subTest(opens_team=opens_team):
-                self.task.click.reset_mock()
-                self.task.click_team_challenge.reset_mock()
-                state = {'stage': 'direct'}
-                now = [0.0]
-
-                def ocr(x1, y1, x2, y2):
-                    if x1 == 0.82:
-                        return [button]
-                    if x1 == 0.2 and state['stage'] in ('early_access', 'late_early_access'):
-                        return [text, cancel, confirm]
-                    if x1 == 0.55 and state['stage'] in ('detail', 'late_early_access'):
-                        return [solo]
-                    return []
-
-                def click(target, after_sleep=0):
-                    now[0] += after_sleep
-                    if target is button:
-                        state['stage'] = 'early_access'
-                    elif target is confirm and state['stage'] == 'early_access':
-                        state['stage'] = 'detail'
-                    elif target is solo:
-                        state['stage'] = 'late_early_access'
-                    elif target is confirm and state['stage'] == 'late_early_access' and opens_team:
-                        state['stage'] = 'team'
-
-                def sleep(seconds):
-                    now[0] += seconds
-
-                def wait_until(condition, time_out=0, **kwargs):
-                    deadline = now[0] + time_out
-                    while now[0] <= deadline:
-                        result = condition()
-                        if result:
-                            return result
-                        now[0] += 0.2
-                    return None
-
-                self.task.ocr.side_effect = ocr
-                self.task.click.side_effect = click
-                self.task.sleep.side_effect = sleep
-                self.task.wait_until.side_effect = wait_until
-                self.task.find_one.side_effect = (
-                    lambda name: True if (name == 'team_start_challenge' and state['stage'] == 'team') else None
+                button, confirm, solo = self.run_early_access_solo(
+                    on_solo=lambda _: 'late_early_access',
+                    on_late_confirm=lambda: 'team' if opens_team else None,
+                    expect_error=not opens_team,
                 )
-
-                with patch('src.task.CultivationTask.time.monotonic', side_effect=lambda: now[0]):
-                    if opens_team:
-                        self.task.enter_challenge('技能升级材料')
-                        self.task.click_team_challenge.assert_called_once()
-                    else:
-                        with self.assertRaises(CultivationError):
-                            self.task.enter_challenge('技能升级材料')
-                        self.task.click_team_challenge.assert_not_called()
-
                 self.assertEqual(
                     [call(button, after_sleep=1), call(confirm, after_sleep=1),
                      call(solo, after_sleep=1), call(confirm, after_sleep=1)],
                     self.task.click.call_args_list,
                 )
+                if opens_team:
+                    self.task.click_team_challenge.assert_called_once()
+                else:
+                    self.task.click_team_challenge.assert_not_called()
 
     def test_solo_retries_after_early_access_are_bounded(self):
-        button = self.prepare_weekly_entry()
-        text = Box(600, 500, 700, 30, name='目标区域限时提前开放，提前到达可能影响剧情体验，是否确认前往？')
-        cancel = Box(600, 680, 60, 25, name='取消')
-        confirm = Box(1230, 680, 60, 25, name='确认')
-        solo = Box(1520, 980, 60, 25, name='单人挑战')
-        state = {'stage': 'direct'}
-        now = [0.0]
-
-        def ocr(x1, y1, x2, y2):
-            if x1 == 0.82:
-                return [button]
-            if x1 == 0.2 and state['stage'] == 'early_access':
-                return [text, cancel, confirm]
-            if x1 == 0.55 and state['stage'] == 'detail':
-                return [solo]
-            return []
-
-        def click(target, after_sleep=0):
-            now[0] += after_sleep
-            if target is button:
-                state['stage'] = 'early_access'
-            elif target is confirm:
-                state['stage'] = 'detail'
-
-        def sleep(seconds):
-            now[0] += seconds
-
-        def wait_until(condition, time_out=0, **kwargs):
-            deadline = now[0] + time_out
-            while now[0] <= deadline:
-                result = condition()
-                if result:
-                    return result
-                now[0] += 0.2
-            return None
-
-        self.task.ocr.side_effect = ocr
-        self.task.click.side_effect = click
-        self.task.sleep.side_effect = sleep
-        self.task.wait_until.side_effect = wait_until
-        self.task.find_one.side_effect = lambda name: None
-
-        with patch('src.task.CultivationTask.time.monotonic', side_effect=lambda: now[0]):
-            with self.assertRaises(CultivationError):
-                self.task.enter_challenge('技能升级材料')
-
+        button, confirm, solo = self.run_early_access_solo(
+            on_solo=lambda _: None,
+            expect_error=True,
+        )
         self.assertEqual(
             [call(button, after_sleep=1), call(confirm, after_sleep=1),
              call(solo, after_sleep=1), call(solo, after_sleep=1), call(solo, after_sleep=1)],
