@@ -100,6 +100,8 @@ class DomainTask(WWOneTimeTask, BaseCombatTask):
                 self.make_sure_in_world()
                 self.realm_entry_at_heal_point = True
                 return False, must_use
+            except WaitFailedException:
+                return self.recover_unreached_treasure(must_use)
             can_continue, used = self.use_stamina(once=self.stamina_once, must_use=must_use)
             self.info_incr('used stamina', used)
             must_use -= used
@@ -132,6 +134,18 @@ class DomainTask(WWOneTimeTask, BaseCombatTask):
                                     threshold=0.6, time_out=1)
         self.wait_in_team_and_world(time_out=self.teleport_timeout)
         self.sleep(1)
+
+    def recover_unreached_treasure(self, must_use):
+        """The chest never appeared: the team died after combat ended, or enemies are still alive (#1668)."""
+        logger.warning('Domain chest was not reached. Leaving the domain to re-enter from the guidebook.')
+        self.screenshot('domain_treasure_not_reached')
+        died = bool(self.find_one('revive_confirm_hcenter_vcenter', threshold=0.8))
+        if died:
+            self.realm_entry_at_heal_point = False
+            self.revive_action()
+        self.make_sure_in_world()
+        self.realm_entry_at_heal_point = died
+        return False, must_use
 
     def recover_domain_rechallenge(self, must_use):
         logger.warning('Domain rechallenge did not reach the next start prompt. Re-entering from the guidebook.')

@@ -3,6 +3,7 @@ import re
 
 from ok import Logger, TaskDisabledException
 from src.Labels import Labels
+from src.task import guide_targets as guide
 from src.task.CultivationTask import CultivationTask
 from src.task.FarmEchoTask import FarmEchoTask
 from src.task.ForgeryTask import ForgeryTask
@@ -13,11 +14,15 @@ from src.task.TacetTask import TacetTask
 from src.task.SimulationTask import SimulationTask
 from src.task.WWOneTimeTask import WWOneTimeTask
 from src.task.BaseCombatTask import BaseCombatTask
+from src.task.BaseWWTask import CONTINUE_PROMPT_PATTERN, NOTIFICATION_RED
 from src.task.EchoBoxMixin import EchoBoxMixin
 from src.task.task_icons import task_icon
 
 logger = Logger.get_logger(__name__)
 
+BATTLE_PASS_TITLE = re.compile(r'^(?:先[约約][电電][台臺]|Pioneer\s*Podcast|先駆ラジオ)$', re.I)
+BATTLE_PASS_UNLOCK = re.compile(r'^(?:立即解[锁鎖]|Unlock Now)$', re.I)
+BATTLE_PASS_CONFIRM = re.compile(r'^(?:确定|確定|Confirm|OK)$', re.I)
 CHECK_WEEKLY_GARDEN = 'Check Weekly Garden'
 AUTO_FARM_NIGHTMARE_NEST = 'Auto Farm all Nightmare Nest'
 MERGE_ECHO_IF_DISCARDED_OVER_1000 = 'Merge Echo If discarded > 1000'
@@ -25,6 +30,15 @@ TELEPORT_AND_FARM_4C_ECHO = 'Teleport and Farm 4C Echo'
 ADDITIONAL_TASKS = 'Additional Tasks to Run After Daily Task'
 USE_ECHO_BOX_FOR_DAILY = 'Use Echo Box for Daily Echo'
 CULTIVATION_TARGET = 'Cultivation Target'
+CLAIM_VERSION_REWARDS = 'Claim Version Rewards'
+
+EVENTS_HEADER = re.compile(r'^(推荐活动|推薦活動|Featured Events|Recommended Events|Events)$', re.I)
+GIFT_EVENT = re.compile(r'赠礼|贈禮|签到|簽到|献礼|獻禮|\b(?:gifts?|check[ -]?in|log[ -]?in)\b', re.I)
+CLAIM_CARD = re.compile(r'^(可[领領]取|Claimable|Claim)$', re.I)
+CHECK_IN_STATE = re.compile(r'^(?:[待已](?:签到|簽到|[领領]取)|Claimed|Locked|Not Claimed)$', re.I)
+CLAIM_GIFT = re.compile(r'^(?:(?:免费|免費|全部|可)?[领領]取(?:[奖獎][励勵])?|Claim(?: All| Rewards?)?)$', re.I)
+GIFT_RESTRICTIONS = re.compile(r'购买|購買|消耗|充值|自选|自選|兑换|兌換|purchase|spend|select one|exchange', re.I)
+REWARD_POPUP = re.compile(r'^(?:获得|獲得|获得物品|獲得物品|获得奖励|獲得獎勵|Items Obtained|Rewards Obtained)$', re.I)
 
 
 class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
@@ -38,6 +52,7 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
         self.support_schedule_task = True
         self.support_tasks = ["Tacet Suppression", "Forgery Challenge", "Simulation Challenge", CULTIVATION_TARGET]
         self.default_config = {
+            CLAIM_VERSION_REWARDS: True,
             'Which to Farm': self.support_tasks[0],
             'Which Tacet Suppression to Farm': 1,  # starts with 1
             'Which Forgery Challenge to Farm': 1,  # starts with 1
@@ -47,6 +62,7 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
             ADDITIONAL_TASKS: [CHECK_WEEKLY_GARDEN],
         }
         self.config_description = {
+            CLAIM_VERSION_REWARDS: 'Check event gifts and collect all mail attachments at the start of each run.',
             'Which Tacet Suppression to Farm': 'The Tacet Suppression number in the F2 list.',
             'Which Forgery Challenge to Farm': 'The Forgery Challenge number in the F2 list.',
             'Which to Farm': 'Cultivation Target follows the Guidebook cultivation target and the '
@@ -87,6 +103,10 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
         self.add_exit_after_config()
         self.description = "Login, claim monthly card, farm echo, and claim daily reward"
 
+    def post_init(self):
+        super().post_init()
+        guide.install_target_editor(self)
+
     def run(self):
         self.validate_additional_tasks()
 
@@ -95,18 +115,29 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
         self.ensure_main(time_out=180)
         self.leave_realm_after_login()
         self.redeem_codes_once()
+        version_rewards = self.config.get(CLAIM_VERSION_REWARDS, True)
+        if version_rewards:
+            self.claim_version_rewards()
 
         used_stamina, daily_reward_ready = self.open_daily()
         need_stamina = not daily_reward_ready and used_stamina < 180
         target = self.config.get('Which to Farm', self.support_tasks[0])
         additional_tasks = self.config.get(ADDITIONAL_TASKS) or []
         farm_all_nests = AUTO_FARM_NIGHTMARE_NEST in additional_tasks
-        cultivation_task = self.get_task_by_class(CultivationTask) if target == CULTIVATION_TARGET else None
-        if target == CULTIVATION_TARGET and cultivation_task is None:
-            # CultivationTask is only registered for zh_CN (supported_languages).
-            self.log_info(self.tr('Cultivation Target requires Simplified Chinese; farming Tacet Suppression instead.'),
-                          notify=True)
-            target = self.support_tasks[0]
+        cultivation_task = None
+        if target == CULTIVATION_TARGET:
+            # Check the game language, independent of the OK-WW interface language.
+            simplified = self.game_lang == 'zh_CN'
+            if simplified:
+                cultivation_task = self.get_task_by_class(CultivationTask)
+            if cultivation_task is None:
+                if simplified:
+                    message = self.tr('Cultivation Target was not loaded. Farming Tacet Suppression instead.')
+                else:
+                    message = self.tr('Could not detect Simplified Chinese from the game window title. '
+                                      'Check the game language and restart the game. Farming Tacet Suppression instead.')
+                self.log_info(message, notify=True)
+                target = self.support_tasks[0]
         farm_daily_echo = (
             self.config.get('Farm Nightmare Nest for Daily Echo')
             and not daily_reward_ready
@@ -166,7 +197,8 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
         if not tacet_farmed:
             self.claim_daily()
 
-        self.claim_mail()
+        if not version_rewards:
+            self.claim_mail()
         self.sleep(1)
         battle_pass_opened = self.claim_battle_pass()
         self.run_additional_tasks()
@@ -307,25 +339,89 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
         # A number alone can also appear over the world HUD.
         if self.in_team()[0] or self.in_world():
             return False
+        if self.is_browser():
+            if self.find_one(Labels.esc_setting):
+                return False
+            if len(self.ocr(0.048, 0.03, 0.23, 0.095, match=BATTLE_PASS_TITLE)) != 1:
+                return False
+            # The level badge sits to the left of the XP fraction.
+            return len(self.ocr(0.12, 0.17, 0.20, 0.26, match=re.compile(r'^(?:Lv\.?\s*)?\d{1,3}$', re.I))) == 1
         return bool(self.ocr(0.2, 0.13, 0.32, 0.22, match=re.compile(r'\d+')))
+
+    def _terminal_battle_pass(self):
+        if not self.find_one(Labels.esc_setting):
+            return None
+        entries = self.ocr(0.40, 0.20, 0.94, 0.36, match=BATTLE_PASS_TITLE)
+        return entries[0] if len(entries) == 1 else None
+
+    def _open_battle_pass(self):
+        if self.is_browser():
+            # Escape opens the Terminal without holding a browser modifier.
+            self.send_key('esc')
+            entry = self.wait_until(self._terminal_battle_pass, time_out=5, settle_time=0.3)
+            if not entry:
+                return False
+            # The icon is directly above its caption in the first row.
+            self.click(entry.center()[0], round(self.height * 0.19))
+        else:
+            try:
+                self.send_key_down('alt')
+                self.sleep(0.05)
+                self.click_relative(0.86, 0.05)
+            finally:
+                self.send_key_up('alt')
+        return self.wait_until(self.battle_pass_open, time_out=10, settle_time=1)
+
+    def _battle_pass_reward_button(self):
+        # Read a single frame. The paid unlock and free dismissal share a row.
+        # With the paid channel unlocked the game skips that prompt and leaves
+        # a reward summary that expects a click on its continue text.
+        texts = self.ocr(0.16, 0.18, 0.84, 0.96, threshold=0.8)
+        if not self.find_boxes(texts, REWARD_POPUP, self.box_of_screen(0.35, 0.19, 0.65, 0.34)):
+            return None
+        if self.find_boxes(texts, GIFT_RESTRICTIONS):
+            return None
+        unlock = self.find_boxes(texts, BATTLE_PASS_UNLOCK)
+        confirm = self.find_boxes(texts, BATTLE_PASS_CONFIRM)
+        if unlock or confirm:
+            if len(unlock) != 1 or len(confirm) != 1:
+                return None
+            if not self.find_boxes(unlock, boundary=self.box_of_screen(0.21, 0.85, 0.46, 0.96)):
+                return None
+            if self.find_boxes(confirm, boundary=self.box_of_screen(0.54, 0.85, 0.79, 0.96)):
+                return confirm[0]
+            return None
+        prompts = self.find_boxes(texts, CONTINUE_PROMPT_PATTERN,
+                                  self.box_of_screen(0.22, 0.82, 0.78, 0.96))
+        return prompts[0] if len(prompts) == 1 else None
+
+    def _wait_for_battle_pass_rewards(self):
+        confirmed = False
+
+        def page_ready():
+            nonlocal confirmed
+            if button := self._battle_pass_reward_button():
+                if not confirmed:
+                    self.click(button, after_sleep=0.5)
+                    confirmed = True
+                return False
+            return self.battle_pass_open()
+
+        return self.wait_until(page_ready, time_out=10, settle_time=1)
 
     def claim_battle_pass(self):
         self.log_info(self.tr('battle pass'))
-        self.send_key_down('alt')
-        try:
-            self.sleep(0.05)
-            self.click_relative(0.86, 0.05)
-        finally:
-            self.send_key_up('alt')
-
-        opened = self.wait_until(self.battle_pass_open, time_out=10, settle_time=1)
+        opened = self._open_battle_pass()
         if opened:
             self.click_relative(0.04, 0.3, after_sleep=1)
             self.click_relative(0.68, 0.91, hcenter=True, after_sleep=3)
             self.click_relative(0.04, 0.17, after_sleep=2)
-            self.click_relative(0.68, 0.91, hcenter=True, after_sleep=2)
-            self.wait_until(self.battle_pass_open, time_out=10, settle_time=1)
-        else:
+            # Never send the claim coordinate through a dialog left by the first tab.
+            opened = self._wait_for_battle_pass_rewards()
+            if opened:
+                self.click_relative(0.68, 0.91, hcenter=True, after_sleep=2)
+                opened = self._wait_for_battle_pass_rewards()
+        if not opened:
             self.log_warning(self.tr('Battle Pass page not detected. Skipping rewards.'), screenshot=True)
         self.ensure_main()
         return bool(opened)
@@ -377,6 +473,131 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
             self.info_set('total daily points', result[0])
             return result[0]
         return None
+
+    def claim_version_rewards(self):
+        self.info_set('current task', 'check version rewards')
+        try:
+            self.send_key('f1', after_sleep=1.5)
+            self.check_event_gifts()
+        except TaskDisabledException:
+            raise
+        except Exception as e:
+            self.log_warning(f'Skipping event gifts: {e}')
+        self.ensure_main(time_out=20)
+
+        # Version launch gifts and maintenance compensation arrive by mail.
+        # Move the usual daily mail collection here on enabled runs.
+        try:
+            self.claim_mail(only_if_new=True)
+        except TaskDisabledException:
+            raise
+        except Exception as e:
+            self.log_warning(f'Skipping version mail: {e}')
+            self.ensure_main(time_out=20)
+
+    def check_event_gifts(self):
+        # F1 opens the recommended list. Pages overlap, and claiming a gift
+        # can remove its notification without removing the event.
+        visited = set()
+        for _ in range(3):
+            texts = self.ocr(log=False)
+            if not self.find_boxes(texts, EVENTS_HEADER, self.box_of_screen(0, 0, 0.3, 0.12)):
+                return
+            sidebar = self.box_of_screen(0.078, 0.12, 0.21, 0.95)
+            for event in self.find_boxes(texts, GIFT_EVENT, sidebar):
+                if event.name in visited:
+                    continue
+                visited.add(event.name)
+                self.click(event, after_sleep=1.2)
+                if not self.claim_event_gift(event.name):
+                    return
+            # The red overflow arrow jumps to the next group of notifications.
+            arrow = self.box_of_screen(0.135, 0.925, 0.153, 0.945)
+            if self.calculate_color_percentage(NOTIFICATION_RED, arrow) < 0.25:
+                return
+            self.click(arrow, after_sleep=1)
+
+    def claim_event_gift(self, name):
+        texts = self.ocr(log=False)
+        title = self.box_of_screen(0.5, 0.09, 1, 0.25)
+        if not any(b.name == name for b in self.find_boxes(texts, boundary=title)):
+            return True
+        if self.find_boxes(texts, GIFT_RESTRICTIONS, self.box_of_screen(0.22, 0.1, 1, 0.96)):
+            return True
+        # A check-in card must have sibling day states. A one-off gift has a
+        # standalone claim button at the bottom. Never follow previews or links.
+        cards = self.box_of_screen(0.5, 0.3, 1, 0.86)
+        targets = self.find_boxes(texts, CLAIM_CARD, cards)
+        if len(targets) > 1:
+            grid = self._check_in_days(name, texts)
+            if grid:
+                return self._claim_check_in_days(name, grid)
+        if not self.find_boxes(texts, CHECK_IN_STATE, cards):
+            targets = self.find_boxes(texts, CLAIM_GIFT, self.box_of_screen(0.74, 0.87, 0.98, 0.96))
+        if len(targets) != 1:
+            return True
+        return self._claim_one_gift(name, targets[0])
+
+    def _claim_one_gift(self, name, button):
+        self.log_info(f'Claiming event gift: {name}')
+        self.click(button, after_sleep=1.5)
+        if not self.ocr(0.3, 0.15, 0.7, 0.35, match=REWARD_POPUP, log=False):
+            # Stop on an unexpected dialog. Returning to the world will cancel it.
+            return False
+        self.back(after_sleep=1)
+        return True
+
+    def _check_in_days(self, name, texts):
+        # Require a complete, numbered CN seven-day grid. The last card spans two columns.
+        if not self.find_boxes(texts, EVENTS_HEADER, self.box_of_screen(0, 0, 0.3, 0.12)):
+            return
+        if len(self.find_boxes(texts, name, self.box_of_screen(0.5, 0.09, 1, 0.25))) != 1:
+            return
+        if self.find_boxes(texts, GIFT_RESTRICTIONS, self.box_of_screen(0.22, 0.1, 1, 0.96)):
+            return
+        panel = self.box_of_screen(0.5, 0.3, 1, 0.86)
+        labels = self.find_boxes(texts, re.compile(r'^(?:可领取|已领取|待签到)$'), panel)
+        digits = self.find_boxes(texts, re.compile(r'^0[1-7]$'), panel)
+        if len(labels) != 7 or len(digits) != 7 or self.find_boxes(texts, REWARD_POPUP):
+            return
+        if self.find_boxes(texts, re.compile('补签|支付|确认|奖励预览'), self.box_of_screen(0.22, 0.1, 1, 0.96)):
+            return
+
+        # Match each day to its own label, independent of OCR traversal order.
+        def at(box, x, y):
+            bx, by = box.center()
+            return (box.confidence >= 0.93 and abs(bx / self.width - x) < 0.025
+                    and abs(by / self.height - y) < 0.025)
+
+        result = []
+        for day in range(7):
+            row, col = divmod(day, 4)
+            x = 0.568 + col * 0.1094
+            number = [b.name for b in digits if at(b, x, 0.346 + row * 0.272)]
+            label = [b for b in labels if at(b, x + (0.081 if day == 6 else 0.027), 0.544 + row * 0.272)]
+            if number != [f'{day + 1:02}'] or len(label) != 1:
+                return
+            if result and result[-1].name == '待签到' and label[0].name != '待签到':
+                return
+            result.append(label[0])
+        return result
+
+    def _claim_check_in_days(self, name, grid):
+        expected = [box.name for box in grid]
+        # One claim per observed day. Never proceed from a stale button or changed page.
+        while '可领取' in expected:
+            self.next_frame()
+            grid = self._check_in_days(name, self.ocr(log=False))
+            if not grid or [box.name for box in grid] != expected:
+                return False
+            day = expected.index('可领取')
+            if not self._claim_one_gift(name, grid[day]):
+                return False
+            expected[day] = '已领取'
+            grid = self._check_in_days(name, self.ocr(log=False))
+            if not grid or [box.name for box in grid] != expected:
+                return False
+        return True
 
     def claim_daily(self):
         self.info_set('current task', 'claim daily')

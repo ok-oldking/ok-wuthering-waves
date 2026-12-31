@@ -2,6 +2,58 @@
 
 Release history starts at v3.0.0.
 
+## v4.0.4 (2026-12-31)
+- Fixed the cloud game browser closing right after launch in v4.0.3 (#2005).
+- When the reward chest in a domain cannot be reached after two tries, the run now leaves the domain and retries within the existing limit instead of ending the task with an error (#2001).
+- When Cultivation Target cannot run, the notification now says whether Simplified Chinese was not detected from the game window title or the task was not loaded. Daily Task still farms Tacet Suppression instead.
+
+## v4.0.3 (2026-12-30)
+- Auto Main Quest alerts you and hands over control when it gets stuck. Once you clear the obstacle, it resumes automatically and notifies you once.
+- On the Simplified Chinese game client, you can pick 4-Cost bosses by portrait. Your selection survives restarts. The Simplified Chinese app also lets you choose multiple nests or one Tacet Field by icon and name.
+- Cloud players can choose how the game locks the mouse. When farming 4-Cost Echoes with teleport enabled, you can allow browser restarts after errors. This is off by default.
+- Manual Standard Fusion on the Simplified Chinese client can repeat batches and stay on the fusion screen. Lock every Echo you want to keep first. Unlocked Echoes may be consumed even without a discard mark.
+- Fixed timeouts after selecting an Echo’s main stat. Batch enhancement now preserves other screenshots.
+- Fixed F2 targeting for weekly bosses and Tacet Fields, weekly progress readings and detection of the fifth cultivation reward when the last card is clipped.
+- Fixed a retry failure when connecting to an already connected child session.
+
+## v4.0.2 (2026-12-27)
+- Daily Task claims pending seven-day sign-in gifts one at a time instead of skipping the page when two or more are available (#1974).
+- Daily Task closes the Battle Pass reward result popup, so it no longer reports claimed rewards as skipped (#1972).
+- Domain runs detect the reward chest icon more reliably at 2560×1440 (#1938). If the chest still cannot be reached, the run leaves the domain and tries again with a retry limit instead of ending the Daily Task (#1668).
+- Resonator material farming no longer stops when the same material name is read in Simplified and Traditional characters (#1937). It confirms the notice for areas opened ahead of the story (#1976) and finds Echo rows with two-line names or far down a long list (#1975).
+- Auto Login keeps checking for the monthly card for one minute after login, so a late card is claimed (#1936).
+- Auto Combat reads a full Concerto ring correctly at resolutions below 1080p, so supports leave with their Outro Skill as intended (#1971).
+- Fixed the squeezed layout of the multi-account configuration dialog (#1979).
+- The Echo box step recognizes the "Valuables" Bag tab in the English client. Later steps have not been checked in English yet (#1922).
+- Updated ok-script to 3.0.35. This fixes a startup crash with older Visual C++ runtimes (#1948), cropped screenshots in Windows child sessions with display scaling, child sessions that never connected because the helper started under the system account, and pages that could push the main window past the screen edge.
+
+## v4.0.1 (2026-12-23)
+- When paired with just a healer, Aemeath now stays on the field and attacks whether or not she triggers her Intro Skill.
+- Fixed a crash that could occur when restarting Windows Graphics Capture (WGC).
+
+## v4.0.0 (2026-12-23)
+- Daily Task now dismisses the free Battle Pass reward popup with Confirm and checks that the Battle Pass page has returned before continuing. The paid track stays locked.
+
+## v3.8.39 (2026-12-22)
+- Auto Combat now recognizes Anna and uses her Fusion support rotation.
+- Login waits through long game updates and reconnects to the restarted client without opening a second copy.
+- Daily Task now checks for check-in gifts and collects mail attachments at the start of each run. You can turn off Claim Version Rewards, which is enabled by default.
+- Removed the expired version 3.8 GalGame and Rahai Blocks tasks.
+
+## v3.8.38 (2026-12-22)
+- When farming Nameless Explorer Echoes in the F2 challenge, the task now verifies Rechallenge and waits for the boss before moving. It stops if the arena stays empty.
+- In the cloud browser, the pointer is hidden over the game and centering the camera no longer moves it. You can turn either option off in Cloud Game settings.
+- Added a local configuration transfer module with backups. Transferring browser login data requires separate permission on export and import. There is no in-app button yet.
+
+## v3.8.37 (2026-12-21)
+- The cloud browser now adjusts its window once to fit the game around the toolbar and borders, then respects manual resizing.
+- Daily tasks in the browser now check the Battle Pass title and level so the XP bar no longer causes rewards to be skipped.
+- When farming Resonator materials in Simplified Chinese, OK-WW rechecks stock on the cultivation page if reward details are unreadable. It stops if the increase cannot be verified.
+
+## v3.8.36 (2026-12-20)
+- When changing Echo main stats in the Simplified Chinese game, OK-WW now distinguishes CRIT Rate from CRIT DMG and stops if it cannot verify the selection.
+- In browser mode, daily tasks open the Battle Pass from the Terminal and skip rewards if the page cannot be verified.
+
 ## v3.8.35 (2026-12-19)
 - Cloud startup checks the browser page size even when the desktop window is smaller. On PC, OK-WW checks for an existing game process or window before launching again.
 - Cultivation farming follows the selected material row, checks weekly attempts and stops if the map opens instead of the challenge.

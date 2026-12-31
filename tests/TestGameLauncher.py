@@ -11,6 +11,89 @@ import config
 from src import game_launcher
 
 
+class TestUpdateRestart(unittest.TestCase):
+    def setUp(self):
+        self.now = 0
+        self.task = Mock()
+        self.task.exit_is_set.return_value = False
+        self.task.executor.exit_event.wait.side_effect = self.advance
+        self.controller = self.task._app.start_controller
+        self.controller.check_device_error.return_value = None
+        self.manager = self.task.executor.device_manager
+        self.manager.uses_child_session.return_value = False
+        self.manager.get_exe_path.return_value = 'Wuthering Waves.exe'
+        self.manager.get_preferred_device.return_value = {
+            'device': 'windows', 'connected': False, 'full_path': 'Client-Win64-Shipping.exe',
+        }
+        self.window = self.manager.hwnd_window
+        self.window.capture_target_signature = (0,)
+        self.pids = set()
+
+    def advance(self, seconds):
+        self.now += seconds
+
+    def restart(self):
+        with patch.object(game_launcher, 'time', monotonic=lambda: self.now), \
+                patch('ok.child_session.win_api.current_session_id', return_value=1), \
+                patch.object(game_launcher, '_game_pids', side_effect=lambda *_: self.pids):
+            return game_launcher.wait_for_update_restart(self.task, 10)
+
+    def test_old_window_then_gap_then_headless_process_then_capture(self):
+        def poll():
+            self.window.capture_target_signature = (10 if self.now < 8 else 20 if self.now >= 240 else 0,)
+            self.pids = {1} if self.now < 9 else {2} if self.now >= 110 else set()
+
+        self.window.do_update_window_size.side_effect = poll
+        self.controller.check_device_error.side_effect = ['capture not ready', None]
+        self.assertTrue(self.restart())
+        self.assertEqual(self.now, 241)
+        self.controller.start_device.assert_not_called()
+
+    def test_missing_restart_launches_once_only_after_continuous_absence(self):
+        def poll():
+            self.pids = {1} if 60 <= self.now < 80 else set()
+
+        self.window.do_update_window_size.side_effect = poll
+        self.controller.start_device.return_value = False
+        self.assertFalse(self.restart())
+        self.assertEqual(self.now, 80 + game_launcher.RESTART_GRACE)
+        self.controller.start_device.assert_called_once_with()
+
+    def test_process_appearing_during_last_refresh_prevents_launch(self):
+        def refresh(current):
+            self.pids = {2}
+            self.window.capture_target_signature = (20,)
+
+        self.manager.do_refresh.side_effect = refresh
+        self.assertTrue(self.restart())
+        self.controller.start_device.assert_not_called()
+
+    def test_no_launch_for_stuck_process_without_window(self):
+        self.pids = {1}
+        self.assertFalse(self.restart())
+        self.assertEqual(self.now, game_launcher.RESTART_TIMEOUT)
+        self.controller.start_device.assert_not_called()
+
+    def test_cancellation_during_final_refresh_prevents_launch(self):
+        def cancel(current):
+            self.task.exit_is_set.return_value = True
+
+        self.manager.do_refresh.side_effect = cancel
+        self.assertFalse(self.restart())
+        self.controller.start_device.assert_not_called()
+
+    def test_only_matching_game_and_bootstrap_in_target_session_count(self):
+        paths = {str(Path('game', name)) for name in ('client.exe', 'bootstrap.exe')}
+        processes = [
+            Mock(pid=pid, info={'name': name}, exe=Mock(return_value=str(Path(folder, name))))
+            for pid, folder, name in [(1, 'game', 'client.exe'), (2, 'game', 'bootstrap.exe'),
+                                      (3, 'other', 'client.exe'), (4, 'game', 'client.exe')]
+        ]
+        with patch.object(game_launcher.psutil, 'process_iter', return_value=processes), \
+                patch('ok.child_session.win_api.process_session_id', side_effect=lambda pid: 2 if pid == 4 else 1):
+            self.assertEqual(game_launcher._game_pids(paths, 1), {1, 2})
+
+
 class TestGameLauncher(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()

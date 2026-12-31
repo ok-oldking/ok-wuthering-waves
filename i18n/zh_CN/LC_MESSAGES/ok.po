@@ -504,7 +504,7 @@ msgid "Task completed"
 msgstr "任务完成"
 
 msgid "Which Tacet Suppression to Farm"
-msgstr "刷第几个无音区(F2列表)"
+msgstr "无音区目标"
 
 msgid "back_up_stamina"
 msgstr "备用体力"
@@ -516,7 +516,7 @@ msgid "used all stamina"
 msgstr "体力已用尽"
 
 msgid "The Tacet Suppression number in the F2 list."
-msgstr "F2列表中第几个无音区"
+msgstr "按 F2 原序号选择无音区"
 
 msgid "Please start in game world and in team!"
 msgstr "请在大世界并在队伍中开始!"
@@ -652,7 +652,7 @@ msgid "Nightmare Nest Task"
 msgstr "梦魇巢穴"
 
 msgid "Auto Farm all Nightmare Nest"
-msgstr "自动刷所有梦魇巢穴"
+msgstr "自动刷所选聚落"
 
 msgid "Select boss profile (includes Combat Wait Time)"
 msgstr "选择Boss配置 (已包含战斗开始前等待时间)"
@@ -767,7 +767,7 @@ msgid "Nightmare Purification"
 msgstr "梦魇拔除"
 
 msgid "Tacet Discord Nest"
-msgstr "残像聚落"
+msgstr "残象聚落"
 
 msgid "Switch to Healer before and after Combat"
 msgstr "战斗前后切换到治疗角色"
@@ -1094,7 +1094,7 @@ msgid "Teleport and Farm 4C Echo requires \"Teleport to Boss\" to be enabled in 
 msgstr "选择“传送并刷取4C声骸”时，必须在刷取声骸任务中启用“传送至首领”。"
 
 msgid "Auto Farm all Nightmare Nest requires at least one \"Which to Farm\" option."
-msgstr "选择“自动刷取所有梦魇巢穴”时，“刷取目标”必须至少选择一项。"
+msgstr "选择“自动刷所选聚落”时，“刷取目标”必须至少选择一项。"
 
 msgid "Daily Task Completed"
 msgstr "每日任务已完成"
@@ -1879,14 +1879,6 @@ msgstr "为每个账号分别配置任务。关闭时执行原有多账号每日
 msgid "Edit account order, enabled accounts, tasks and task settings."
 msgstr "编辑账号顺序、启用状态、执行任务及任务配置。"
 
-msgid "Rahai Blocks (Score Mode)"
-msgstr "拉海洛方块（积分模式）"
-
-msgid ""
-"Open the score board before starting. Keep the PC game in the foreground "
-"while the task plays."
-msgstr "启动前打开积分棋盘。运行时请将电脑端游戏保持在前台。"
-
 #: src/task/CultivationTask.py
 msgid "Combat exceeded {seconds} seconds. Stopped. Check the team and retry."
 msgstr "战斗超过 {seconds} 秒。已停止，请检查队伍后重试。"
@@ -2225,8 +2217,11 @@ msgid "Could not return to the open world after the Echo box step: {error}"
 msgstr "声骸箱子流程结束后返回大世界失败：{error}"
 
 #: src/task/DailyTask.py
-msgid "Cultivation Target requires Simplified Chinese; farming Tacet Suppression instead."
-msgstr "培养目标仅支持简体中文，改为刷无音区。"
+msgid "Could not detect Simplified Chinese from the game window title. Check the game language and restart the game. Farming Tacet Suppression instead."
+msgstr "未能从游戏窗口标题识别出简体中文。请确认游戏语言已设为简体中文，并重启游戏。本次改刷无音区。"
+
+msgid "Cultivation Target was not loaded. Farming Tacet Suppression instead."
+msgstr "培养目标任务未加载，本次改刷无音区。"
 
 msgid "🎁 4.0 Livestream Code Redemption"
 msgstr "🎁 4.0前瞻兑换码"
@@ -2295,3 +2290,121 @@ msgstr "未能确认「重新挑战」按钮，已停止。"
 
 msgid "Rechallenge did not finish loading. Stopped."
 msgstr "重新挑战加载超时，已停止。"
+
+msgid "Hide System Cursor"
+msgstr "隐藏系统光标"
+
+msgid "Middle Click Without Moving"
+msgstr "原地点击中键"
+
+msgid "Hide the pointer over the cloud game until you switch devices or disable this option."
+msgstr "在云游戏页面隐藏光标。切换设备或关闭此选项后恢复显示。"
+
+msgid "Keep the pointer in place when centering the camera in cloud games."
+msgstr "在云游戏中重置视角时，保持鼠标指针位置不变。"
+
+msgid "Claim Version Rewards"
+msgstr "领取版本奖励"
+
+msgid "Check event gifts and collect all mail attachments at the start of each run."
+msgstr "每次开始日常任务时，检查并领取签到等活动赠礼和全部邮件附件。"
+
+msgid "Mouse Lock Mode"
+msgstr "锁定鼠标模式"
+
+msgid "How the cloud game page is allowed to lock the mouse. Fake Lock (legacy) is the default and keeps the previous behaviour. Real Pointer Lock: let the page lock it, so the platform hides its in-game pointer and camera input is exact; the window must stay in the foreground. Absolute Coordinates: refuse the lock, the pointer always follows the page coordinates and the in-game pointer stays visible."
+msgstr "云游戏页面请求锁定鼠标时的处理方式。伪锁定（旧）是默认值，沿用原有行为。真实锁定：允许页面锁定鼠标，平台会隐藏游戏内指针，视角输入精确，窗口需要保持在前台。绝对坐标：拒绝锁定，指针始终跟随页面坐标，游戏内指针仍然可见。"
+
+msgid "Cloud Error Restarts"
+msgstr "云游戏出错重启次数"
+
+msgid "Cloud game only: how many times the browser may restart after a freeze, a disconnect or a screen that keeps timing out, before the task stops. 0 keeps the old behaviour (no restart). Entering the cloud game again can queue or use play time, so this is off by default."
+msgstr "仅云游戏：画面卡死、断线或持续识别超时后，浏览器最多重启几次，超过就停止任务。0 保持原行为（不重启）。重新进入云游戏可能需要排队或消耗时长，所以默认关闭。"
+
+msgid ""
+"Manual standard fusion (Simplified Chinese, all Echoes to keep are locked)"
+msgstr "手动标准融合（简中，已锁定所有要保留的声骸）"
+
+msgid ""
+"Manual runs only. Fuse in the Data Bank until fewer than 5 materials remain."
+" Only known quality and rarity warnings are confirmed automatically. "
+"Discarded first changes the sort order only. Lock all Echoes to keep, as "
+"unlocked Echoes may be consumed even if not discarded."
+msgstr ""
+"仅手动运行。通过数据坞连续标准融合，全选后不足 5 "
+"件时停在融合页。仅自动确认已知的品质和稀有度提示。已弃置优先只是排序，可能消耗未锁定且未弃置的声骸。请先锁定要保留的声骸。"
+
+msgid "Real Pointer Lock"
+msgstr "真实锁定"
+
+msgid "Absolute Coordinates"
+msgstr "绝对坐标"
+
+msgid "Fake Lock (legacy)"
+msgstr "伪锁定（旧）"
+
+msgid "🧭 Auto Main Quest"
+msgstr "🧭 自动主线任务"
+
+msgid ""
+"Automatically progress through Main Story Quests (dialogue, combat, travel, "
+"and interaction). Waits for manual help when stuck and resumes "
+"automatically."
+msgstr "自动推进主线任务，包括对话、战斗、移动和交互。卡住时等待玩家协助，脱困后自动接管。"
+
+msgid "Skip Dialog"
+msgstr "自动跳过对话"
+
+msgid "Auto Fast Travel"
+msgstr "自动快速旅行"
+
+msgid "Stuck Timeout (s)"
+msgstr "卡住判定时间(秒)"
+
+msgid "Non-World Stuck Timeout (s)"
+msgstr "非大世界卡住判定时间(秒)"
+
+msgid "Automatically skip or advance quest dialogue, choices, and messages."
+msgstr "自动跳过或推进任务对话、选项与消息弹窗。"
+
+msgid "Automatically fight enemies encountered during main story quests."
+msgstr "自动击败主线任务中遭遇的敌人。"
+
+msgid ""
+"Automatically fast travel to nearby beacons when the objective is far away."
+msgstr "当任务目标较远或跨区域时，自动快速旅行至附近信标。"
+
+msgid "Seconds without navigation progress before requesting help."
+msgstr "寻路无进展达到该秒数后请求手动协助。"
+
+msgid ""
+"Seconds without progress outside the open world before requesting help."
+msgstr "在开放世界外无进展达到该秒数后请求手动协助。"
+
+msgid "Waiting for player"
+msgstr "等待玩家脱困"
+
+msgid "No active Main Story Quest found. Stopping task."
+msgstr "未找到可进行的主线任务，任务已停止。"
+
+msgid "Automatic control restored. Main quest continues."
+msgstr "已自动接管，主线任务继续执行。"
+
+msgid ""
+"Quest marker lost. Move toward the objective. Control will resume "
+"automatically."
+msgstr "找不到主线标记，请手动靠近目标。脱困后将自动接管。"
+
+msgid "Revive your character. Control will resume automatically."
+msgstr "请手动复活角色，恢复后将自动接管。"
+
+msgid "Main Quest Stuck - Manual Takeover Needed"
+msgstr "主线任务卡住 - 请手动接管"
+
+msgid "Complete the current screen. Control will resume automatically."
+msgstr "请手动处理当前界面，返回主线后将自动接管。"
+
+msgid ""
+"Move past the obstacle toward the objective. Control will resume "
+"automatically."
+msgstr "主线寻路卡住，请手动绕过障碍并靠近目标。脱困后将自动接管。"

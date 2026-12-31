@@ -1831,14 +1831,6 @@ msgstr "계정마다 작업을 따로 설정합니다. 끄면 기존 다중 계�
 msgid "Edit account order, enabled accounts, tasks and task settings."
 msgstr "계정 순서, 활성화 상태, 실행할 작업 및 작업 설정을 편집합니다."
 
-msgid "Rahai Blocks (Score Mode)"
-msgstr "라하이로 블록 (점수 모드)"
-
-msgid ""
-"Open the score board before starting. Keep the PC game in the foreground "
-"while the task plays."
-msgstr "시작 전에 점수 모드의 보드를 열고 실행 중에 PC 게임 창을 전면에 유지하세요."
-
 #: src/task/CultivationTask.py
 msgid "Combat exceeded {seconds} seconds. Stopped. Check the team and retry."
 msgstr "전투가 {seconds}초를 초과했습니다. 중단했습니다. 파티를 확인한 뒤 다시 시도하세요."
@@ -2177,8 +2169,11 @@ msgid "Could not return to the open world after the Echo box step: {error}"
 msgstr "에코 상자 단계 후 오픈 월드로 돌아가지 못했습니다: {error}"
 
 #: src/task/DailyTask.py
-msgid "Cultivation Target requires Simplified Chinese; farming Tacet Suppression instead."
-msgstr "육성 목표는 중국어 간체에서만 지원됩니다. 대신 무음 구역을 파밍합니다."
+msgid "Could not detect Simplified Chinese from the game window title. Check the game language and restart the game. Farming Tacet Suppression instead."
+msgstr "게임 창 제목에서 중국어 간체를 감지하지 못했습니다. 게임 언어를 확인하고 게임을 다시 시작하세요. 이번에는 대신 무음 구역을 파밍합니다."
+
+msgid "Cultivation Target was not loaded. Farming Tacet Suppression instead."
+msgstr "육성 목표 작업을 불러오지 못했습니다. 이번에는 대신 무음 구역을 파밍합니다."
 
 msgid "🎁 4.0 Livestream Code Redemption"
 msgstr "🎁 4.0 방송 교환 코드"
@@ -2247,3 +2242,109 @@ msgstr "재도전 버튼을 확인할 수 없어 중지했습니다."
 
 msgid "Rechallenge did not finish loading. Stopped."
 msgstr "재도전 로딩이 완료되지 않아 중지했습니다."
+
+msgid "Hide System Cursor"
+msgstr "시스템 커서 숨기기"
+
+msgid "Middle Click Without Moving"
+msgstr "커서를 움직이지 않고 가운데 버튼 클릭"
+
+msgid "Hide the pointer over the cloud game until you switch devices or disable this option."
+msgstr "클라우드 게임 화면에서 커서를 숨깁니다. 기기를 전환하거나 이 옵션을 끄면 커서가 다시 표시됩니다."
+
+msgid "Keep the pointer in place when centering the camera in cloud games."
+msgstr "클라우드 게임에서 카메라를 정면으로 돌릴 때 커서 위치를 유지합니다."
+
+msgid "Claim Version Rewards"
+msgstr "버전 보상 수령"
+
+msgid "Check event gifts and collect all mail attachments at the start of each run."
+msgstr "매일 임무를 시작할 때마다 출석 등 이벤트 선물을 확인하고 우편 첨부 보상을 모두 받습니다."
+
+msgid "Mouse Lock Mode"
+msgstr "마우스 잠금 모드"
+
+msgid "How the cloud game page is allowed to lock the mouse. Fake Lock (legacy) is the default and keeps the previous behaviour. Real Pointer Lock: let the page lock it, so the platform hides its in-game pointer and camera input is exact; the window must stay in the foreground. Absolute Coordinates: refuse the lock, the pointer always follows the page coordinates and the in-game pointer stays visible."
+msgstr "클라우드 게임 페이지가 마우스 잠금을 요청할 때의 처리 방식. 가짜 잠금(구)이 기본값이며 기존 동작을 유지한다. 실제 잠금: 페이지의 잠금을 허용하여 플랫폼이 게임 내 포인터를 숨기고 시점 입력이 정확해진다. 창이 전면에 있어야 한다. 절대 좌표: 잠금을 거부하여 포인터가 항상 페이지 좌표를 따르고 게임 내 포인터는 계속 보인다."
+
+msgid "Real Pointer Lock"
+msgstr "실제 잠금"
+
+msgid "Absolute Coordinates"
+msgstr "절대 좌표"
+
+msgid "Fake Lock (legacy)"
+msgstr "가짜 잠금(구)"
+
+msgid "Cloud Error Restarts"
+msgstr "클라우드 게임 재시작 횟수"
+
+msgid "Cloud game only: how many times the browser may restart after a freeze, a disconnect or a screen that keeps timing out, before the task stops. 0 keeps the old behaviour (no restart). Entering the cloud game again can queue or use play time, so this is off by default."
+msgstr "클라우드 게임 전용: 화면 멈춤, 연결 끊김, 인식 시간 초과가 이어질 때 브라우저를 다시 시작할 횟수입니다. 초과하면 작업이 중지됩니다. 0 은 기존 동작(재시작 안 함)입니다. 클라우드 게임 재입장은 대기열이나 플레이 시간을 사용할 수 있어 기본은 꺼짐입니다."
+
+msgid "🧭 Auto Main Quest"
+msgstr "🧭 메인 퀘스트 자동 진행"
+
+msgid ""
+"Automatically progress through Main Story Quests (dialogue, combat, travel, "
+"and interaction). Waits for manual help when stuck and resumes "
+"automatically."
+msgstr ""
+"대화, 전투, 이동, 상호작용을 포함한 메인 임무를 자동 진행합니다. 막히면 플레이어의 도움을 기다린 뒤 자동으로 재개합니다."
+
+msgid "Skip Dialog"
+msgstr "대화 건너뛰기"
+
+msgid "Auto Fast Travel"
+msgstr "자동 빠른 이동"
+
+msgid "Stuck Timeout (s)"
+msgstr "막힘 감지 시간(초)"
+
+msgid "Non-World Stuck Timeout (s)"
+msgstr "비필드 막힘 감지 시간(초)"
+
+msgid "Automatically skip or advance quest dialogue, choices, and messages."
+msgstr "퀘스트 대화, 선택지, 메시지를 자동으로 건너뛰거나 진행합니다."
+
+msgid "Automatically fight enemies encountered during main story quests."
+msgstr "메인 퀘스트 중 만나는 적과 자동으로 전투합니다."
+
+msgid ""
+"Automatically fast travel to nearby beacons when the objective is far away."
+msgstr "목표가 멀리 있을 때 가까운 비콘으로 자동 빠른 이동합니다."
+
+msgid "Seconds without navigation progress before requesting help."
+msgstr "이동이 막힌 후 도움을 요청하기까지의 시간(초)입니다."
+
+msgid ""
+"Seconds without progress outside the open world before requesting help."
+msgstr "오픈 월드 밖에서 진행이 막힌 후 도움을 요청하기까지의 시간(초)입니다."
+
+msgid "Waiting for player"
+msgstr "플레이어 조작 대기 중"
+
+msgid "No active Main Story Quest found. Stopping task."
+msgstr "진행 가능한 메인 퀘스트를 찾지 못해 작업을 중지합니다."
+
+msgid "Automatic control restored. Main quest continues."
+msgstr "자동 조작을 재개했습니다. 메인 임무를 계속 진행합니다."
+
+msgid ""
+"Quest marker lost. Move toward the objective. Control will resume "
+"automatically."
+msgstr "임무 표식을 찾을 수 없습니다. 목표에 가까이 가면 자동 조작을 재개합니다."
+
+msgid "Revive your character. Control will resume automatically."
+msgstr "캐릭터를 부활시키면 자동 조작을 재개합니다."
+
+msgid "Main Quest Stuck - Manual Takeover Needed"
+msgstr "메인 퀘스트 막힘 - 수동 조작 필요"
+
+msgid "Complete the current screen. Control will resume automatically."
+msgstr "현재 화면을 완료하세요. 임무로 돌아가면 자동 조작을 재개합니다."
+
+msgid ""
+"Move past the obstacle toward the objective. Control will resume "
+"automatically."
+msgstr "장애물을 피해 목표에 가까이 가면 자동 조작을 재개합니다."
