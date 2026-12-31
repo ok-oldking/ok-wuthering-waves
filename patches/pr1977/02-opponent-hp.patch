@@ -1,0 +1,14 @@
+diff --git a/src/task/SquareUpTask.py b/src/task/SquareUpTask.py
+index cf039b21d4935ef88edb455c1b69dee712c1e239..01ada524d7f7208f14ec5ce5412a7d9aafea7d8c 100644
+--- a/src/task/SquareUpTask.py
++++ b/src/task/SquareUpTask.py
+@@ -15,7 +15,8 @@ from src.task.square_up.vision import read_dice, read_elixir
+
+ ROLL_BUTTON, PROMPT = (.72, .78, .88, .92), (.34, .19, .66, .26)
+ REROLL, END = (.704, .84), (.814, .84)
+-SCORE, ENEMY_HP, OWN_HP = (.42, .72, .58, .84), (.69, .24, .8, .31), (.24, .84, .33, .9)
++# Keep the opponent's heart icon out of OCR: it can appear as a leading 2.
++SCORE, ENEMY_HP, OWN_HP = (.42, .72, .58, .84), (.714, .24, .8, .31), (.24, .84, .33, .9)
+ ENERGY = (.085, .84, .12, .885)   # Energy shown under Emblem of Flare, such as 3/7
+ SPEED = (.77, .03, .865, .09)     # Speed button in the top right corner
+ DEADLY = 10 ** 6         # Cost of a choice that would defeat ourselves
