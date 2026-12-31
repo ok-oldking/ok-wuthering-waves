@@ -15,6 +15,28 @@ def return_true():
     return True
 
 
+class TestBossBarAnchor(unittest.TestCase):
+    def test_boss_bar_anchor_follows_current_window(self):
+        task = MagicMock()
+        task._in_combat = False
+        task.height_of_screen.return_value = 9
+        task.width_of_screen.return_value = 100
+        with patch('src.combat.CombatCheck.find_color_rectangles', return_value=[]) as find:
+            for width, height, browser, centered in [
+                (3420, 2146, False, False), (3840, 2160, False, True),
+                (2560, 1600, False, False), (3440, 1440, False, True),
+                (2560, 1600, True, True),
+            ]:
+                with self.subTest(width=width, height=height, browser=browser):
+                    task.width, task.height = width, height
+                    task.is_browser.return_value = browser
+                    self.assertFalse(AutoCombatTask.has_health_bar(task))
+                    task.box_of_screen.assert_called_with(
+                        1269 / 3840, 58 / 2160, 2533 / 3840, 200 / 2160,
+                        hcenter=True, vcenter=centered)
+                    self.assertEqual(find.call_args.kwargs['threshold'], 0.85 if browser else 0.95)
+
+
 class TestCombatCheck(TaskTestCase):
     task_class = AutoCombatTask
     config = config
