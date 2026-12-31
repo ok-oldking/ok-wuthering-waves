@@ -66,6 +66,19 @@ class TestMcpLaunch(unittest.TestCase):
 
 @unittest.skipUnless(os.name == 'nt', 'Windows MCP launcher')
 class TestWindowsLaunch(unittest.TestCase):
+    def setUp(self):
+        # The test host itself may have a restricted token.
+        self.consent = self.enterContext(patch.object(launcher, 'consent_available', return_value=True))
+
+    def test_restricted_host_stops_before_runas(self):
+        self.consent.return_value = False
+        with patch.object(launcher.shell, 'ShellExecuteEx') as execute:
+            with self.assertRaisesRegex(RuntimeError, 'restricted token'):
+                launcher.start(Path.cwd(), 'config:config', True)
+            execute.assert_not_called()
+            launcher.start(Path.cwd(), 'config:config', False)
+            execute.assert_called_once()
+
     def test_synchronous_launch_retains_process_handle(self):
         for admin, verb in ((True, 'runas'), (False, 'open')):
             with self.subTest(verb=verb), patch.object(launcher.shell, 'ShellExecuteEx') as execute:
@@ -124,3 +137,18 @@ class TestWindowsLaunch(unittest.TestCase):
                 launcher.wait_ready(Path.cwd(), None)
             with self.assertRaisesRegex(RuntimeError, 'No ready listener'):
                 launcher.wait_ready(Path.cwd(), None, timeout=0)
+
+
+@unittest.skipUnless(os.name == 'nt', 'Windows MCP launcher')
+class TestConsentAvailable(unittest.TestCase):
+    def test_token_types(self):
+        security = launcher.win32security
+        for elevated, kind, expected in (
+                (0, security.TokenElevationTypeLimited, True),
+                (0, security.TokenElevationTypeDefault, True),
+                (1, security.TokenElevationTypeFull, True),
+                (0, security.TokenElevationTypeFull, False)):
+            values = {security.TokenElevation: elevated, security.TokenElevationType: kind}
+            with self.subTest(elevated=elevated, kind=kind), \
+                    patch.object(security, 'GetTokenInformation', side_effect=lambda _, info: values[info]):
+                self.assertIs(launcher.consent_available(), expected)

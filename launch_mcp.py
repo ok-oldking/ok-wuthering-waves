@@ -25,6 +25,18 @@ def elevated(pid):
     return bool(win32security.GetTokenInformation(token, win32security.TokenElevation))
 
 
+def consent_available():
+    """Whether Windows can elevate a runas request made by this process.
+
+    An elevated host can start its tools with a restricted copy of its own token. That copy is
+    unelevated but keeps the Full type, so runas succeeds without consent and without elevation.
+    """
+    token = win32security.OpenProcessToken(win32api.GetCurrentProcess(), win32con.TOKEN_QUERY)
+    return (bool(win32security.GetTokenInformation(token, win32security.TokenElevation))
+            or win32security.GetTokenInformation(token, win32security.TokenElevationType)
+            != win32security.TokenElevationTypeFull)
+
+
 def discover(project):
     from ok.core.mcp_server import discover_mcp_servers
     servers = discover_mcp_servers([project])
@@ -57,6 +69,9 @@ def check_controllers(server):
 
 
 def start(project, config, admin):
+    if admin and not consent_available():
+        raise RuntimeError("This host's restricted token cannot request Windows consent. MCP was not started. "
+                           "Run the same command from a normal desktop terminal, then reuse that server here.")
     args = ['-B', '-X', 'utf8', str(Path(__file__).resolve()), '--serve', '--config', config]
     if admin:
         args.append('--require-admin')

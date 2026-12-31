@@ -79,8 +79,12 @@ checkout, pass the absolute runtime directory and its shortcut-disabled config.
 
 The defaults are the current directory and `config:config`. The helper reuses
 an existing server or requests Windows consent for a hidden runtime when the
-game is elevated. Leave consent to the user. On cancellation, privilege mismatch
-or failed readiness, stop and check discovery before taking further action.
+game is elevated. Leave consent to the user. An elevated host such as Skyreach
+may give its tools a restricted token that cannot request consent. The helper
+then stops before launching. Have the user run the same command from a normal
+desktop terminal, then rerun it here to reuse that server. On cancellation,
+privilege mismatch or failed readiness, stop and check discovery before taking
+further action.
 After verification, use the discovered credentials and check the registered
 task source, loaded revision and live screen before game input.
 
