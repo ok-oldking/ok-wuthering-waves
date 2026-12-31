@@ -2,6 +2,11 @@
 
 El historial comienza en v3.0.0.
 
+## v4.0.4 (2026-12-31)
+- Se corrigió el cierre del navegador del juego en la nube justo después de abrirse en la v4.0.3 (#2005).
+- Si no se llega al cofre de recompensa de un dominio tras dos intentos, ahora se sale del dominio y se reintenta dentro del límite existente, en lugar de terminar la tarea con un error (#2001).
+- Cuando no se puede ejecutar Objetivo de mejora, el aviso indica si no se detectó chino simplificado en el título de la ventana del juego o si no se cargó la tarea. La Tarea Diaria sigue usando Supresión Tácita en su lugar.
+
 ## v4.0.3 (2026-12-30)
 - La Misión Principal Automática te avisa y te cede el control si se atasca. Cuando superas el obstáculo, se reanuda automáticamente y te avisa una sola vez.
 - Con el juego en chino simplificado puedes elegir jefes de coste 4 por retrato. La selección se conserva al reiniciar. Con la aplicación en chino simplificado también puedes elegir varios nidos o un Campo Tácito por icono y nombre.
