@@ -16,6 +16,9 @@ class MultiAccountConfigDialog(Dialog):
         # Start/stop belongs to the task page, including scheduling and cancellation.
         self.editor.start_button.hide()
         self.editor.stop_button.hide()
+        # The dialog footer already provides "Save and Close", which calls save_accounts.
+        # Hide the embedded footer button so there is only one save entry point.
+        self.editor.save_button.hide()
         self.body.addWidget(self.editor)
 
     def _fit(self):
