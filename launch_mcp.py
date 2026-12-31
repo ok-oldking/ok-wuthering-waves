@@ -1,0 +1,179 @@
+"""Start or verify one Windows OK-WW MCP runtime for the specified game."""
+import argparse
+import asyncio
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+import httpx2
+import psutil
+import win32api
+import win32con
+import win32event
+import win32process
+import win32security
+from win32com.shell import shell, shellcon
+
+ELEVATION_MISMATCH = 73
+
+
+def elevated(pid):
+    process = win32api.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    token = win32security.OpenProcessToken(process, win32con.TOKEN_QUERY)
+    return bool(win32security.GetTokenInformation(token, win32security.TokenElevation))
+
+
+def discover(project):
+    from ok.core.mcp_server import discover_mcp_servers
+    servers = discover_mcp_servers([project])
+    if len(servers) > 1:
+        raise RuntimeError("Multiple MCP servers. Resolve the conflict before continuing.")
+    return servers[0] if servers else None
+
+
+def check_controllers(server):
+    # Windows venv redirectors stay alive as parents of the serving interpreter.
+    allowed = {os.getpid(), os.getppid()}
+    if server:
+        process = psutil.Process(server['pid'])
+        allowed.update((process.pid, process.ppid()))
+    for process in psutil.process_iter(['name']):
+        name = (process.info['name'] or '').lower()
+        if process.pid in allowed:
+            continue
+        if name.startswith(('ok-ww', 'ok_ww', 'pyappify')):
+            raise RuntimeError(f"Possible controller PID {process.pid}")
+        if name in ('python.exe', 'pythonw.exe'):
+            try:
+                args = process.cmdline()
+            except psutil.NoSuchProcess:
+                continue
+            except psutil.AccessDenied:
+                raise RuntimeError(f"Cannot rule out controller PID {process.pid}") from None
+            if any(Path(a).name.lower() in ('ok', 'main.py', 'main_debug.py', 'launch_mcp.py') for a in args):
+                raise RuntimeError(f"Possible controller PID {process.pid}")
+
+
+def start(project, config, admin):
+    args = ['-B', '-X', 'utf8', str(Path(__file__).resolve()), '--serve', '--config', config]
+    if admin:
+        args.append('--require-admin')
+    try:
+        result = shell.ShellExecuteEx(
+            fMask=shellcon.SEE_MASK_NOCLOSEPROCESS, lpVerb='runas' if admin else 'open',
+            lpFile=sys.executable, lpParameters=subprocess.list2cmdline(args),
+            lpDirectory=str(project), nShow=win32con.SW_HIDE)
+    except win32api.error as exc:
+        if exc.winerror == 1223:
+            raise RuntimeError("Windows consent cancelled. No retry.") from None
+        raise
+    return result['hProcess']
+
+
+def wait_ready(project, handle, timeout=35):
+    root = win32process.GetProcessId(handle)
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if win32event.WaitForSingleObject(handle, 250) == win32event.WAIT_OBJECT_0:
+            code = win32process.GetExitCodeProcess(handle)
+            if code == ELEVATION_MISMATCH:
+                raise RuntimeError("Windows did not provide the requested elevation. MCP was not started.")
+            raise RuntimeError(f"MCP exited before readiness (exit {code})")
+        server = discover(project)
+        if server:
+            proc = psutil.Process(server['pid'])
+            if root not in [proc.pid, *(p.pid for p in proc.parents())]:
+                raise RuntimeError("Unexpected MCP owner. Refusing to attach.")
+            return server
+    raise RuntimeError(f"No ready listener for PID {root}. Check it before any further launch.")
+
+
+async def verify(server, config, game):
+    from mcp import ClientSession
+    from mcp.client.streamable_http import streamable_http_client
+    headers = {'Authorization': 'Bearer ' + server['token']}
+    async with httpx2.AsyncClient(headers=headers, trust_env=False, timeout=10) as http, \
+            streamable_http_client(server['url'], http_client=http) as (r, w), ClientSession(r, w) as client:
+        await client.initialize()
+
+        async def call(name, **args):
+            result = await client.call_tool(name, args)
+            if result.is_error:
+                raise RuntimeError(f"{name} unavailable. Check the active run before continuing.")
+            return result.structured_content
+
+        # Read-only probe. OK-Script rejects this if another job owns the executor.
+        source = f"""import os, sys, win32process
+from pathlib import Path
+assert os.getpid() == {server['pid']}
+assert Path.cwd().samefile({str(Path.cwd())!r}) and Path(sys.executable).samefile({sys.executable!r})
+assert {config!r} in sys.argv and {config.split(':')[0]!r} in sys.modules
+assert win32process.GetWindowThreadProcessId(self.executor.interaction.hwnd)[1] == {game}
+True"""
+        job = await call('run_code', source=source)
+        while True:
+            state = await call('get_run_status', run_id=job['run_id'])
+            if state['state'] == 'succeeded' and state['result'] == 'True':
+                return
+            if state['state'] in ('failed', 'cancelled', 'succeeded'):
+                raise RuntimeError(f"Runtime identity check failed. Inspect run {job['run_id']}.")
+            await asyncio.sleep(.25)
+
+
+def ensure(project, config, game):
+    if psutil.Process(game).name().lower() != 'client-win64-shipping.exe':
+        raise RuntimeError("Expected a Wuthering Waves game PID")
+    admin = elevated(game)
+    server = discover(project)
+    check_controllers(server)
+    if not server:
+        server = wait_ready(project, start(project, config, admin))
+        check_controllers(server)
+    if not Path(server['project_directory']).samefile(project) or elevated(server['pid']) != admin:
+        raise RuntimeError("MCP project or elevation mismatch. No replacement started.")
+    asyncio.run(asyncio.wait_for(verify(server, config, game), timeout=25))
+    print(f"Verified PID {server['pid']} at {server['url']} admin={admin} game={game} config={config}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--project', type=Path, default=Path.cwd())
+    parser.add_argument('--config', default='config:config')
+    parser.add_argument('--game-pid', type=int)
+    parser.add_argument('--serve', action='store_true', help=argparse.SUPPRESS)
+    parser.add_argument('--require-admin', action='store_true', help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    if not args.serve and not args.game_pid:
+        parser.error('--game-pid is required')
+    project = args.project.resolve(strict=True)
+    module = args.config.partition(':')[0].split('.')
+    if not all(part.isidentifier() for part in module) or not project.joinpath(*module).with_suffix('.py').is_file():
+        parser.error('Expected a config module inside --project')
+    os.chdir(project)
+    if args.serve:
+        if elevated(os.getpid()) != args.require_admin:
+            return ELEVATION_MISMATCH
+        if discover(project):
+            return 1
+        from ok.cli import main as ok_main
+        sys.argv[1:] = ['mcp', '--config', args.config, '--port', '0']
+        return ok_main()
+    # Serialize concurrent requests across check, UAC and child startup.
+    lock = win32event.CreateMutex(None, False, rf'Local\OK-WW-MCP-{args.game_pid}')
+    if win32api.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
+        raise RuntimeError("Another MCP launch check is in progress.")
+    try:
+        ensure(project, args.config, args.game_pid)
+    finally:
+        lock.Close()
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except (RuntimeError, OSError, psutil.Error, win32api.error) as exc:
+        sys.exit(f"MCP launch stopped: {exc}")
+    except ExceptionGroup:
+        sys.exit("MCP verification failed. Check the existing listener and run status before proceeding.")
