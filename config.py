@@ -164,6 +164,7 @@ cloud_config_option = ConfigOption('Cloud Game', {
     'Hide System Cursor': True,
     'Middle Click Without Moving': True,
     'Mouse Lock Mode': 'Fake Lock (legacy)',
+    'Boss Banner Fallback': False,
 }, config_type={
     'Screen Resolution': {
         'type': 'drop_down',
@@ -180,6 +181,11 @@ cloud_config_option = ConfigOption('Cloud Game', {
     'Hide System Cursor': 'Hide the pointer over the cloud game until you switch devices or disable this option.',
     'Middle Click Without Moving': 'Keep the pointer in place when centering the camera in cloud games.',
     'Mouse Lock Mode': 'How the cloud game page is allowed to lock the mouse. Fake Lock (legacy) is the default and keeps the previous behaviour. Real Pointer Lock: let the page lock it, so the platform hides its in-game pointer and camera input is exact; the window must stay in the foreground. Absolute Coordinates: refuse the lock, the pointer always follows the page coordinates and the in-game pointer stays visible.',
+    'Boss Banner Fallback':
+        'Fix "mid-click lock lost in cloud play -> no enemy detected -> leave combat and die while standing". '
+        'When on, a boss name banner still shown at the top of the screen counts as "this fight is not over yet", '
+        'so a frame without a red health bar cannot end combat early; it is auxiliary only and never starts a fight. '
+        'Holds for at most 20 seconds per gap in the health bar. Default off.',
 })
 
 config = {

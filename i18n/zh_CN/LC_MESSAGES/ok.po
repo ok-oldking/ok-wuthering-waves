@@ -2408,3 +2408,9 @@ msgid ""
 "Move past the obstacle toward the objective. Control will resume "
 "automatically."
 msgstr "主线寻路卡住，请手动绕过障碍并靠近目标。脱困后将自动接管。"
+
+msgid "Boss Banner Fallback"
+msgstr "首领名字条兜底"
+
+msgid "Fix \"mid-click lock lost in cloud play -> no enemy detected -> leave combat and die while standing\". When on, a boss name banner still shown at the top of the screen counts as \"this fight is not over yet\", so a frame without a red health bar cannot end combat early; it is auxiliary only and never starts a fight. Holds for at most 20 seconds per gap in the health bar. Default off."
+msgstr "修掉云游戏中键锁敌丢包后「识别不到敌人→脱战站桩被打死」的问题。开启后，屏幕顶部首领名字条仍在就视为「这场还没打完」，某一帧读不到红血条也不提前脱战；它只是辅助判据，不会主动开打。血条断档期间最多撑 20 秒，默认关闭。"

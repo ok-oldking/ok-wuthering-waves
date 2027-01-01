@@ -2344,3 +2344,9 @@ msgid ""
 "Move past the obstacle toward the objective. Control will resume "
 "automatically."
 msgstr "障害物を避けて目標に近づいてください。自動操作を再開します。"
+
+msgid "Boss Banner Fallback"
+msgstr "ボス名バナーのフォールバック"
+
+msgid "Fix \"mid-click lock lost in cloud play -> no enemy detected -> leave combat and die while standing\". When on, a boss name banner still shown at the top of the screen counts as \"this fight is not over yet\", so a frame without a red health bar cannot end combat early; it is auxiliary only and never starts a fight. Holds for at most 20 seconds per gap in the health bar. Default off."
+msgstr "クラウドゲームで中クリックのロックが外れ「敵を検出できず戦闘を離脱して棒立ちで倒される」問題を修正します。オンにすると、画面上部のボス名バナーが表示されている間は「まだ戦闘中」とみなし、赤い HP バーが読めないフレームでも戦闘を早期に終了しません。あくまで補助判定で、戦闘を開始することはありません。HP バーが途切れている間は最大 20 秒まで維持します。既定はオフです。"
