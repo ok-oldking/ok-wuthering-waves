@@ -6,6 +6,11 @@ on:
       tag:
         description: Release tag (defaults to the latest release)
         required: false
+      artifact:
+        description: The Windows files, or one Mac file of an existing release
+        type: choice
+        options: [windows, macos, macos-dmg]
+        default: windows
 
 permissions:
   contents: read
@@ -18,15 +23,23 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Without arch: macos/arm64 is the DMG, which updates must never receive.
+          - artifact: macos
+            filename: 'ok-ww-mac-arm64-China-full-*.zip'
+            os: macos
+            arch: ''
           # Preserve the address used by existing installations and OK-Manager.
-          - filename: 'ok-ww-win32-China-full-*.zip'
+          - artifact: windows
+            filename: 'ok-ww-win32-China-full-*.zip'
             os: ''
             arch: ''
-          - filename: 'ok-ww-win32-China-setup-*-http-update.exe'
+          - artifact: windows
+            filename: 'ok-ww-win32-China-setup-*-http-update.exe'
             os: win
             arch: x64
     steps:
       - uses: MirrorChyan/uploading-action@v1
+        if: matrix.artifact == (inputs.artifact || 'windows')
         with:
           filetype: latest-release
           filename: ${{ matrix.filename }}
@@ -39,3 +52,25 @@ jobs:
           owner: ok-oldking
           repo: ok-wuthering-waves
           upload_token: ${{ secrets.MirrorChyanUploadToken }}
+
+  # MirrorChyan refuses a DMG while macos/arm64 is set to incremental updates. The action
+  # would report that in a public issue, so this runs its upload script directly.
+  macos-dmg:
+    runs-on: ubuntu-latest
+    if: inputs.artifact == 'macos-dmg'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: MirrorChyan/uploading-action
+          ref: 0d792b7437b9e7266cbf8396528576dd9caf0922
+          persist-credentials: false
+      - env:
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPLOAD_TOKEN: ${{ secrets.MirrorChyanUploadToken }}
+        run: |
+          [ -n "$TAG" ] || { echo "::error::Enter the release tag."; exit 1; }
+          file="ok-ww-mac-arm64-China-$TAG.dmg"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$file"
+          python -m pip install -r python/requirements.txt
+          python python/upload.py okww "$TAG" macos arm64 stable "$UPLOAD_TOKEN" "$file"

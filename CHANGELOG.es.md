@@ -2,6 +2,31 @@
 
 El historial comienza en v3.0.0.
 
+## v4.0.6 (2027-01-01)
+- Se añadieron instaladores experimentales para Mac con Apple Silicon (macOS 15 o posterior). Arrastra la aplicación del DMG a Aplicaciones, expulsa la imagen y ábrela. La ventana ejecuta las funciones en primer plano ya existentes: entrar al juego, leer el estado diario y la Tarea Diaria con protecciones. Abrir la aplicación no inicia el juego.
+- La versión para Mac se actualiza desde GitHub, o desde MirrorChyan con el paquete China. China y Global son rutas de descarga y actualización: ambas admiten solo el cliente global en chino simplificado, servidor Asia, pantalla principal a 1920×1080 en pantalla completa, con la sesión iniciada y el juego en primer plano.
+- La aplicación para Mac no está firmada ni notarizada por Apple, por lo que macOS puede bloquear la primera apertura.
+
+## v4.0.5 (2027-01-01)
+- Se corrigió que el Jardín se detuviera con un error de reconocimiento al leer un pequeño texto decorativo debajo de los puntos semanales en la guía (#2008).
+- El combate automático ya no falla cuando el personaje actual no se reconoce por un momento (#2016).
+- Se añadió compatibilidad experimental en primer plano con el cliente global en Mac con Apple Silicon, ejecutando desde el código fuente: entrar al juego, leer el estado diario y una Tarea Diaria con protecciones. Requiere chino simplificado, el servidor Asia, la pantalla principal a 1920×1080 en pantalla completa y una sesión ya iniciada. No hay instalador para Mac y el juego debe permanecer en primer plano. Consulta docs/development/mac-foreground.md.
+- Se eliminaron las finas separaciones en los bordes de botones, tarjetas de opciones y filas de tareas.
+
+## v4.0.4 (2026-12-31)
+- Se corrigió el cierre del navegador del juego en la nube justo después de abrirse en la v4.0.3 (#2005).
+- Si no se llega al cofre de recompensa de un dominio tras dos intentos, ahora se sale del dominio y se reintenta dentro del límite existente, en lugar de terminar la tarea con un error (#2001).
+- Cuando no se puede ejecutar Objetivo de mejora, el aviso indica si no se detectó chino simplificado en el título de la ventana del juego o si no se cargó la tarea. La Tarea Diaria sigue usando Supresión Tácita en su lugar.
+
+## v4.0.3 (2026-12-30)
+- La Misión Principal Automática te avisa y te cede el control si se atasca. Cuando superas el obstáculo, se reanuda automáticamente y te avisa una sola vez.
+- Con el juego en chino simplificado puedes elegir jefes de coste 4 por retrato. La selección se conserva al reiniciar. Con la aplicación en chino simplificado también puedes elegir varios nidos o un Campo Tácito por icono y nombre.
+- En la nube puedes elegir el modo de bloqueo del ratón. Al farmear Ecos de coste 4 con teletransporte, puedes permitir que el navegador se reinicie tras un error. La opción está desactivada por defecto.
+- La fusión estándar manual con el juego en chino simplificado permite procesar varios lotes y permanecer en la pantalla de fusión. Bloquea primero todos los Ecos que quieras conservar. Los demás pueden consumirse aunque no estén marcados para descartar.
+- Se corrigió el tiempo de espera agotado tras elegir el atributo principal de un Eco. La mejora por lotes conserva las demás capturas de pantalla.
+- Se corrigieron la selección de jefes semanales y Campos Tácitos en F2, la lectura del progreso semanal y la ubicación de la quinta recompensa de cultivo cuando la última carta se ve recortada.
+- Se corrigió un fallo que impedía reintentar la conexión del agente cuando el escritorio de la sesión secundaria ya estaba conectado.
+
 ## v4.0.2 (2026-12-27)
 - La Tarea Diaria reclama uno por uno los regalos de inicio de sesión de siete días pendientes, en lugar de omitir la página cuando hay dos o más (#1974).
 - La Tarea Diaria cierra el aviso con el resultado de las recompensas del pase de batalla y ya no indica como omitidas las recompensas reclamadas (#1972).

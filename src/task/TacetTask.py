@@ -87,6 +87,9 @@ class TacetTask(WWOneTimeTask, BaseCombatTask):
             else:
                 open_entry()
                 current, back_up, total = self.get_stamina()
+            if self.mac_foreground:
+                if not daily or must_use < self.stamina_once or current < self.stamina_once:
+                    return stamina_spent
             if total < self.stamina_once:
                 self.not_enough_stamina()
                 return stamina_spent
@@ -115,16 +118,38 @@ class TacetTask(WWOneTimeTask, BaseCombatTask):
                     self.log_info(self.tr('farm_tacet: death recovered, re-enter from F2 book'))
                     self.realm_entry_at_heal_point = True  # 恢复后站在信标上, 从 F2 直接进本
                     break
-                self.pick_f(handle_claim=False)
+                if self.mac_foreground:
+                    self.next_frame()
+                    if not self.find_f_with_claim_text() or not self.pick_f(handle_claim=False):
+                        raise WaitFailedException('Tacet reward is not in reach')
+                else:
+                    self.pick_f(handle_claim=False)
                 self.sleep(2)
-                if not self.has_claim_stamina():
+                if self.mac_foreground:
+                    from src.macos_daily import claim_waveplates
+                    can_continue, used = claim_waveplates(self, must_use)
+                elif not self.has_claim_stamina():
                     self.esc_cancel()
                     self.log_info(self.tr('is not claim treasure, restart challenge'))
                     continue
-                can_continue, used = self.use_stamina(once=self.stamina_once, must_use=must_use)
+                else:
+                    can_continue, used = self.use_stamina(once=self.stamina_once, must_use=must_use)
                 stamina_spent += used
                 self.info_incr('used stamina', used)
                 self.sleep(4)
+                if self.mac_foreground:
+                    from src.task.CultivationTask import CultivationTask
+                    cultivation = self.get_task_by_class(CultivationTask)
+                    buttons = self.wait_until(cultivation.result_buttons, time_out=10)
+                    if not buttons:
+                        raise WaitFailedException('Unconfirmed Tacet result')
+                    if not can_continue:
+                        self.click(buttons['退出副本'], after_sleep=1)
+                        self.wait_in_team_and_world(time_out=120)
+                        return stamina_spent
+                    cultivation.restart_challenge()
+                    must_use -= used
+                    continue
                 if not can_continue:
                     self.click_relative(0.365, 0.853, hcenter=True)
                     self.wait_in_team_and_world(time_out=120)
@@ -132,16 +157,26 @@ class TacetTask(WWOneTimeTask, BaseCombatTask):
                 self.rechallenge_tacet()
                 must_use -= used
 
+    def walk_to_tacet_reward(self):
+        if not self.mac_foreground:
+            return self.walk_to_treasure()
+        if not self.find_f_with_claim_text():
+            self.walk_to_box(self.find_treasure_icon, time_out=8, end_condition=self.find_f_with_claim_text)
+        self.sleep(0.5)
+        self.next_frame()
+        if not self.find_f_with_claim_text():
+            raise WaitFailedException('No confirmed Tacet claim prompt')
+
     def clear_tacet_and_reach_reward(self):
         self.combat_once(target=True)
         try:
-            self.walk_to_treasure()
+            self.walk_to_tacet_reward()
         except WaitFailedException:
             if not self.in_realm() or not self.wait_combat(target=True, time_out=5, raise_if_not_found=False):
                 raise
             logger.info("Tacet reward is unavailable and combat is still active. Resuming in the same arena.")
             self.combat_once(target=True, wait_combat_time=5)
-            self.walk_to_treasure()
+            self.walk_to_tacet_reward()
 
     def find_rechallenge_button(self):
         buttons = self.ocr(0.54, 0.81, 0.72, 0.90, match=RECHALLENGE_TEXT)

@@ -2,6 +2,31 @@
 
 Release history starts at v3.0.0.
 
+## v4.0.6 (2027-01-01)
+- Added experimental Mac installers for Apple silicon (macOS 15 or newer). Drag the app from the DMG to Applications, eject the image and open it. The window runs the existing foreground commands: enter the game, read the daily status and the guarded Daily Task. Opening the app does not start the game.
+- The Mac version updates itself from GitHub, or from MirrorChyan with the China package. China and Global are download and update routes: both support only the global client in Simplified Chinese on the Asia server, full screen on a 1920×1080 main display, already signed in and kept in front.
+- The Mac app is not signed or notarized by Apple, so macOS may block the first launch.
+
+## v4.0.5 (2027-01-01)
+- Fixed Garden stopping with a recognition error when tiny decorative text was read below the weekly points on the guide page (#2008).
+- Auto Combat no longer crashes when the current character is briefly not recognized (#2016).
+- Added experimental foreground support for the global client on Apple Silicon Macs, run from source: entering the game, reading daily status and a guarded Daily Task. It needs Simplified Chinese, the Asia server, a 1920×1080 full-screen main display and an existing login. There is no Mac installer, and the game must stay in front. See docs/development/mac-foreground.md.
+- Removed thin gaps in the borders of buttons, option cards and task rows.
+
+## v4.0.4 (2026-12-31)
+- Fixed the cloud game browser closing right after launch in v4.0.3 (#2005).
+- When the reward chest in a domain cannot be reached after two tries, the run now leaves the domain and retries within the existing limit instead of ending the task with an error (#2001).
+- When Cultivation Target cannot run, the notification now says whether Simplified Chinese was not detected from the game window title or the task was not loaded. Daily Task still farms Tacet Suppression instead.
+
+## v4.0.3 (2026-12-30)
+- Auto Main Quest alerts you and hands over control when it gets stuck. Once you clear the obstacle, it resumes automatically and notifies you once.
+- On the Simplified Chinese game client, you can pick 4-Cost bosses by portrait. Your selection survives restarts. The Simplified Chinese app also lets you choose multiple nests or one Tacet Field by icon and name.
+- Cloud players can choose how the game locks the mouse. When farming 4-Cost Echoes with teleport enabled, you can allow browser restarts after errors. This is off by default.
+- Manual Standard Fusion on the Simplified Chinese client can repeat batches and stay on the fusion screen. Lock every Echo you want to keep first. Unlocked Echoes may be consumed even without a discard mark.
+- Fixed timeouts after selecting an Echo’s main stat. Batch enhancement now preserves other screenshots.
+- Fixed F2 targeting for weekly bosses and Tacet Fields, weekly progress readings and detection of the fifth cultivation reward when the last card is clipped.
+- Fixed a retry failure when connecting to an already connected child session.
+
 ## v4.0.2 (2026-12-27)
 - Daily Task claims pending seven-day sign-in gifts one at a time instead of skipping the page when two or more are available (#1974).
 - Daily Task closes the Battle Pass reward result popup, so it no longer reports claimed rewards as skipped (#1972).

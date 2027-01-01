@@ -1,0 +1,26 @@
+# Apple Silicon packages, built by build_macos.py with PyAppify's tools/pack.py.
+# China and Global are download and update routes. Both support only the global game client.
+name: ok-ww
+icon: icons/icon.png
+
+defaults:
+  main_script: main.py
+  requires_python: "3.12"
+  pip_args: "--no-deps"
+
+updates:
+  github:
+    repo: ok-oldking/ok-wuthering-waves
+  mirrorchyan:
+    rid: okww
+
+profiles:
+  - name: China
+    sources: [mirrorchyan, github]
+  - name: Global
+    sources: [github]
+
+targets:
+  mac-arm64:
+    requirements: requirements-macos.txt
+    outputs: [dmg, zip]

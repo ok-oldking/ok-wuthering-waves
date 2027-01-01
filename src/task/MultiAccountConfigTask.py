@@ -1,7 +1,5 @@
 import re
 
-import win32api
-
 from ok import PostMessageInteraction
 from ok.task.exceptions import TaskDisabledException, WaitFailedException
 
@@ -46,6 +44,7 @@ class MultiAccountConfigTask(MultiAccountDailyTask):
                 and isinstance(x, (int, float)) and isinstance(y, (int, float))
                 and x >= 1 and y >= 1
                 and isinstance(self.executor.interaction, PostMessageInteraction)):
+            import win32api
             position = self.executor.interaction.capture.get_abs_cords(x, y)
             win32api.SetCursorPos((int(position[0]), int(position[1])))
             self.sleep(0.2)

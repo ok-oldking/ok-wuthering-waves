@@ -43,6 +43,37 @@ DOWNLOAD_ROWS = (
      "Read by the app when it checks for updates; no need to download."),
 )
 
+# Mac packages are optional, so only rows for files that are really in the release are listed.
+MAC_ROWS = (
+    ("ok-ww-mac-arm64-China-{tag}.dmg",
+     "**国内用户推荐。** 首次安装用。使用 Mirror 酱（需 CDK）或 GitHub 更新。",
+     "China installer image. Updates from MirrorChyan (CDK required) or GitHub."),
+    ("ok-ww-mac-arm64-Global-{tag}.dmg",
+     "海外安装包，首次安装用。通过 GitHub 更新。",
+     "**Recommended outside China.** Installer image with GitHub updates."),
+    ("ok-ww-mac-arm64-China-full-{tag}.zip",
+     "与 China DMG 相同的应用，供应用内更新使用，一般无需下载。",
+     "The same app as the China DMG, used by in-app updates. Usually no need to download."),
+    ("ok-ww-mac-arm64-Global-full-{tag}.zip",
+     "与 Global DMG 相同的应用，供应用内更新使用，一般无需下载。",
+     "The same app as the Global DMG, used by in-app updates. Usually no need to download."),
+)
+MAC_NOTES_ZH = (
+    "需要 Apple 芯片和 macOS 15 或更高版本。打开 DMG，把 ok-ww 拖到“应用程序”，推出 DMG 后再启动。"
+    "应用没有 Apple 签名和公证，首次打开可能被 macOS 拦截。\n\n"
+    "Mac 版为实验性功能，可进入游戏、读取日常状态和执行带保护的日常一条龙。仅支持国际服客户端、简体中文、Asia 服、"
+    "主显示器 1920×1080 全屏和已有登录状态，运行时游戏须保持在前台。"
+    "China 和 Global 只是下载与更新线路，不代表支持的服务器。"
+)
+MAC_NOTES_EN = (
+    "Requires Apple silicon and macOS 15 or newer. Open the DMG, drag ok-ww to Applications and eject the image "
+    "before launching. The app is not signed or notarized by Apple, so macOS may block the first launch.\n\n"
+    "The Mac version is experimental. It can enter the game, read the daily status and run a guarded Daily Task. "
+    "It supports only the global game client in Simplified Chinese on the Asia server, full screen on a 1920×1080 "
+    "main display and already signed in. The game must stay in front. "
+    "China and Global are download and update routes, not game servers."
+)
+
 
 OK_MANAGER_SECTION = (
     "### 推荐：用 OK-Manager 安装和更新 / Recommended: install and update with OK-Manager\n\n"
@@ -71,6 +102,20 @@ def build_downloads_section(tag: str, repository: str = DEFAULT_REPOSITORY) -> s
     zh = ["### 下载哪个文件", "", "| 文件 | 说明 |", "| --- | --- |"]
     en = ["### Which file to download", "", "| File | What it is |", "| --- | --- |"]
     for pattern, zh_text, en_text in DOWNLOAD_ROWS:
+        cell = _download_cell(pattern, tag, repository)
+        zh.append(f"| {cell} | {zh_text} |")
+        en.append(f"| {cell} | {en_text} |")
+    return "\n".join(zh) + "\n\n" + "\n".join(en)
+
+
+def build_mac_section(tag: str, assets: Sequence[str], repository: str = DEFAULT_REPOSITORY) -> str | None:
+    """Mac downloads, in Chinese and English, for the files among the release's asset names."""
+    rows = [row for row in MAC_ROWS if tag and row[0].format(tag=tag) in assets]
+    if not any(row[0].endswith(".dmg") for row in rows):
+        return None
+    zh = ["### Mac（Apple 芯片，实验性）", "", MAC_NOTES_ZH, "", "| 文件 | 说明 |", "| --- | --- |"]
+    en = ["### Mac (Apple Silicon, experimental)", "", MAC_NOTES_EN, "", "| File | What it is |", "| --- | --- |"]
+    for pattern, zh_text, en_text in rows:
         cell = _download_cell(pattern, tag, repository)
         zh.append(f"| {cell} | {zh_text} |")
         en.append(f"| {cell} | {en_text} |")
@@ -224,6 +269,7 @@ def build_release_notes(
     end_tag: str = "",
     contributors: Sequence[str] = (),
     repository: str = DEFAULT_REPOSITORY,
+    assets: Sequence[str] = (),
 ) -> str:
     """Build GitHub release notes from English and Chinese changelogs."""
     sections: list[str] = [WARNING_TEXT]
@@ -248,6 +294,9 @@ def build_release_notes(
 
     sections.append(OK_MANAGER_SECTION)
     sections.append(build_downloads_section(tag, repository))
+    mac_section = build_mac_section(tag, assets, repository)
+    if mac_section:
+        sections.append(mac_section)
     sections.append(build_mirrors_section())
     sections.append(INSTALL_FROM_SOURCE_SECTION)
     return "\n\n".join(sections) + "\n"
@@ -259,6 +308,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", default="release_notes.md", help="Output markdown file path")
     parser.add_argument("--en-changelog", default="CHANGELOG.md", help="Path to English changelog")
     parser.add_argument("--zh-changelog", default="CHANGELOG.zh-CN.md", help="Path to Chinese changelog")
+    parser.add_argument("--assets-dir", type=Path, help="Folder with the release files. Mac downloads are listed from it")
     args = parser.parse_args(argv)
 
     start_tag = os.environ.get("START_TAG", "")
@@ -279,6 +329,7 @@ def main(argv: list[str] | None = None) -> int:
         end_tag=end_tag,
         contributors=contributors,
         repository=os.environ.get("GITHUB_REPOSITORY") or DEFAULT_REPOSITORY,
+        assets=[file.name for file in args.assets_dir.iterdir()] if args.assets_dir else (),
     )
     Path(args.output).write_text(content, encoding="utf-8")
     return 0

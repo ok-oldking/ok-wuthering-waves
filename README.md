@@ -53,6 +53,8 @@
 
 也可以在 [Releases](https://github.com/ok-oldking/ok-wuthering-waves/releases/latest) 页面直接下载 ok-ww 的安装包或免安装包，每个文件的用途见发布页的“下载哪个文件”。
 
+Apple 芯片的 Mac 有实验性支持，仅限国际服客户端。发布页的“Mac（Apple 芯片，实验性）”一节会列出该版本的 DMG，没有这一节的版本不含 Mac 安装包。要求和用法见 [Mac 说明](https://github.com/ok-oldking/ok-wuthering-waves/blob/master/docs/development/mac-foreground.md)。
+
 如果 GitHub 下载较慢，可以从 [百度网盘](https://pan.baidu.com/s/1-Hi0nBcLW9dZvg3zSpENng?pwd=vjg2)（提取码 `vjg2`）或 [夸克网盘](https://pan.quark.cn/s/1315d900b582) 免费下载 ok-ww。
 
 ## ✨ 主要功能
@@ -115,7 +117,6 @@
 | [ok-script-tasks](.agents/skills/ok-script-tasks/SKILL.md) | 创建、修改或审查自动化任务。 |
 | [ok-ww-characters](.agents/skills/ok-ww-characters/SKILL.md) | 开发、审查和测试角色自动战斗逻辑。 |
 | [ok-script-i18n](.agents/skills/ok-script-i18n/SKILL.md) | 添加、同步和编译任务界面翻译。 |
-| [pr-review](.agents/skills/pr-review/SKILL.md) | 审查或合并本项目的 GitHub PR。 |
 | [deploy](.agents/skills/deploy/SKILL.md) | 提交已完成的修改，创建版本标签并发布。 |
 | [use-local-venv](.agents/skills/use-local-venv/SKILL.md) | 运行 Python 命令时优先使用仓库的本地虚拟环境。 |
 

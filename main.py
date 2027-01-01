@@ -1,4 +1,10 @@
 if __name__ == '__main__':
+    import sys
+
+    if sys.platform == 'darwin':
+        from src.macos_entry import main
+        sys.exit(main())
+
     import logging
     import pyappify
 

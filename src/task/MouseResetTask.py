@@ -1,3 +1,4 @@
+import sys
 import math
 
 from ok import TriggerTask, Logger
@@ -22,7 +23,7 @@ class MouseResetTask(TriggerTask):
         self.run()
 
     def run(self):
-        if not self.enabled or self.is_browser():
+        if sys.platform == 'darwin' or not self.enabled or self.is_browser():
             return
         logger.debug('schedule mouse reset')
         self.post_mouse_reset(0.01)
@@ -32,7 +33,7 @@ class MouseResetTask(TriggerTask):
             self.handler.post(self.mouse_reset, delay, remove_existing=True)
 
     def mouse_reset(self):
-        if not self.enabled or self.is_browser():
+        if sys.platform == 'darwin' or not self.enabled or self.is_browser():
             return
         try:
             import win32api

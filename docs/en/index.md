@@ -49,6 +49,8 @@ Please note, according to Kuro Games' official Fair Play Declaration for Wutheri
 
 You can also download an ok-ww installer or portable package directly from the [Releases](https://github.com/ok-oldking/ok-wuthering-waves/releases/latest) page; "Which file to download" there explains each file.
 
+Apple silicon Macs have experimental support for the global game client only. Releases with a Mac build list the DMG under "Mac (Apple Silicon, experimental)". Releases without that section have no Mac installer. See the [Mac guide (Chinese)](https://github.com/ok-oldking/ok-wuthering-waves/blob/master/docs/development/mac-foreground.md) for requirements and usage.
+
 ## ✨ Main Features
 <img width="1217" height="945" alt="ok-ww UI demo" src="https://raw.githubusercontent.com/ok-oldking/ok-wuthering-waves/master/readme/demo_en.webp" />
 
@@ -99,7 +101,6 @@ Before evaluating or improving a team, select the team and enter 深境再临 or
 | [ok-script-tasks](https://github.com/ok-oldking/ok-wuthering-waves/blob/master/.agents/skills/ok-script-tasks/SKILL.md) | Create, modify, or review automation tasks. |
 | [ok-ww-characters](https://github.com/ok-oldking/ok-wuthering-waves/blob/master/.agents/skills/ok-ww-characters/SKILL.md) | Develop, review, and test character combat logic. |
 | [ok-script-i18n](https://github.com/ok-oldking/ok-wuthering-waves/blob/master/.agents/skills/ok-script-i18n/SKILL.md) | Add, synchronize, and compile task UI translations. |
-| [pr-review](https://github.com/ok-oldking/ok-wuthering-waves/blob/master/.agents/skills/pr-review/SKILL.md) | Review or merge this project's GitHub PRs. |
 | [deploy](https://github.com/ok-oldking/ok-wuthering-waves/blob/master/.agents/skills/deploy/SKILL.md) | Commit completed changes, create a version tag, and publish. |
 | [use-local-venv](https://github.com/ok-oldking/ok-wuthering-waves/blob/master/.agents/skills/use-local-venv/SKILL.md) | Prefer the repository's local virtual environment for Python commands. |
 

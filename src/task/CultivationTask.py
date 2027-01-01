@@ -658,7 +658,7 @@ class CultivationTask(DomainTask):
             text = compact_text(label.name)
             cy = label.center()[1]
             y_anchor = label.y
-            if text.endswith('无音区') and len(text) > 3:
+            if re.fullmatch(r'.+无音区I?', text):
                 kind = 'tacet'
             elif text.endswith('聚落') and len(text) > 2 and not text.startswith('产出'):
                 kind = 'nightmare'  # OCR may read 梦魇 as 梦魔, so match the suffix only
@@ -676,7 +676,7 @@ class CultivationTask(DomainTask):
                     continue
                 next_box = min(continuations, key=lambda b: b.y - label.y)
                 merged = text + compact_text(next_box.name)
-                if merged.endswith('无音区'):
+                if re.fullmatch(r'.+无音区I?', merged):
                     kind = 'tacet'
                 elif merged.endswith('聚落') and not merged.startswith('产出'):
                     kind = 'nightmare'
@@ -762,7 +762,7 @@ class CultivationTask(DomainTask):
 
     # ---- Entry points ----
 
-    def farm_materials(self, daily=False):
+    def farm_materials(self, daily=False, budget=None):
         """Spend Waveplates on unmet Ascension/Skill rows. Returns Waveplates spent."""
         self._material_claims = 0
         self.open_cultivation()
@@ -777,7 +777,7 @@ class CultivationTask(DomainTask):
             self.info_set(self.tr('Stop Reason'), self.tr('Waveplates below {cost}').format(cost=self.COST))
             self.ensure_main(time_out=30)
             return 0
-        self.farm(stamina)
+        self.farm(stamina if budget is None else min(stamina, budget))
         self.leave_challenge()
         return self._material_claims * self.COST
 
@@ -800,7 +800,10 @@ class CultivationTask(DomainTask):
                 self.farm_nightmare_row()
             spent = 0
             if self.enabled_materials():
-                spent += self.farm_materials(daily=daily)
+                if daily and self.mac_foreground:
+                    spent += self.farm_materials(daily=True, budget=180 - used_stamina)
+                else:
+                    spent += self.farm_materials(daily=daily)
             # Tacet only gets Waveplates once no material row can use them.
             if self.tacet_enabled() and not self.pending_materials():
                 spent += self.farm_tacet_row(daily=daily, used_stamina=used_stamina + spent)

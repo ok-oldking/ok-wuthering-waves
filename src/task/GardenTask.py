@@ -124,6 +124,20 @@ class GardenTask(WWOneTimeTask, BaseWWTask):
         """Only a confirmed score can authorize a run or restart. This says nothing about claimed rewards."""
         boxes = list(texts or ())
         parts = [str(getattr(box, 'name', box)).strip().replace('／', '/') for box in boxes]
+        # Tiny decorative print can be recognized just under the guide's points label.
+        # Keep full-size, overlapping or competing readings subject to the usual checks.
+        if (guide and len(boxes) == 3 and all(hasattr(b, 'x') for b in boxes)
+                and re.fullmatch(r'[0-9]{1,4}', parts[0]) and cls.GARDEN_LABEL.fullmatch(parts[1])):
+            score, label, extra = boxes
+            gap = extra.y - (label.y + label.height)
+            if (score.y + score.height <= label.y and min(score.confidence, label.confidence) >= 0.9
+                    and extra.confidence < 0.7 and 0 < extra.height <= label.height / 3
+                    and 0 <= gap <= label.height / 4
+                    and extra.width >= label.width / 2
+                    and label.x <= extra.x < extra.x + extra.width <= label.x + label.width
+                    and '/' not in parts[2] and not cls.GARDEN_LABEL.search(parts[2])
+                    and not cls.GARDEN_CAP.search(parts[2]) and not re.fullmatch(r'[0-9]{2,}', re.sub(r'[ .,]', '', parts[2]))):
+                boxes, parts = boxes[:2], parts[:2]
         # OCR may split the fraction at the slash. Never join numbers across rows.
         for i in range(1, len(parts)):
             split = parts[i - 1].endswith('/') or parts[i].startswith('/')

@@ -49,6 +49,8 @@
 
 也可以在 [Releases](https://github.com/ok-oldking/ok-wuthering-waves/releases/latest) 頁面直接下載 ok-ww 的安裝檔或免安裝包，每個檔案的用途見發布頁的「Which file to download」。
 
+Apple 晶片的 Mac 有實驗性支援，僅限國際服用戶端。發布頁的「Mac (Apple Silicon, experimental)」一節會列出該版本的 DMG，沒有這一節的版本不含 Mac 安裝檔。需求與用法見 [Mac 說明（簡體中文）](https://github.com/ok-oldking/ok-wuthering-waves/blob/master/docs/development/mac-foreground.md)。
+
 ## ✨ 主要功能
 <img width="1217" height="945" alt="ok-ww 介面示範" src="https://raw.githubusercontent.com/ok-oldking/ok-wuthering-waves/master/readme/demo.webp" />
 
@@ -99,7 +101,6 @@
 | [ok-script-tasks](https://github.com/ok-oldking/ok-wuthering-waves/blob/master/.agents/skills/ok-script-tasks/SKILL.md) | 建立、修改或審查自動化任務。 |
 | [ok-ww-characters](https://github.com/ok-oldking/ok-wuthering-waves/blob/master/.agents/skills/ok-ww-characters/SKILL.md) | 開發、審查和測試角色自動戰鬥邏輯。 |
 | [ok-script-i18n](https://github.com/ok-oldking/ok-wuthering-waves/blob/master/.agents/skills/ok-script-i18n/SKILL.md) | 新增、同步和編譯任務介面翻譯。 |
-| [pr-review](https://github.com/ok-oldking/ok-wuthering-waves/blob/master/.agents/skills/pr-review/SKILL.md) | 審查或合併本專案的 GitHub PR。 |
 | [deploy](https://github.com/ok-oldking/ok-wuthering-waves/blob/master/.agents/skills/deploy/SKILL.md) | 提交已完成的修改、建立版本標籤並發布。 |
 | [use-local-venv](https://github.com/ok-oldking/ok-wuthering-waves/blob/master/.agents/skills/use-local-venv/SKILL.md) | 執行 Python 命令時優先使用倉庫的本地虛擬環境。 |
 

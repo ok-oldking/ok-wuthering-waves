@@ -85,6 +85,46 @@ class TestGenerateReleaseNotes(unittest.TestCase):
         self.assertIn("| `ok-ww-win32-China-full-*.zip` |", section)
         self.assertNotIn("](https://", section)
 
+    def test_mac_section_links_only_the_release_files(self):
+        config = yaml.safe_load((ROOT / "pyappify-macos.yml").read_text(encoding="utf-8"))
+        tag, prefix = "v9.9.9", config["name"] + "-mac-arm64"
+        # As pyappify's tools/targets.py names them for the profiles and outputs of pyappify-macos.yml.
+        self.assertEqual(config["targets"]["mac-arm64"]["outputs"], ["dmg", "zip"])
+        names = [name for p in config["profiles"] for name in
+                 (f"{prefix}-{p['name']}-{tag}.dmg", f"{prefix}-{p['name']}-full-{tag}.zip")]
+        self.assertEqual(len(names), 4)
+        indexes = [f"{prefix}-{p['name']}-update.json" for p in config["profiles"]]
+        section = mod.build_mac_section(tag, names + indexes)
+        base = f"https://github.com/{config['updates']['github']['repo']}/releases/download/{tag}/"
+        for name in names:
+            self.assertEqual(section.count(f"[`{name}`]({base}{name})"), 2, name)
+        self.assertEqual(section.count("](https://"), 8)
+        for words in ("国际服", "实验性", "macOS 15", "global game client", "experimental", "not signed"):
+            self.assertIn(words, section)
+
+        one = mod.build_mac_section(tag, [n for n in names if "China" in n])
+        self.assertEqual(one.count("](https://"), 4)
+        self.assertNotIn("Global-", one)
+
+    def test_windows_only_release_has_no_mac_downloads(self):
+        windows = ["ok-ww-win32-China-full-v4.0.5.zip", "ok-ww-win32-Global-setup-4.0.5.exe"]
+        for assets in ((), windows, ["ok-ww-mac-arm64-China-v4.0.4.dmg"]):
+            notes = mod.build_release_notes("v4.0.5", ROOT / "CHANGELOG.md", ROOT / "CHANGELOG.zh-CN.md", assets=assets)
+            self.assertNotIn("mac-arm64", notes)
+            self.assertNotIn("### Mac", notes)
+            self.assertIn("ok-ww-win32-China-full-v4.0.5.zip", notes)
+
+    def test_release_files_folder_adds_the_mac_section(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dist, output = Path(tmp) / "dist", Path(tmp) / "notes.md"
+            dist.mkdir()
+            (dist / "ok-ww-mac-arm64-Global-v9.9.9.dmg").touch()
+            mod.main(["--tag", "v9.9.9", "--output", str(output), "--assets-dir", str(dist)])
+            notes = output.read_text(encoding="utf-8")
+        self.assertEqual(notes.count("/v9.9.9/ok-ww-mac-arm64-Global-v9.9.9.dmg)"), 2)
+        self.assertLess(notes.index("### Which file to download"), notes.index("### Mac"))
+        self.assertLess(notes.index("### Mac"), notes.index("### 其他下载源"))
+
     def test_build_release_notes_falls_back_when_missing(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)

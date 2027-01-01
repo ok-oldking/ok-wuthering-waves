@@ -49,6 +49,8 @@
 
 [Releases](https://github.com/ok-oldking/ok-wuthering-waves/releases/latest) ページから ok-ww のインストーラーやポータブル版を直接ダウンロードすることもできます。各ファイルの用途はリリースページの「Which file to download」を参照してください。
 
+Apple シリコン Mac には試験的に対応しています（グローバル版クライアントのみ）。Mac 版を含むリリースでは「Mac (Apple Silicon, experimental)」に DMG が掲載されます。この項目がないリリースに Mac 用インストーラーはありません。要件と使い方は [Mac ガイド（中国語）](https://github.com/ok-oldking/ok-wuthering-waves/blob/master/docs/development/mac-foreground.md) を参照してください。
+
 ## ✨ 主な機能
 <img width="1217" height="945" alt="ok-ww UI デモ" src="https://raw.githubusercontent.com/ok-oldking/ok-wuthering-waves/master/readme/demo_en.webp" />
 
@@ -99,7 +101,6 @@
 | [ok-script-tasks](https://github.com/ok-oldking/ok-wuthering-waves/blob/master/.agents/skills/ok-script-tasks/SKILL.md) | 自動化タスクを作成、変更、レビューします。 |
 | [ok-ww-characters](https://github.com/ok-oldking/ok-wuthering-waves/blob/master/.agents/skills/ok-ww-characters/SKILL.md) | キャラクターの自動戦闘ロジックを開発、レビュー、テストします。 |
 | [ok-script-i18n](https://github.com/ok-oldking/ok-wuthering-waves/blob/master/.agents/skills/ok-script-i18n/SKILL.md) | タスク UI の翻訳を追加、同期、コンパイルします。 |
-| [pr-review](https://github.com/ok-oldking/ok-wuthering-waves/blob/master/.agents/skills/pr-review/SKILL.md) | 本プロジェクトの GitHub PR をレビューまたはマージします。 |
 | [deploy](https://github.com/ok-oldking/ok-wuthering-waves/blob/master/.agents/skills/deploy/SKILL.md) | 完了した変更をコミットし、バージョンタグを作成して公開します。 |
 | [use-local-venv](https://github.com/ok-oldking/ok-wuthering-waves/blob/master/.agents/skills/use-local-venv/SKILL.md) | Python コマンドにリポジトリ内の仮想環境を優先して使用します。 |
 

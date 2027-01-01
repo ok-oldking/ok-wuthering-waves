@@ -1,0 +1,114 @@
+name: Mac packages
+
+# Builds and checks the Apple Silicon files without publishing anything. build.yml calls it for
+# each release. Run it by hand to get the files as a workflow artifact.
+on:
+  workflow_call:
+    outputs:
+      hashes:
+        description: NAME=SHA256 of each file, empty without Mac packages
+        value: ${{ jobs.build.outputs.hashes }}
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to package from the selected ref, such as v4.1.0
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  PYAPPIFY: 09864f56e73187d76b87f376d329533b4ed424df
+  PYAPPIFY_ACTION: 1f40b4e2353eefa00f99f3088e29d49192b5892e
+  PYAPPIFY_PYTHON: 8055201571124893dd518dc5fdfcba2dd1cbaefa
+
+jobs:
+  # A release must not fail because a pinned packaging revision has not been pushed yet.
+  tools:
+    name: Find the packaging tools
+    runs-on: ubuntu-latest
+    outputs:
+      available: ${{ steps.check.outputs.available }}
+    steps:
+      - id: check
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MANUAL: ${{ inputs.version }}
+        run: |
+          available=true
+          for item in "pyappify $PYAPPIFY" "pyappify-action $PYAPPIFY_ACTION" "pyappify-python $PYAPPIFY_PYTHON"; do
+            read -r repo revision <<< "$item"
+            if ! gh api "repos/ok-oldking/$repo/commits/$revision" --silent; then
+              echo "::warning::ok-oldking/$repo has no commit $revision on GitHub. Skipping the Mac packages."
+              available=false
+            fi
+          done
+          echo "available=$available" >> "$GITHUB_OUTPUT"
+          [ "$available" = true ] || [ -z "$MANUAL" ]
+
+  build:
+    name: Build for Apple Silicon
+    needs: tools
+    if: needs.tools.outputs.available == 'true'
+    runs-on: macos-15
+    timeout-minutes: 45
+    outputs:
+      hashes: ${{ steps.hashes.outputs.hashes }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ok-oldking/pyappify
+          ref: ${{ env.PYAPPIFY }}
+          path: .mac-tools/pyappify
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ok-oldking/pyappify-action
+          ref: ${{ env.PYAPPIFY_ACTION }}
+          path: .mac-tools/pyappify-action
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ok-oldking/pyappify-python
+          ref: ${{ env.PYAPPIFY_PYTHON }}
+          path: .mac-tools/pyappify-python
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install build dependencies
+        run: |
+          python -m pip install PyYAML==6.0.3
+          npm ci --prefix .mac-tools/pyappify-action
+      # The pinned action passes the file last, which lipo before Xcode 27 rejects.
+      - name: Put the file first in the lipo architecture check
+        working-directory: .mac-tools/pyappify-action
+        run: |
+          sed -i '' "s/\['-verify_arch', 'arm64', binary\]/[binary, '-verify_arch', 'arm64']/" dist/index.js
+          [ "$(grep -cF "[binary, '-verify_arch', 'arm64']" dist/index.js)" -eq 1 ]
+      - name: Build DMG, ZIP and update index
+        env:
+          VERSION: ${{ inputs.version || github.ref_name }}
+        run: python build_macos.py "$VERSION" --pyappify .mac-tools/pyappify --output "$RUNNER_TEMP/mac"
+      - name: Hash the files
+        id: hashes
+        working-directory: ${{ runner.temp }}/mac/assets
+        run: |
+          [ "$(ls | wc -l)" -eq 6 ] || { echo "::error::Expected six Mac files"; ls; exit 1; }
+          hashes=$(shasum -a 256 * | awk '{ printf "%s%s=%s", sep, $2, $1; sep = " " }')
+          echo "$hashes"
+          echo "hashes=$hashes" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-release-assets
+          path: ${{ runner.temp }}/mac/assets/*
+          if-no-files-found: error
+          retention-days: 7

@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from ok.task.task import BaseTask
 from src.task.BaseWWTask import BaseWWTask
@@ -16,6 +16,7 @@ class FakeFarmEchoTask:
     incr_drop = BaseWWTask.incr_drop
 
     def __init__(self, fail_first=False):
+        self.ensure_device_capabilities = Mock(return_value=None)
         self.start_time = 0  # ok-script default; only the executor sets it when it starts a task
         self.info = {}
         self.config = {}

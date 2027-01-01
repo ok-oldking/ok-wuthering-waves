@@ -92,6 +92,34 @@ class TestUnreachedTreasure(unittest.TestCase):
         self.task.find_one = Mock(return_value=None)
         self.task.walk_to_treasure = Mock(side_effect=WaitFailedException())
 
+    def test_two_walk_timeouts_after_a_claim_preserve_the_remaining_amount(self):
+        del self.task.walk_to_treasure  # Exercise the real fallback instead of raising from a mock.
+        self.task.log_info = Mock()
+        self.task.tr = str
+        self.task.walk_to_box = Mock(side_effect=[True, False, False])
+        self.task.use_stamina.return_value = (True, 80)
+        self.task.rechallenge_domain = Mock()
+
+        self.assertEqual((False, 80), self.task.farm_in_domain(must_use=160))
+
+        self.assertEqual(3, self.task.walk_to_box.call_count)
+        self.task.use_stamina.assert_called_once()
+        self.task.rechallenge_domain.assert_called_once()
+        self.task.make_sure_in_world.assert_called_once()
+
+    def test_timeout_during_claim_does_not_retry_the_domain(self):
+        self.task.open_F2_book_and_get_stamina = Mock(return_value=(240, 0, 240))
+        self.task.walk_to_treasure.side_effect = None
+        self.task.use_stamina.side_effect = WaitFailedException()
+        teleport = Mock()
+
+        with self.assertRaises(WaitFailedException):
+            self.task.farm_domain_with_recovery_loop(80, teleport)
+
+        teleport.assert_called_once()
+        self.task.use_stamina.assert_called_once()
+        self.task.make_sure_in_world.assert_not_called()
+
     def test_living_team_leaves_and_retries_without_claiming(self):
         self.assertEqual((False, 80), self.task.farm_in_domain(must_use=80))
         self.task.make_sure_in_world.assert_called_once()
