@@ -1,5 +1,8 @@
+from io import StringIO
+import json
 import os
 from pathlib import Path
+import traceback
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -24,8 +27,9 @@ class TestMcpLaunch(unittest.TestCase):
         launcher.ensure(self.project, 'config:config', 11)
 
     def test_reuses_verified_listener(self):
-        with patch('builtins.print'):
+        with patch('sys.stdout', new_callable=StringIO) as output:
             self.ensure()
+        self.assertNotIn(self.server['url'], output.getvalue())
         self.start.assert_not_called()
         self.verify.assert_awaited_once_with(self.server, 'config:config', 11)
 
@@ -62,6 +66,113 @@ class TestMcpLaunch(unittest.TestCase):
         with patch('sys.argv', ['launch_mcp.py', '--serve', '--require-admin']):
             self.assertEqual(launcher.main(), launcher.ELEVATION_MISMATCH)
         self.discover.assert_not_called()
+
+
+@unittest.skipUnless(os.name == 'nt', 'Windows MCP launcher')
+class TestSdkDiagnostics(unittest.TestCase):
+    def setUp(self):
+        self.stderr = self.enterContext(patch('sys.stderr', new_callable=StringIO))
+        self.server = dict(url='https://private-host.invalid/private-route', token='private-key')
+
+    def tearDown(self):
+        self.assertNotIn('private-', self.stderr.getvalue())
+
+    def test_discovery_empty_and_found(self):
+        with patch('ok.core.mcp_server.discover_mcp_servers', side_effect=[[], [], [self.server]]):
+            self.assertIsNone(launcher.discover(Path.cwd()))
+            self.assertIsNone(launcher.discover(Path.cwd(), report_empty=False))
+            self.assertIs(launcher.discover(Path.cwd()), self.server)
+        self.assertEqual(self.stderr.getvalue().splitlines(), [
+            'MCP stage=discovery result=empty', 'MCP stage=discovery result=found'])
+
+    def test_discovery_directory_failures(self):
+        def fail(pattern):
+            raise error
+
+        # Let the installed SDK reach directory enumeration, with no access to real records.
+        path = self.enterContext(patch('ok.core.mcp_server.Path'))
+        directory = (path.return_value / 'unused').resolve.return_value
+        (directory / 'unused').glob = fail
+        for error, reason in ((FileNotFoundError('private-path'), 'error'),
+                              (PermissionError(13, 'private-message', 'private-path', 5), 'access_denied')):
+            with self.subTest(error=type(error).__name__):
+                with self.assertRaises(RuntimeError) as caught:
+                    launcher.discover(Path.cwd())
+                line = self.stderr.getvalue().splitlines()[-1]
+                self.assertIn(f'stage=discovery result=failed reason={reason} type={type(error).__name__}', line)
+                self.assertIn(f'source=TestMcpLaunch.py:{fail.__code__.co_firstlineno + 1}', line)
+                if isinstance(error, PermissionError):
+                    self.assertIn('winerror=5', line)
+                self.assertNotIn('private-', ''.join(traceback.format_exception(caught.exception)))
+
+    def test_transport_denied_before_initialize(self):
+        with patch.object(launcher.httpx2, 'AsyncClient', side_effect=PermissionError('private-path')):
+            with self.assertRaises(RuntimeError):
+                launcher.asyncio.run(launcher.verify(self.server, 'config:config', 11))
+        self.assertIn('stage=transport result=failed reason=access_denied', self.stderr.getvalue())
+        self.assertNotIn('initialize', self.stderr.getvalue())
+
+    def handshake(self, status, rpc_error=False):
+        # Exercise the installed SDK's response handling without a listener, files or real credentials.
+        http = launcher.httpx2
+        client = http.AsyncClient
+
+        def respond(request):
+            if status != 200:
+                return http.Response(status, text='private-response')
+            message = json.loads(request.content)
+            if message['method'] == 'notifications/initialized':
+                return http.Response(202)
+            self.assertEqual(message['method'], 'initialize')
+            if rpc_error:
+                return http.Response(200, json={
+                    'jsonrpc': '2.0', 'id': message['id'],
+                    'error': {'code': -32603, 'message': 'private-response 401 Unauthorized'}})
+            return http.Response(200, json={
+                'jsonrpc': '2.0', 'id': message['id'],
+                'result': {'protocolVersion': message['params']['protocolVersion'], 'capabilities': {},
+                           'serverInfo': {'name': 'private-server', 'version': '1'}}})
+
+        async def initialize():
+            async with launcher._session(self.server):
+                pass
+
+        with patch.object(http, 'AsyncClient', lambda **kw: client(transport=http.MockTransport(respond), **kw)):
+            launcher.asyncio.run(launcher.asyncio.wait_for(initialize(), timeout=5))
+
+    def test_sdk_handshake_success(self):
+        self.handshake(200)
+        self.assertEqual(self.stderr.getvalue().strip(), 'MCP stage=initialize result=success')
+
+    def test_sdk_distinguishes_http_failures(self):
+        for status, reason in ((401, 'authentication_failed'), (403, 'forbidden'), (500, 'error')):
+            with self.subTest(status=status):
+                with self.assertRaises(RuntimeError) as caught:
+                    self.handshake(status)
+                line = self.stderr.getvalue().splitlines()[-1]
+                self.assertIn(f'stage=initialize result=failed reason={reason} type=MCPError', line)
+                self.assertRegex(line, r'source=\w+\.py:\d+')
+                self.assertIn(f'http={status}', line)
+                self.assertNotIn('private-', ''.join(traceback.format_exception(caught.exception)))
+
+    def test_rpc_message_is_not_authentication_evidence(self):
+        with self.assertRaises(RuntimeError):
+            self.handshake(200, rpc_error=True)
+        self.assertIn('stage=initialize result=failed reason=error type=MCPError', self.stderr.getvalue())
+        self.assertIn('http=200', self.stderr.getvalue())
+
+    def test_probe_failure_does_not_relabel_handshake(self):
+        async def probe():
+            async with launcher._session(self.server):
+                raise RuntimeError('probe failed')
+
+        with patch('mcp.client.streamable_http.streamable_http_client') as transport, \
+                patch('mcp.ClientSession') as session:
+            transport.return_value.__aenter__.return_value = (None, None)
+            session.return_value.__aenter__.return_value.initialize = AsyncMock()
+            with self.assertRaisesRegex(RuntimeError, 'probe failed'):
+                launcher.asyncio.run(probe())
+        self.assertEqual(self.stderr.getvalue().strip(), 'MCP stage=initialize result=success')
 
 
 @unittest.skipUnless(os.name == 'nt', 'Windows MCP launcher')

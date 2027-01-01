@@ -1,6 +1,7 @@
 """Start or verify one Windows OK-WW MCP runtime for the specified game."""
 import argparse
 import asyncio
+from contextlib import asynccontextmanager
 import os
 from pathlib import Path
 import subprocess
@@ -17,6 +18,43 @@ import win32security
 from win32com.shell import shell, shellcon
 
 ELEVATION_MISMATCH = 73
+
+
+def _report_sdk_failure(stage, error, status=None):
+    """Report typed evidence only. SDK messages, source text and paths may contain connection data."""
+    if isinstance(error, BaseExceptionGroup):
+        for child in error.exceptions:
+            _report_sdk_failure(stage, child, status)
+        return
+
+    if isinstance(error, httpx2.HTTPStatusError):
+        status = error.response.status_code
+    if isinstance(error, (PermissionError, psutil.AccessDenied)) or getattr(error, 'winerror', None) == 5:
+        reason = 'access_denied'
+    elif status == 401:
+        reason = 'authentication_failed'
+    elif status == 403:
+        reason = 'forbidden'
+    else:
+        reason = 'error'
+
+    frame = error.__traceback__
+    while frame and frame.tb_next:
+        frame = frame.tb_next
+    location = 'unknown'
+    if frame:
+        source = Path(frame.tb_frame.f_code.co_filename)
+        name = source.name if source.suffix == '.py' and source.stem.isidentifier() else 'unknown'
+        location = f'{name}:{frame.tb_lineno}'
+    fields = f'type={type(error).__name__} source={location}'
+    if isinstance(error, OSError):
+        for key in ('winerror', 'errno'):
+            value = getattr(error, key, None)
+            if isinstance(value, int):
+                fields += f' {key}={value}'
+    if status is not None:
+        fields += f' http={status}'
+    print(f'MCP stage={stage} result=failed reason={reason} {fields}', file=sys.stderr)
 
 
 def elevated(pid):
@@ -37,11 +75,17 @@ def consent_available():
             != win32security.TokenElevationTypeFull)
 
 
-def discover(project):
-    from ok.core.mcp_server import discover_mcp_servers
-    servers = discover_mcp_servers([project])
+def discover(project, *, report_empty=True):
+    try:
+        from ok.core.mcp_server import discover_mcp_servers
+        servers = discover_mcp_servers([project])
+    except Exception as exc:
+        _report_sdk_failure('discovery', exc)
+        raise RuntimeError("MCP discovery failed.") from None
     if len(servers) > 1:
         raise RuntimeError("Multiple MCP servers. Resolve the conflict before continuing.")
+    if servers or report_empty:
+        print('MCP stage=discovery result=' + ('found' if servers else 'empty'), file=sys.stderr)
     return servers[0] if servers else None
 
 
@@ -98,7 +142,7 @@ def wait_ready(project, handle, timeout=35):
             if code == ELEVATION_MISMATCH:
                 raise RuntimeError("Windows did not provide the requested elevation. MCP was not started.")
             raise RuntimeError(f"MCP exited before readiness (exit {code})")
-        server = discover(project)
+        server = discover(project, report_empty=False)
         if server:
             proc = psutil.Process(server['pid'])
             if root not in [proc.pid, *(p.pid for p in proc.parents())]:
@@ -107,14 +151,38 @@ def wait_ready(project, handle, timeout=35):
     raise RuntimeError(f"No ready listener for PID {root}. Check it before any further launch.")
 
 
-async def verify(server, config, game):
-    from mcp import ClientSession
-    from mcp.client.streamable_http import streamable_http_client
-    headers = {'Authorization': 'Bearer ' + server['token']}
-    async with httpx2.AsyncClient(headers=headers, trust_env=False, timeout=10) as http, \
-            streamable_http_client(server['url'], http_client=http) as (r, w), ClientSession(r, w) as client:
-        await client.initialize()
+@asynccontextmanager
+async def _session(server):
+    stage = 'transport'
+    status = None
 
+    async def record_status(response):
+        # MCP 2.3 maps HTTP failures to generic JSON-RPC errors. Ignore GET streams and cleanup.
+        nonlocal status
+        if stage == 'initialize' and response.request.method == 'POST':
+            status = response.status_code
+
+    try:
+        from mcp import ClientSession
+        from mcp.client.streamable_http import streamable_http_client
+        headers = {'Authorization': 'Bearer ' + server['token']}
+        async with httpx2.AsyncClient(headers=headers, trust_env=False, timeout=10,
+                                      event_hooks={'response': [record_status]}) as http, \
+                streamable_http_client(server['url'], http_client=http) as (r, w), ClientSession(r, w) as client:
+            stage = 'initialize'
+            await client.initialize()
+            stage = 'ready'
+            print('MCP stage=initialize result=success', file=sys.stderr)
+            yield client
+    except Exception as exc:
+        if stage == 'ready':
+            raise  # The identity probe is separate from the SDK handshake.
+        _report_sdk_failure(stage, exc, status)
+        raise RuntimeError("MCP session setup failed.") from None
+
+
+async def verify(server, config, game):
+    async with _session(server) as client:
         async def call(name, **args):
             result = await client.call_tool(name, args)
             if result.is_error:
@@ -151,7 +219,7 @@ def ensure(project, config, game):
     if not Path(server['project_directory']).samefile(project) or elevated(server['pid']) != admin:
         raise RuntimeError("MCP project or elevation mismatch. No replacement started.")
     asyncio.run(asyncio.wait_for(verify(server, config, game), timeout=25))
-    print(f"Verified PID {server['pid']} at {server['url']} admin={admin} game={game} config={config}")
+    print("MCP runtime identity verified.")
 
 
 def main():
