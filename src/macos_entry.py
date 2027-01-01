@@ -98,6 +98,13 @@ def wait_for_game(app, game, window):
     raise RuntimeError('No landing page or world. Check the game for a prompt.')
 
 
+def disable_triggers(executor):
+    """Triggers are on by default, and the headless profile has no switch to turn them off."""
+    for task in executor.trigger_tasks:
+        if task.enabled:
+            task.disable()
+
+
 def connect(app):
     import AppKit
     from src.macos_config import BUNDLE
@@ -152,6 +159,7 @@ def main():
     manager = app.device_manager
     runner = None
     try:
+        disable_triggers(app.task_executor)
         require(not any(t.enabled for t in app.task_executor.get_all_tasks()), 'Unexpected concurrent task')
         connect(app)
         app.task_executor.mac_action = action

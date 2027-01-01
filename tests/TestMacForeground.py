@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 from ok import Box
 from src.combat.CombatCheck import CombatCheck
 from src.macos_daily import reward_button, run_daily
-from src.macos_entry import enter_world, game_process, landing
+from src.macos_entry import disable_triggers, enter_world, game_process, landing
 from src.task.CultivationTask import CultivationTask
 from src.task.DailyTask import DailyTask
 from src.task.TacetTask import TacetTask
@@ -40,6 +40,13 @@ class TestMacForeground(unittest.TestCase):
         launch.return_value = app, None
         self.assertIs(game_process(kit, 'game'), app)
         launch.assert_called_once()
+
+    def test_default_triggers_are_turned_off_before_the_concurrency_check(self):
+        on, off, onetime = Mock(enabled=True), Mock(enabled=False), Mock(enabled=True)
+        disable_triggers(SimpleNamespace(trigger_tasks=[on, off], onetime_tasks=[onetime]))
+        on.disable.assert_called_once_with()
+        off.disable.assert_not_called()
+        onetime.disable.assert_not_called()
 
     def test_landing_requires_region_and_no_prompt(self):
         task = Mock()
