@@ -1,7 +1,10 @@
 import re
 import time
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from functools import cache
+
+from opencc import OpenCC
 
 from ok import CannotFindException, TaskDisabledException, WaitFailedException
 from src.task.BaseCombatTask import NotInCombatException
@@ -13,6 +16,16 @@ from src.task.task_icons import task_icon
 
 def compact_text(text):
     return re.sub(r'\s+', '', unicodedata.normalize('NFKC', text))
+
+
+@cache
+def _simplifier():
+    return OpenCC('t2s')
+
+
+def material_name(text):
+    """OCR may read the same glyph as 決 on one page and 决 on another; compare one form."""
+    return _simplifier().convert(compact_text(text))
 
 
 def parse_quantity(text):
@@ -60,6 +73,11 @@ class CultivationError(RuntimeError):
     pass
 
 
+class UnreadableRewardDetail(Exception):
+    def __init__(self, amount):
+        self.amount = amount
+
+
 class CultivationTask(DomainTask):
     MATERIALS = ('共鸣者突破材料', '技能升级材料')
     MATERIAL_OPTIONS = {
@@ -69,16 +87,10 @@ class CultivationTask(DomainTask):
     TACET_OPTION = 'Echo Set Tacet Suppression'
     NIGHTMARE_OPTION = 'Echo Set Nightmare Nest'
     DEFEATED_PATTERN = re.compile(r'已击败残象[:：]?(\d+)/(\d+)')
-    ECHO_SCROLLS = 3
+    ECHO_SCROLLS = 6
     WEEKLY_MATERIAL = '技能升级材料'
     WEEKLY_PATTERN = re.compile(r'本周剩余可收取次数[:：]?(\d+)/\d+')
     CLAIM_COST_PATTERN = re.compile(r'领取奖励需消耗\s*(\d+)\s*点结晶波片')
-    CHALLENGE_BUTTON_X = 0.900
-    CHALLENGE_BUTTON_Y = {
-        '共鸣者突破材料': 0.320,
-        '技能升级材料': 0.597,
-    }
-    SOLO_CHALLENGE = (0.800, 0.910)
     REWARD_SLOT_Y = 0.526
     REWARD_SLOT_SPACING = 0.0878
     REWARD_SLOT_INDEX = 4
@@ -95,7 +107,6 @@ class CultivationTask(DomainTask):
         self.icon = task_icon('forgery')
         self.group_name = 'Daily Activities'
         self.group_icon = task_icon('category-daily')
-        self.supported_languages = ['zh_CN']
         self.default_config = {
             'Ascension Materials': True,
             'Skill Materials': True,
@@ -236,7 +247,7 @@ class CultivationTask(DomainTask):
         if not titles or len(owned) != 1:
             return None
         title = max(titles, key=lambda b: b.y)
-        return compact_text(title.name), owned[0]
+        return material_name(title.name), owned[0]
 
     def close_item_detail(self):
         self.click(0.5, 0.94, after_sleep=0.3)
@@ -310,18 +321,59 @@ class CultivationTask(DomainTask):
             if goal.material_type == material_type and goal.weekly_left is not None:
                 goal.weekly_left -= 1
 
+    def challenge_destination(self, early_access=True):
+        if self.find_one('team_start_challenge'):
+            return 'team', None
+        buttons = self.ocr(0.55, 0.82, 0.96, 0.98)
+        if any('切换地图' in compact_text(b.name) for b in buttons):
+            return 'map', None
+        solo = [b for b in buttons if compact_text(b.name) == '单人挑战']
+        if len(solo) == 1:
+            return 'detail', solo[0]
+        if early_access and (confirm := self.early_access_confirm()):
+            return 'early_access', confirm
+
+    def early_access_confirm(self):
+        """Return the confirm button of the "area opened early" story notice."""
+        texts = self.ocr(0.2, 0.3, 0.8, 0.7)
+        if not any('提前开放' in compact_text(b.name) for b in texts):
+            return None
+        confirm = [b for b in texts if compact_text(b.name) == '确认']
+        return confirm[0] if len(confirm) == 1 else None
+
     def enter_challenge(self, material_type):
-        if self.read_target_row(material_type) is None:
+        row = self.read_target_row(material_type)
+        if row is None:
             raise CultivationError(
                 self.tr('{material} row is missing. Stopped. Check the cultivation target.').format(
                     material=self.material_label(material_type)))
-        # 培养页行位置固定，直接使用比例坐标点击，按钮文字随版本变化也不影响。
-        self.click(self.CHALLENGE_BUTTON_X, self.CHALLENGE_BUTTON_Y[material_type], after_sleep=1)
-        if not self.wait_feature('team_start_challenge', time_out=10, raise_if_not_found=False):
-            # 技能材料行先打开副本详情页，需要再点单人挑战。
-            self.click(*self.SOLO_CHALLENGE, after_sleep=1)
-            if not self.wait_feature('team_start_challenge', time_out=20, raise_if_not_found=False):
-                raise CultivationError(self.tr('Team page did not open. Stopped. Check the selected challenge.'))
+        if material_type == self.WEEKLY_MATERIAL and not row.weekly_left:
+            if row.weekly_left is None:
+                raise CultivationError(
+                    self.tr('Weekly claims left for Skill Materials not recognized. Stopped. Check the cultivation target.'))
+            raise CultivationError(self.tr('Skill Materials have 0 weekly claims left'))
+
+        # Missing rows can shift the remaining buttons up. Only use the selected row.
+        buttons = [b for b in self.ocr(0.82, row.y - 0.045, 0.98, row.y + 0.045)
+                   if compact_text(b.name) in ('前往', '直接挑战')]
+        if len(buttons) != 1:
+            raise CultivationError(self.tr('Failed to read {label}. Stopped. Check the game screen and retry.').format(
+                label=self.material_label(material_type)))
+        self.click(buttons[0], after_sleep=1)
+        destination, solo = self.wait_until(self.challenge_destination, time_out=20) or (None, None)
+        if destination == 'early_access':
+            # Confirm once; the notice may still be fading out on the next frames.
+            self.click(solo, after_sleep=1)
+            destination, solo = self.wait_until(
+                lambda: self.challenge_destination(early_access=False), time_out=20) or (None, None)
+        if destination == 'map':
+            raise CultivationError(self.tr('The map opened instead of the challenge. Check the cultivation target.'))
+        team_ready = destination == 'team'
+        if destination == 'detail' and material_type == self.WEEKLY_MATERIAL:
+            self.click(solo, after_sleep=1)
+            team_ready = self.wait_feature('team_start_challenge', time_out=20, raise_if_not_found=False)
+        if not team_ready:
+            raise CultivationError(self.tr('Team page did not open. Stopped. Check the selected challenge.'))
         self.click_team_challenge()
         self.wait_in_team_and_world(time_out=self.teleport_timeout)
 
@@ -405,28 +457,69 @@ class CultivationTask(DomainTask):
                 self.tr('Claim result not confirmed. Stopped. Check the rewards before running again.'))
         return before
 
+    def read_reward_slot(self):
+        # Small multipliers can disappear in a full-screen OCR pass. Require
+        # an evenly spaced row before using its count to locate slot 5.
+        for region in ((0.12, 0.40, 0.89, 0.68), (0.15, 0.54, 0.85, 0.60), (0.18, 0.55, 0.82, 0.595)):
+            slots = []
+            for box in self.ocr(*region):
+                if match := re.fullmatch(r'[xX×]([1-9]\d{0,6})', compact_text(box.name)):
+                    slots.append((box.center()[0] / self.width, int(match[1]), (box.x + box.width) / self.width))
+            if not self.REWARD_SLOT_INDEX < len(slots) <= 12:
+                continue
+            slots.sort()
+            first = 0.5 - (len(slots) - 1) / 2 * self.REWARD_SLOT_SPACING
+            # Quantities are right-aligned inside each card.
+            if all(-0.01 <= x - (first + i * self.REWARD_SLOT_SPACING) <= 0.04
+                   for i, (x, _, _) in enumerate(slots)):
+                return first + self.REWARD_SLOT_INDEX * self.REWARD_SLOT_SPACING, slots[self.REWARD_SLOT_INDEX][1]
+
+            # #1985: in the clipped eight-card layout only seven quantities
+            # are visible. Check every right edge, independent of digit count,
+            # so a missing middle card cannot shift the target by one slot.
+            if len(slots) == 7:
+                first_visible = 0.209
+                if all(0.024 <= right - (first_visible + i * self.REWARD_SLOT_SPACING) <= 0.039
+                       for i, (_, _, right) in enumerate(slots)):
+                    return first_visible + self.REWARD_SLOT_INDEX * self.REWARD_SLOT_SPACING, slots[self.REWARD_SLOT_INDEX][1]
+
     def read_reward_inventory(self, material_type):
-        names = {g.name for g in self.goals if g.material_type == material_type}
-        if len(names) != 1:
+        targets = [g for g in self.goals if g.material_type == material_type]
+        if len(targets) != 1:
             raise CultivationError(
                 self.tr('Unexpected cultivation material count. Stopped. Check the cultivation target.'))
-        boxes = self.ocr(0.12, 0.40, 0.89, 0.68)
-        slots = [b for b in boxes if re.fullmatch(r'[xX×]\d{1,7}', compact_text(b.name))]
-        if not 1 <= len(slots) <= 12:
-            raise CultivationError(self.tr('Rewards not recognized. Stopped. Check the reward screen.'))
-        # 目标材料固定在结算行第 5 格，只点这一格读取库存。
-        slot_x = 0.5 + (self.REWARD_SLOT_INDEX - (len(slots) - 1) / 2) * self.REWARD_SLOT_SPACING
+        slot_x, amount = self.read_stable(self.read_reward_slot, self.tr('Reward material inventory'))
         self.click(slot_x, self.REWARD_SLOT_Y, name='奖励槽5', after_sleep=0.4)
         try:
             name, owned = self.read_stable(
-                lambda: self.read_item_detail(self.MATERIALS), self.tr('Reward material inventory'))
+                lambda: self.read_item_detail((material_type,)), self.tr('Reward material inventory'))
+        except CultivationError as error:
+            self.screenshot('cultivation_reward_detail')
+            raise UnreadableRewardDetail(amount) from error
         finally:
             self.close_item_detail()
-        if name not in names:
+        target = targets[0]
+        if name != target.name:
             raise CultivationError(
                 self.tr('Reward slot 5 is {name}, not a target material. Stopped. Check the rewards.').format(
                     name=name))
+        if owned != target.owned + amount:
+            raise CultivationError(
+                self.tr('Material inventory does not match the cultivation page. Stopped. Check the cultivation target.'))
         return {name: owned}
+
+    def recheck_reward_inventory(self, material_type, amount):
+        # The result popup was unreadable. Verify the actual stock independently
+        # against both the cultivation row and its item details before re-entry.
+        self.leave_challenge()
+        self.open_cultivation()
+        current = self.read_goals()
+        expected = [replace(g, owned=g.owned + amount) if g.material_type == material_type else g
+                    for g in self.goals]
+        if current != expected:
+            raise CultivationError(
+                self.tr('Material inventory does not match the cultivation page. Stopped. Check the cultivation target.'))
+        return {g.name: g.owned for g in current if g.material_type == material_type}
 
     def update_goals(self, inventory):
         if not set(inventory) <= {g.name for g in self.goals}:
@@ -458,6 +551,23 @@ class CultivationTask(DomainTask):
                 raise CultivationError(self.tr('Leaving the challenge timed out. Return to the open world manually.'))
         else:
             self.make_sure_in_world()
+
+    def verify_claim(self, material_type, before):
+        """Return remaining Waveplates and whether we are still on the result screen."""
+        unreadable_amount = None
+        try:
+            inventory = self.read_reward_inventory(material_type)
+        except UnreadableRewardDetail as error:
+            unreadable_amount = error.amount
+        remaining = self.read_remaining_stamina()
+        if remaining > before - self.COST + 1:
+            raise CultivationError(
+                self.tr('Remaining Waveplates after the claim not confirmed. Stopped. Check the rewards.'))
+        self.consume_weekly(material_type)
+        if unreadable_amount is not None:
+            inventory = self.recheck_reward_inventory(material_type, unreadable_amount)
+        self.update_goals(inventory)
+        return remaining, unreadable_amount is None
 
     def farm(self, stamina):
         # 上限只限制消耗；完成状态始终以领取后的实际库存为准。
@@ -507,13 +617,7 @@ class CultivationTask(DomainTask):
                         self.enter_challenge(material_type)
                 self.collect_optional_echo()
                 before = self.claim_reward()
-                inventory = self.read_reward_inventory(material_type)
-                remaining = self.read_remaining_stamina()
-                if remaining > before - self.COST + 1:
-                    raise CultivationError(
-                        self.tr('Remaining Waveplates after the claim not confirmed. Stopped. Check the rewards.'))
-                self.consume_weekly(material_type)
-                self.update_goals(inventory)
+                remaining, on_result_screen = self.verify_claim(material_type, before)
                 self.info_incr('used stamina', self.COST)
                 self._material_claims += 1
                 max_claims -= 1
@@ -534,8 +638,11 @@ class CultivationTask(DomainTask):
                     self.log_info(self.tr('{material} weekly claims used up, row finished').format(
                         material=self.material_label(material_type)))
                     break
-                self.restart_challenge()
-            if index + 1 < len(pending):
+                if on_result_screen:
+                    self.restart_challenge()
+                else:
+                    self.enter_challenge(material_type)
+            if index + 1 < len(pending) and on_result_screen:
                 self.leave_challenge()
                 self.open_cultivation()
         if weekly_exhausted and any(g.missing for g in self.goals):
@@ -549,20 +656,42 @@ class CultivationTask(DomainTask):
         rows = []
         for label in right:
             text = compact_text(label.name)
-            if text.endswith('无音区'):
+            cy = label.center()[1]
+            y_anchor = label.y
+            if text.endswith('无音区') and len(text) > 3:
                 kind = 'tacet'
-            elif text.endswith('聚落') and not text.startswith('产出'):
+            elif text.endswith('聚落') and len(text) > 2 and not text.startswith('产出'):
                 kind = 'nightmare'  # OCR may read 梦魇 as 梦魔, so match the suffix only
             else:
-                continue
-            cy = label.center()[1]
+                # Long echo row names (e.g. 加拉尔冠阶无音\n区) can wrap onto two OCR boxes.
+                continuations = [
+                    b for b in right
+                    if b is not label
+                    and 0 < b.y - label.y < self.height * 0.065
+                    and abs(b.x - label.x) < self.width * 0.05
+                    and compact_text(b.name) != '直接挑战'
+                    and not self.DEFEATED_PATTERN.search(compact_text(b.name))
+                ]
+                if not continuations:
+                    continue
+                next_box = min(continuations, key=lambda b: b.y - label.y)
+                merged = text + compact_text(next_box.name)
+                if merged.endswith('无音区'):
+                    kind = 'tacet'
+                elif merged.endswith('聚落') and not merged.startswith('产出'):
+                    kind = 'nightmare'
+                else:
+                    continue
+                text = merged
+                cy = (cy + next_box.center()[1]) / 2
+                y_anchor = next_box.y
             near = [b for b in buttons if abs(b.center()[1] - cy) < self.height * 0.06]
             if not near:
                 continue
             row = EchoRow(kind, text, min(near, key=lambda b: abs(b.center()[1] - cy)))
             if kind == 'nightmare':
                 for box in right:
-                    if 0 < box.y - label.y < self.height * 0.08:
+                    if 0 < box.y - y_anchor < self.height * 0.08:
                         if match := self.DEFEATED_PATTERN.search(compact_text(box.name)):
                             row.defeated, row.total = int(match[1]), int(match[2])
             rows.append(row)

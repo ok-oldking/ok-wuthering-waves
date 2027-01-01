@@ -1,0 +1,76 @@
+name: Sign a Windows executable
+description: Submit one release artifact to SignPath and verify the returned executable
+inputs:
+  file:
+    description: Exact path of the EXE
+    required: true
+  token:
+    description: SignPath API token
+    required: true
+  configuration:
+    description: SignPath artifact configuration
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: submit
+      uses: ./.github/actions/submit-exe
+      continue-on-error: true
+      with:
+        file: ${{ inputs.file }}
+        token: ${{ inputs.token }}
+        configuration: ${{ inputs.configuration }}
+        attempt: '1'
+    # Retry only submission failures. Never resubmit a known request or retry a rejection.
+    - name: Wait before uploading a fresh artifact
+      if: steps.submit.outcome == 'failure' && !steps.submit.outputs.request-id
+      shell: pwsh
+      run: Start-Sleep -Seconds 20
+    - id: retry
+      if: steps.submit.outcome == 'failure' && !steps.submit.outputs.request-id
+      uses: ./.github/actions/submit-exe
+      with:
+        file: ${{ inputs.file }}
+        token: ${{ inputs.token }}
+        configuration: ${{ inputs.configuration }}
+        attempt: '2'
+    - name: Approve and verify the signed file
+      shell: pwsh
+      env:
+        SIGNING_REQUEST_ID: ${{ (steps.submit.outcome == 'success' && steps.submit.outputs.request-id) || steps.retry.outputs.request-id }}
+        SIGNPATH_API_TOKEN: ${{ inputs.token }}
+        EXE_PATH: ${{ inputs.file }}
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $file = Get-Item -LiteralPath $env:EXE_PATH
+        $id = [Guid]::Parse($env:SIGNING_REQUEST_ID)
+        $url = "https://app.signpath.io/API/v1/639bc6dd-9623-43cd-ac75-50a445898012/SigningRequests/$id"
+        $headers = @{ Authorization = "Bearer $env:SIGNPATH_API_TOKEN" }
+        $deadline = (Get-Date).AddMinutes(30)
+        $approved = $false
+        do {
+          $state = Invoke-RestMethod -Uri "$url/Status" -Headers $headers -MaximumRetryCount 4 -RetryIntervalSec 10
+          Write-Host "SignPath $($file.Name) $($state.status) ($($state.workflowStatus))"
+          if ($state.status -eq 'Completed') { break }
+          if ($state.isFinalStatus) { throw "Signing failed for $($file.Name) ($($state.status))" }
+          if ((Get-Date) -ge $deadline) { throw "Signing timed out for $($file.Name)" }
+          if (!$approved) {
+            try {
+              Invoke-RestMethod -Uri "$url/Approve" -Method Post -Headers $headers -ContentType application/json -Body '{}' | Out-Null
+              $approved = $true
+            } catch {
+              if ($_.Exception.Response.StatusCode.value__ -in 401,403) { throw }
+              # The request may still be in the initial validation stage.
+            }
+          }
+          Start-Sleep -Seconds 10
+        } while ($true)
+        $temp = Join-Path $env:RUNNER_TEMP "signed-$id"
+        Invoke-WebRequest -Uri "$url/SignedArtifact" -Headers $headers -OutFile "$temp.zip" -MaximumRetryCount 4 -RetryIntervalSec 10
+        Expand-Archive -LiteralPath "$temp.zip" -DestinationPath $temp
+        $signed = @(Get-ChildItem -LiteralPath $temp -File -Recurse -Filter '*.exe')
+        if ($signed.Count -ne 1 -or $signed[0].Name -ne $file.Name) { throw "Expected exactly one signed $($file.Name)" }
+        $signature = Get-AuthenticodeSignature -LiteralPath $signed[0].FullName
+        if ($signature.Status -ne 'Valid') { throw "Invalid Authenticode signature on $($file.Name) ($($signature.Status))" }
+        Copy-Item -LiteralPath $signed[0].FullName -Destination $file.FullName -Force
+        Write-Host "Verified $($file.Name) signed by $($signature.SignerCertificate.Subject)"

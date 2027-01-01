@@ -1,7 +1,7 @@
 import ast
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, call
 
 from src.task.BaseCombatTask import BaseCombatTask, CharRevivedException
 
@@ -144,6 +144,25 @@ class TestBaseCombatTask(unittest.TestCase):
         task.click_box.assert_called_once_with(travel, relative_x=1.5)
         task.wait_in_team_and_world.assert_called_once_with(time_out=120)
 
+    def test_travel_rechecks_an_empty_map_for_a_late_waypoint(self):
+        task = self._make_travel_task()
+        target = FakeBox("map_way_point_big", 960, 550)
+        task.find_feature.side_effect = [[], [], [], [], [], [target]]
+        task.wait_feature.return_value = FakeBox("gray_teleport")
+
+        task._travel_to_nearest_waypoint()
+
+        task.click.assert_called_once_with(target, after_sleep=1)
+        task.wait_in_team_and_world.assert_called_once_with(time_out=120)
+
+    def test_empty_map_stops_without_clicking(self):
+        task = self._make_travel_task()
+        with self.assertRaisesRegex(RuntimeError, 'teleport to heal'):
+            task._travel_to_nearest_waypoint()
+        self.assertEqual(6, task.find_feature.call_count)
+        task.click.assert_not_called()
+        task.click_box.assert_not_called()
+
     def test_travel_skips_candidate_when_choice_list_is_shown(self):
         task = self._make_travel_task()
         overlap = FakeBox("map_way_point", 930, 500)
@@ -167,6 +186,93 @@ class TestBaseCombatTask(unittest.TestCase):
             task._travel_to_nearest_waypoint()
 
         task.click_box.assert_not_called()
+
+
+class TestHealingGuide(unittest.TestCase):
+    def setUp(self):
+        task = self.task = BaseCombatTask.__new__(BaseCombatTask)
+        task.tr = str
+        task.get_revive_search_boss_name = lambda: 'Crownless'
+        self.actions = Mock()
+        for name in ('ensure_main', 'openF2Book', 'click_box', 'click', 'input_text', 'send_key',
+                     'sleep', '_travel_to_nearest_waypoint'):
+            setattr(task, name, getattr(self.actions, name))
+        task.in_world = Mock(return_value=True)
+        task.in_team_and_world = Mock(return_value=False)
+        task.find_one = Mock(return_value=None)
+        task.box_of_screen = Mock(return_value=FakeBox('map'))
+        task.find_best_match_in_box = Mock(return_value=FakeBox('map_way_point'))
+
+        def wait_until(condition, time_out, raise_if_not_found):
+            self.assertGreater(time_out, 0)
+            for _ in range(3):
+                if condition():
+                    return True
+            return False
+
+        task.wait_until = wait_until
+
+    def guide_actions(self):
+        return [name for name, args, _ in self.actions.mock_calls
+                if name in ('openF2Book', 'input_text', '_travel_to_nearest_waypoint')
+                or args == (0.89, 0.92)]
+
+    def test_delayed_revive_and_map_only_need_one_detect_click(self):
+        self.task.in_world.side_effect = [False, False, True]
+        self.task.find_best_match_in_box.side_effect = [None, None, FakeBox('map_way_point_big')]
+        self.task.revive_at_tower_and_heal()
+        self.assertEqual(3, self.task.in_world.call_count)
+        self.assertEqual(['openF2Book', 'input_text', 'click', '_travel_to_nearest_waypoint'],
+                         self.guide_actions())
+
+    def test_timer_hud_is_not_the_open_world(self):
+        self.task.in_world.return_value = False
+        self.task.in_team_and_world.return_value = True
+        with self.assertRaises(RuntimeError):
+            self.task.revive_at_tower_and_heal()
+        self.task.openF2Book.assert_not_called()
+        self.task.click.assert_not_called()
+        self.task._travel_to_nearest_waypoint.assert_not_called()
+
+    def test_revive_item_prompt_is_not_a_guide(self):
+        self.task.find_one.return_value = FakeBox('revive_confirm_hcenter_vcenter')
+        with self.assertRaises(RuntimeError):
+            self.task.revive_at_tower_and_heal()
+        self.task.openF2Book.assert_not_called()
+        self.task.click_box.assert_not_called()
+        self.task.input_text.assert_not_called()
+        self.task.send_key.assert_not_called()
+        self.task.click.assert_not_called()
+        self.task._travel_to_nearest_waypoint.assert_not_called()
+
+    def test_guide_tab_match_over_team_hud_does_not_start_a_search(self):
+        self.task.in_team_and_world.side_effect = [True, False]
+        self.task.revive_at_tower_and_heal()
+        self.task.click_box.assert_called_once_with(self.task.openF2Book.return_value, after_sleep=1.5)
+        self.assertEqual(['openF2Book', 'openF2Book', 'input_text', 'click', '_travel_to_nearest_waypoint'],
+                         self.guide_actions())
+
+    def test_prompt_appearing_after_open_does_not_receive_a_tab_click(self):
+        self.task.find_one.side_effect = [None, FakeBox('revive_confirm_hcenter_vcenter')] * 2
+        with self.assertRaises(RuntimeError):
+            self.task.revive_at_tower_and_heal()
+        self.task.openF2Book.assert_called_with('gray_book_all_monsters', select_tab=False)
+        self.task.click_box.assert_not_called()
+        self.task.click.assert_not_called()
+
+    def test_missing_map_reopens_guide_before_detect(self):
+        self.task.find_best_match_in_box.side_effect = [None] * 3 + [FakeBox('map_way_point')]
+        self.task.revive_at_tower_and_heal()
+        self.assertEqual(['openF2Book', 'input_text', 'click'] * 2 + ['_travel_to_nearest_waypoint'],
+                         self.guide_actions())
+        self.assertEqual([call('Crownless')] * 2, self.task.input_text.call_args_list)
+
+    def test_missing_map_stops_after_two_guide_attempts(self):
+        self.task.find_best_match_in_box.return_value = None
+        with self.assertRaisesRegex(RuntimeError, 'teleport to heal'):
+            self.task.revive_at_tower_and_heal()
+        self.assertEqual(['openF2Book', 'input_text', 'click'] * 2, self.guide_actions())
+        self.task._travel_to_nearest_waypoint.assert_not_called()
 
 
 class TestCombatExit(unittest.TestCase):

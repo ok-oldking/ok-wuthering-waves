@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from ok import og
+from ok.device.DeviceManager import DeviceManager
 
 from config import config, cloud_config_option
 from src import cloud_compat
@@ -44,6 +45,42 @@ class TestCloudCompat(unittest.TestCase):
         for _ in range(7):
             self.task.back()
         self.assertEqual(self.press.call_count, 7)
+
+    def test_cloud_opt_out_removes_browser_even_if_previously_selected(self):
+        manager = DeviceManager.__new__(DeviceManager)
+        manager.browser_config = self.config['browser']
+        manager.config = {'preferred': 'browser'}
+        manager.device_dict = {'pc': {'imei': 'pc', 'device': 'windows', 'connected': False}}
+        manager.start = Mock()
+        self.settings['Enable Cloud Game'] = False
+        Globals(None)
+        with patch('ok.device.DeviceManager.windows_graphics_available', return_value=True):
+            manager.update_browser_device()
+        manager.do_start(notify=False)
+        self.assertEqual(['pc'], list(manager.device_dict))
+        self.assertEqual('pc', manager.config['preferred'])
+        self.assertEqual(self.config['windows'], config['windows'])
+
+    def test_existing_cloud_settings_keep_browser_available(self):
+        self.assertTrue(self.settings.pop('Enable Cloud Game'))
+        Globals(None)
+        self.assertEqual(self.config['browser']['url'], config['browser']['url'])
+
+    def test_lost_pc_window_on_startup_prefers_pc_unless_browser_connected(self):
+        for order in (('browser', 'pc'), ('pc', 'browser')):
+            for connected in (False, True):
+                with self.subTest(order=order, connected=connected):
+                    manager = DeviceManager.__new__(DeviceManager)
+                    manager.config = {'preferred': 'pc_123'}
+                    manager.device_dict = {
+                        key: {'imei': key, 'device': 'windows' if key == 'pc' else key,
+                              'connected': key == 'browser' and connected}
+                        for key in order
+                    }
+                    manager.start = Mock()
+                    manager.do_start(notify=False)
+                    manager.start.assert_called_once()
+                    self.assertEqual('browser' if connected else 'pc', manager.config['preferred'])
 
     def test_resolution_before_device_discovery_preserves_pc_checks(self):
         self.device.return_value = None
@@ -126,3 +163,41 @@ class TestCloudCompat(unittest.TestCase):
         self.task.in_team_and_world.side_effect = [False, True]
         self.task.ensure_main(esc=False)
         self.press.assert_not_called()
+
+    def test_mouse_lock_mode_is_mapped_for_the_framework(self):
+        # The framework only reads the generic browser key; the option names and their meaning
+        # stay here, so ok-script never has to know about 'Cloud Game'.
+        expected = {
+            'Real Pointer Lock': 'real',
+            'Absolute Coordinates': 'off',
+            'Fake Lock (legacy)': 'fake',
+        }
+        for option, mode in expected.items():
+            with self.subTest(option=option):
+                self.settings['Mouse Lock Mode'] = option
+                Globals(None)
+                self.assertEqual(self.config['browser']['pointer_lock_mode'], mode)
+
+    def test_real_lock_is_refused_while_the_cursor_must_stay_visible(self):
+        # A real lock hides the system cursor for the whole lock: honouring it while the user
+        # turned the hide-cursor option off would make that switch look broken.
+        self.settings['Mouse Lock Mode'] = 'Real Pointer Lock'
+        self.settings['Hide System Cursor'] = False
+        Globals(None)
+        self.assertEqual(self.config['browser']['pointer_lock_mode'], 'off')
+        self.settings['Hide System Cursor'] = True
+        Globals(None)
+        self.assertEqual(self.config['browser']['pointer_lock_mode'], 'real')
+
+    def test_shipped_default_keeps_the_legacy_lock(self):
+        # A real lock takes the system cursor for as long as it is held, so the new option must
+        # not change what existing cloud users get after the update: legacy stays opt-out only.
+        self.assertEqual(cloud_config_option.default_config['Mouse Lock Mode'], 'Fake Lock (legacy)')
+        Globals(None)
+        self.assertEqual(self.config['browser']['pointer_lock_mode'], 'fake')
+
+    def test_unknown_mouse_lock_mode_leaves_the_framework_default(self):
+        self.config['browser']['pointer_lock_mode'] = 'stale'
+        self.settings['Mouse Lock Mode'] = 'something else'
+        Globals(None)
+        self.assertNotIn('pointer_lock_mode', self.config['browser'])

@@ -1,5 +1,6 @@
-import unittest
 import re
+import unittest
+from unittest.mock import Mock
 
 from src.task.BaseCombatTask import CharRevivedException
 from src.task.NightmareNestTask import NestTarget, NightmareNestTask
@@ -16,6 +17,26 @@ class FakeBox:
 
 
 class TestNightmareNestTask(unittest.TestCase):
+
+    def make_combat_task(self, *, team=False):
+        task = NightmareNestTask.__new__(NightmareNestTask)
+        task.tr = str
+        task._capture_mode = False
+        task._capture_success = False
+        task._unreachable_nests = set()
+        task._nest_deaths = {}
+        task._nest_tab_of_current_nest = 'go_nest'
+        for name in ('click', 'sleep', 'send_key', 'run_until', 'log_info', 'ensure_main', 'openF2Book', 'open_boss_book',
+                     'click_team_challenge', 'wait_in_team_and_world', 'esc_world_confirm'):
+            setattr(task, name, Mock())
+        task.wait_feature = Mock(return_value=FakeBox('team_close' if team else 'fast_travel_custom'))
+        task._travel_to_nest_or_skip = Mock(return_value=True)
+        task.find_f_with_text = Mock(return_value=False)
+        task.walk_find_echo = Mock(return_value=False)
+        task.yolo_find_echo = Mock(return_value=(False, False))
+        task.wait_combat = Mock(return_value=True)
+        task.combat_once = Mock(return_value=True)
+        return task
 
     def test_nest_is_checked_before_nightmare_changes_book_scroll(self):
         task = NightmareNestTask.__new__(NightmareNestTask)
@@ -77,6 +98,95 @@ class TestNightmareNestTask(unittest.TestCase):
 
                 self.assertEqual([10, 1], [call['wait_combat_time'] for call in combat_calls])
                 self.assertEqual(2, len(pickup_calls))
+
+    def test_entry_prompt_cannot_keep_sending_f_forever(self):
+        for stuck in (True, False):
+            with self.subTest(stuck=stuck):
+                task = self.make_combat_task()
+                task.find_f_with_text.side_effect = [True] * 5 + [stuck]
+                task.walk_find_echo.return_value = True
+                task.wait_combat.return_value = False
+                nest = NestTarget(FakeBox('0/48'), 'go_nest:48:12')
+
+                task.combat_nest(nest)
+
+                self.assertEqual(5, task.send_key.call_count)
+                self.assertEqual(stuck, nest.cache_key in task._unreachable_nests)
+                self.assertEqual(0 if stuck else 1, task.combat_once.call_count)
+
+    def test_stalled_pickup_stops_reteleporting_and_next_nest_can_finish(self):
+        task = self.make_combat_task()
+        first = NestTarget(FakeBox('0/48'), 'go_nest:48:12')
+        second = NestTarget(FakeBox('0/48'), 'go_nest:48:20')
+        task.combat_once.side_effect = [True] * 5
+
+        task.combat_nest(first)
+
+        self.assertEqual({first.cache_key}, task._unreachable_nests)
+        self.assertEqual(3, task.openF2Book.call_count)
+        self.assertEqual(4, task.combat_once.call_count)
+        self.assertFalse(task._capture_success)
+
+        task.wait_combat.return_value = False
+        task.walk_find_echo.side_effect = [False, True]
+        task.combat_nest(second)
+
+        self.assertEqual(4, task.openF2Book.call_count)
+        self.assertTrue(task._capture_success)
+        self.assertEqual({first.cache_key}, task._unreachable_nests)
+        task.esc_world_confirm.assert_not_called()
+
+    def test_continuous_combat_after_successful_pickup_is_bounded(self):
+        for team in (False, True):
+            with self.subTest(team=team):
+                task = self.make_combat_task(team=team)
+                task.max_combat_rounds = 3
+                task.combat_once.side_effect = [True] * 3
+                task.walk_find_echo.return_value = True
+                nest = NestTarget(FakeBox('0/36'), 'nest:36:10')
+
+                task.combat_nest(nest)
+
+                self.assertEqual(3, task.combat_once.call_count)
+                self.assertIn(nest.cache_key, task._unreachable_nests)
+                self.assertEqual(int(team), task.esc_world_confirm.call_count)
+                task.openF2Book.assert_not_called()
+
+    def test_last_wave_in_largest_nest_can_finish_without_being_skipped(self):
+        task = self.make_combat_task(team=True)
+        task.walk_find_echo.return_value = True
+        task.wait_combat.side_effect = [True] * 47 + [False]
+        nest = NestTarget(FakeBox('0/48'), 'go_nightmare:48:10')
+
+        task.combat_nest(nest)
+
+        self.assertEqual(48, task.combat_once.call_count)
+        self.assertTrue(task._capture_success)
+        self.assertNotIn(nest.cache_key, task._unreachable_nests)
+        task.esc_world_confirm.assert_called_once()
+
+    def test_reopening_book_on_unchanged_zero_row_advances_to_next_nest(self):
+        task = self.make_combat_task()
+        task.config = {'Which to Farm': ['Tacet Discord Nest']}
+        task._init_queue()
+        task.count_re = re.compile(r"(\d{1,2})/(\d{1,2})")
+        task.height_of_screen = lambda value: 1000 * value
+        task.width_of_screen = lambda value: 2000 * value
+        task.ocr = Mock(side_effect=[[FakeBox('0/36', y=200), FakeBox('0/36', y=300)] for _ in range(5)])
+        task.combat_once.return_value = False
+        task.wait_combat.return_value = False
+
+        for _ in range(3):
+            nest = task.get_nest_to_go()
+            self.assertEqual('go_nest:36:10', nest.cache_key)
+            task.combat_nest(nest)
+
+        self.assertEqual('go_nest:36:15', task.get_nest_to_go().cache_key)
+        self.assertEqual({'go_nest:36:10'}, task._unreachable_nests)
+
+        task._unreachable_nests.clear()
+        task._init_queue()
+        self.assertEqual('go_nest:36:10', task.get_nest_to_go().cache_key)
 
     def test_team_screen_is_detected_when_close_button_is_hovered(self):
         task = NightmareNestTask.__new__(NightmareNestTask)
@@ -191,6 +301,7 @@ class TestNightmareNestTask(unittest.TestCase):
         task.count_re = re.compile(r"(\d{1,2})/(\d{1,2})")
         task.queues = [lambda: None]
         task._unreachable_nests = {'<lambda>:36:10'}
+        task._nest_visits = {}
         task.log_info = lambda *args, **kwargs: None
         task.height_of_screen = lambda value: 1000 * value
         task.width_of_screen = lambda value: 2000 * value

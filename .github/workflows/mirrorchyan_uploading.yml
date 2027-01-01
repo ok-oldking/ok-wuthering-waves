@@ -2,6 +2,10 @@ name: mirrorchyan_uploading
 
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (defaults to the latest release)
+        required: false
 
 permissions:
   contents: read
@@ -9,12 +13,26 @@ permissions:
 jobs:
 
   mirrorchyan:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Preserve the address used by existing installations and OK-Manager.
+          - filename: 'ok-ww-win32-China-full-*.zip'
+            os: ''
+            arch: ''
+          - filename: 'ok-ww-win32-China-setup-*-http-update.exe'
+            os: win
+            arch: x64
     steps:
       - uses: MirrorChyan/uploading-action@v1
         with:
           filetype: latest-release
-          filename: "ok-ww-win32-China-full-*.zip"
+          filename: ${{ matrix.filename }}
+          tag: ${{ inputs.tag }}
+          os: ${{ matrix.os }}
+          arch: ${{ matrix.arch }}
           mirrorchyan_rid: okww
 
           github_token: ${{ secrets.GITHUB_TOKEN }}

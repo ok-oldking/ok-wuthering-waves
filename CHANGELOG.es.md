@@ -2,6 +2,86 @@
 
 El historial comienza en v3.0.0.
 
+## v4.0.4 (2026-12-31)
+- Se corrigió el cierre del navegador del juego en la nube justo después de abrirse en la v4.0.3 (#2005).
+- Si no se llega al cofre de recompensa de un dominio tras dos intentos, ahora se sale del dominio y se reintenta dentro del límite existente, en lugar de terminar la tarea con un error (#2001).
+- Cuando no se puede ejecutar Objetivo de mejora, el aviso indica si no se detectó chino simplificado en el título de la ventana del juego o si no se cargó la tarea. La Tarea Diaria sigue usando Supresión Tácita en su lugar.
+
+## v4.0.3 (2026-12-30)
+- La Misión Principal Automática te avisa y te cede el control si se atasca. Cuando superas el obstáculo, se reanuda automáticamente y te avisa una sola vez.
+- Con el juego en chino simplificado puedes elegir jefes de coste 4 por retrato. La selección se conserva al reiniciar. Con la aplicación en chino simplificado también puedes elegir varios nidos o un Campo Tácito por icono y nombre.
+- En la nube puedes elegir el modo de bloqueo del ratón. Al farmear Ecos de coste 4 con teletransporte, puedes permitir que el navegador se reinicie tras un error. La opción está desactivada por defecto.
+- La fusión estándar manual con el juego en chino simplificado permite procesar varios lotes y permanecer en la pantalla de fusión. Bloquea primero todos los Ecos que quieras conservar. Los demás pueden consumirse aunque no estén marcados para descartar.
+- Se corrigió el tiempo de espera agotado tras elegir el atributo principal de un Eco. La mejora por lotes conserva las demás capturas de pantalla.
+- Se corrigieron la selección de jefes semanales y Campos Tácitos en F2, la lectura del progreso semanal y la ubicación de la quinta recompensa de cultivo cuando la última carta se ve recortada.
+- Se corrigió un fallo que impedía reintentar la conexión del agente cuando el escritorio de la sesión secundaria ya estaba conectado.
+
+## v4.0.2 (2026-12-27)
+- La Tarea Diaria reclama uno por uno los regalos de inicio de sesión de siete días pendientes, en lugar de omitir la página cuando hay dos o más (#1974).
+- La Tarea Diaria cierra el aviso con el resultado de las recompensas del pase de batalla y ya no indica como omitidas las recompensas reclamadas (#1972).
+- En los dominios se detecta mejor el icono del cofre de recompensa a 2560×1440 (#1938). Si aun así no se llega al cofre, se sale del dominio y se reintenta con un límite, sin terminar la Tarea Diaria (#1668).
+- El farmeo de materiales de resonadores ya no se detiene cuando el mismo nombre se lee en caracteres simplificados y tradicionales (#1937). Confirma el aviso de zonas abiertas antes de tiempo en la historia (#1976) y encuentra Ecos con nombres de dos líneas o al final de una lista larga (#1975).
+- Tras iniciar sesión, se sigue buscando la tarjeta mensual durante un minuto para reclamarla aunque aparezca tarde (#1936).
+- El combate automático lee bien el anillo de Concierto lleno en resoluciones inferiores a 1080p, por lo que los personajes de apoyo salen con su habilidad de salida (#1971).
+- Se corrigió el diseño comprimido de la ventana de configuración multicuenta (#1979).
+- El paso de las cajas de Eco reconoce la pestaña «Valuables» de la mochila en el cliente en inglés. Los pasos posteriores aún no se han comprobado en inglés (#1922).
+- Se actualizó ok-script a 3.0.35. Corrige un cierre al iniciar con versiones antiguas de Visual C++ Runtime (#1948), capturas recortadas en sesiones secundarias de Windows con escalado de pantalla, sesiones secundarias que no conectaban porque el agente se iniciaba con la cuenta del sistema y páginas que agrandaban la ventana principal más allá de la pantalla.
+
+## v4.0.1 (2026-12-23)
+- Cuando su único compañero es un sanador, Aemeath ahora permanece en el campo y ataca tanto si activa su habilidad de Intro como si no.
+- Se corrigió un fallo que podía cerrar la aplicación al reiniciar Windows Graphics Capture (WGC).
+
+## v4.0.0 (2026-12-23)
+- La Tarea Diaria cierra el aviso de recompensa gratuita con «Confirmar» y comprueba que se haya vuelto al pase de batalla antes de continuar. La vía de pago permanece bloqueada.
+
+## v3.8.39 (2026-12-22)
+- El combate automático reconoce a Anna y usa su rotación de apoyo de Fusión.
+- El inicio de sesión espera a que terminen las actualizaciones largas y se reanuda cuando el juego se reinicia, sin abrir una segunda instancia.
+- Al iniciar cada Tarea Diaria se comprueban los regalos de inicio de sesión y se recogen los adjuntos del correo. Puedes desactivar «Reclamar recompensas de versión», que viene activado de forma predeterminada.
+- Se eliminaron las tareas de los eventos ya finalizados GalGame y Rahai Blocks de la versión 3.8.
+
+## v3.8.38 (2026-12-22)
+- Al obtener Ecos del Explorador sin nombre en el desafío de F2, la tarea confirma el reintento y espera a que aparezca el jefe antes de acercarse. Si la arena sigue vacía, se detiene.
+- En el navegador del juego en la nube se oculta el cursor sobre el juego y ya no se mueve al centrar la cámara. Puedes desactivar cada opción por separado en los ajustes del juego en la nube.
+- Se añadió un módulo para transferir la configuración local con copias de seguridad. Exportar e importar los datos de inicio de sesión del navegador requiere permisos independientes. Aún no hay un botón en la interfaz.
+
+## v3.8.37 (2026-12-21)
+- La ventana del navegador del juego en la nube se ajusta una vez para compensar los bordes y la barra de herramientas. Después puedes cambiar su tamaño manualmente.
+- En el navegador, las tareas diarias comprueban el título y el nivel del pase de batalla para evitar que la barra de experiencia impida recoger las recompensas.
+- Al obtener materiales de Resonadores en chino simplificado, si no se pueden leer los detalles de la recompensa, se comprueban las existencias en la página de objetivos de desarrollo. La tarea se detiene si no se puede confirmar el aumento.
+
+## v3.8.36 (2026-12-20)
+- Al cambiar el atributo principal de los Ecos en el juego en chino simplificado, OK-WW distingue la probabilidad de crítico del daño crítico y se detiene si no puede verificar la selección.
+- En el navegador, las tareas diarias abren el pase de batalla desde el terminal y omiten la recogida de recompensas si no se puede verificar la página.
+
+## v3.8.35 (2026-12-19)
+- Al iniciar en la nube se comprueba el tamaño de la página aunque la ventana sea más pequeña. En PC se busca un proceso o una ventana del juego antes de volver a iniciarlo.
+- La obtención de materiales sigue la fila seleccionada, comprueba los intentos semanales y se detiene si se abre el mapa en lugar del desafío.
+- La mejora de Ecos admite un segundo grupo opcional de atributos secundarios. Basta con que un grupo cumpla los requisitos por sí solo. Se conserva la configuración anterior.
+- Las tareas diarias avisan si se omite la recogida de recompensas porque no se detectó la página del pase de batalla.
+- Al obtener Ecos de coste 4, se espera durante reconexiones breves y se comprueban la instancia y el botón de repetir el desafío antes de reintentar.
+
+## v3.8.34 (2026-12-18)
+- Tras revivir, OK-WW espera a volver al mundo abierto antes de buscar un punto de teletransporte para curarse. Si el mapa no se abre, vuelve a intentarlo una vez desde la guía.
+- En los nidos de pesadilla se limitan los combates repetidos tras la recogida, los teletransportes de regreso y las visitas sin progreso. Al alcanzar el límite, se omite ese nido durante el resto de la sesión.
+- Si desaparece la ventana de PC seleccionada y no hay dispositivos conectados, se mantiene la selección de PC. Para ocultar el navegador, desactiva «Activar el juego en la nube» en los ajustes del juego en la nube y reinicia OK-WW.
+- Si el juego está en chino tradicional, el inicio de sesión automático ahora reconoce «點擊連線» incluso cuando el OCR lo convierte en «点击联线».
+
+## v3.8.33 (2026-12-18)
+- Tras revivir, OK-WW espera a volver al mundo abierto antes de buscar un punto de teletransporte para curarse. Si el mapa no se abre, vuelve a intentarlo una vez desde la guía.
+- En los nidos de pesadilla se limitan los combates repetidos tras la recogida, los teletransportes de regreso y las visitas sin progreso. Al alcanzar el límite, se omite ese nido durante el resto de la sesión.
+- Si desaparece la ventana de PC seleccionada y no hay dispositivos conectados, se mantiene la selección de PC. Para ocultar el navegador, desactiva «Activar el juego en la nube» en los ajustes del juego en la nube y reinicia OK-WW.
+- Si el juego está en chino tradicional, el inicio de sesión automático ahora reconoce «點擊連線» incluso cuando el OCR lo convierte en «点击联线».
+
+## v3.8.32 (2026-12-18)
+- Si el juego está en chino tradicional, el inicio de sesión automático ahora reconoce «點擊連線» incluso cuando el OCR lo convierte en «点击联线».
+
+## v3.8.31 (2026-12-16)
+- Se añadieron instaladores sin conexión que terminan en `-http-update.exe`. Se actualizan con paquetes ZIP sin Git ni pip. Los instaladores originales siguen disponibles.
+- Los paquetes portátiles incluyen `ok-ww.exe` y `ok-ww.cmd`. Si actualizas una versión que solo tenía el CMD, ejecútalo una vez para añadir el EXE.
+- El juego en la nube desde el navegador admite 1080p, 900p y 720p. El modo de compatibilidad opcional limita las pulsaciones repetidas de Esc al salir de los menús.
+- Al cambiar de cuenta, se comprueba el aviso de conexión antes de hacer clic y se cierran las ventanas del pase mensual y de recompensas que pueden impedir el cierre de sesión.
+
 ## v3.8.30 (2026-12-13)
 - Se actualizó ok-script a 3.0.27b2. En una sesión secundaria de Windows el juego ya no se trae al frente cada medio segundo; solo pasa al frente cuando una tarea hace clic o pulsa una tecla, así que puedes usar la ventana de OK-WW mientras espera disparadores u observa la pantalla.
 

@@ -15,8 +15,13 @@ class Globals:
         self.logged_in = False
         # DeviceManager shares this browser config and reads it when creating capture.
         if og.config.get('browser'):
-            from src.cloud_compat import apply_resolution
-            apply_resolution(og.config['browser'])
+            from src.cloud_compat import apply_browser_settings
+            apply_browser_settings(og.config['browser'])
+            if og.config['browser']:
+                from src.cloud_window import monitor_cloud_window
+                monitor_cloud_window(exit_event)
+                from src.cloud_input import monitor_cloud_cursor
+                monitor_cloud_cursor(exit_event)
 
     @property
     def yolo_model(self):

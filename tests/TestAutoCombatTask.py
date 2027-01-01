@@ -159,6 +159,32 @@ class TestAutoCombatTask(unittest.TestCase):
         self.assertEqual(flags, [True, True, True])
         self.assertFalse(self.task.skip_combat_check)
 
+    def test_missing_current_char_retries_instead_of_crashing(self):
+        self.task.in_combat = Mock(side_effect=[True, True, False])
+        self.task.get_current_char = Mock(return_value=None)
+        self.task.sleep = Mock()
+        self.task.reset_auto_combat = Mock()
+
+        self.assertTrue(self.task.run())
+
+        self.assertEqual(self.task.sleep.call_count, 2)
+        self.task.sleep.assert_called_with(0.1)
+        self.task.reset_auto_combat.assert_not_called()
+        self.task.combat_end.assert_called_once()
+
+    def test_missing_current_char_does_not_disable_trigger_task(self):
+        self.task.in_combat = Mock(side_effect=[True, False])
+        self.task.get_current_char = Mock(return_value=None)
+        self.task.sleep = Mock()
+        self.task.reset_auto_combat = Mock()
+
+        self.assertTrue(self.task.run())
+
+        self.task.get_current_char.assert_called_once_with()
+        self.task.sleep.assert_called_once_with(0.1)
+        self.task.reset_auto_combat.assert_not_called()
+        self.task.combat_end.assert_called_once()
+
 
 if __name__ == '__main__':
     unittest.main()

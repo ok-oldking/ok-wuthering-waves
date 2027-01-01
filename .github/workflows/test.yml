@@ -49,7 +49,7 @@ jobs:
 
       - name: Install Dependencies
         run: |
-          pip install -r requirements.txt
+          pip install -r requirements.txt PyYAML==6.0.3
 
       - name: Run tests
         timeout-minutes: 20

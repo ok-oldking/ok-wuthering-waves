@@ -85,7 +85,13 @@ class AutoCombatTask(BaseCombatTask, TriggerTask):
                 if not switched_to_healer:
                     self.switch_healer()
                     switched_to_healer = True
-                self.get_current_char().perform()
+                current_char = self.get_current_char()
+                if current_char is None:
+                    # 切人动画或 HUD 抖动时角色对象会短暂为空，直接调用会抛 AttributeError 把触发任务禁用。
+                    logger.debug('auto combat: current char unavailable, retry next tick')
+                    self.sleep(0.1)
+                    continue
+                current_char.perform()
             except CharDeadException:
                 self.log_error(self.tr('Characters dead'), notify=True)
                 break

@@ -158,16 +158,28 @@ monthly_card_config_option = ConfigOption('Monthly Card Config', {
 })
 
 cloud_config_option = ConfigOption('Cloud Game', {
+    'Enable Cloud Game': True,
     'Compat Mode': False,
     'Screen Resolution': '1920x1080',
+    'Hide System Cursor': True,
+    'Middle Click Without Moving': True,
+    'Mouse Lock Mode': 'Fake Lock (legacy)',
 }, config_type={
     'Screen Resolution': {
         'type': 'drop_down',
         'options': ['1920x1080', '1600x900', '1280x720'],
     },
+    'Mouse Lock Mode': {
+        'type': 'drop_down',
+        'options': ['Real Pointer Lock', 'Absolute Coordinates', 'Fake Lock (legacy)'],
+    },
 }, config_description={
+    'Enable Cloud Game': 'Turn off to remove the browser from the device list. Restart OK-WW to apply.',
     'Compat Mode': 'Limit cloud ESC presses to 5 per 10 seconds and 3 per 15 seconds while returning to the main screen.',
     'Screen Resolution': 'Browser viewport size. Restart OK-WW to apply.',
+    'Hide System Cursor': 'Hide the pointer over the cloud game until you switch devices or disable this option.',
+    'Middle Click Without Moving': 'Keep the pointer in place when centering the camera in cloud games.',
+    'Mouse Lock Mode': 'How the cloud game page is allowed to lock the mouse. Fake Lock (legacy) is the default and keeps the previous behaviour. Real Pointer Lock: let the page lock it, so the platform hides its in-game pointer and camera input is exact; the window must stay in the foreground. Absolute Coordinates: refuse the lock, the pointer always follows the page coordinates and the in-game pointer stays visible.',
 })
 
 config = {
@@ -292,7 +304,6 @@ config = {
 """,
     'screenshots_folder': "screenshots",
     'gui_title': 'OK-WW',  # Optional
-    'mirrorchyan_rid': 'okww',  # MirrorChyan resource: the full zip's About page takes a CDK for MirrorChyan updates
     'game_name': 'Wuthering Waves',
     # 'coco_feature_folder': get_path(__file__, 'assets/coco_feature'),  # required if using feature detection
     'log_file': 'logs/ok-ww.log',  # Optional, auto rotating every day
@@ -302,6 +313,7 @@ config = {
     'version': version,
     'onetime_tasks': [  # tasks to execute
         ["src.task.DailyTask", "DailyTask"],
+        ["src.task.MainQuestTask", "MainQuestTask"],
         # Listed only until the hard-coded codes expire.
         *([["src.task.RedeemCodeTask", "RedeemCodeTask"]] if codes_active() else []),
         ["src.task.FarmEchoTask", "FarmEchoTask"],
