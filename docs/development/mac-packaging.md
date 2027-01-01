@@ -14,7 +14,7 @@ China 先查 Mirror酱（RID `okww`，`os=macos`，不带 `arch`），再查 Git
 
 ## 本地构建
 
-需要 Apple 芯片的 Mac、Node 20+、Python 3.11+、PyYAML 6.0.3 和 Rust stable。在同级目录检出以下版本，并在 pyappify-action 中运行 `npm ci`。版本与 `.github/workflows/build_macos.yml` 保持一致。
+需要 Apple 芯片的 Mac、Xcode 27、Node 20+、Python 3.11+、PyYAML 6.0.3 和 Rust stable。在同级目录检出以下版本，并在 pyappify-action 中运行 `npm ci`。版本与 `.github/workflows/build_macos.yml` 保持一致。
 
 | 仓库 | 提交 |
 | --- | --- |
@@ -29,7 +29,7 @@ python3 build_macos.py v4.1.0 --pyappify ../pyappify
 脚本打包当前提交，不包含未提交的修改，结果位于 `pyappify_dist/mac-arm64/v4.1.0/assets/`。修改 `requirements-macos.in` 后重新锁定依赖：
 
 ```sh
-MACOSX_DEPLOYMENT_TARGET=14.0 uv pip compile requirements-macos.in --python-version 3.12 \
+MACOSX_DEPLOYMENT_TARGET=15.0 uv pip compile requirements-macos.in --python-version 3.12 \
     --python-platform aarch64-apple-darwin --no-header --output-file requirements-macos.txt
 ```
 

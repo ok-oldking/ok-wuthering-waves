@@ -4,7 +4,7 @@
 
 ## 安装包
 
-包含 Mac 文件的版本会在发布说明中列出 DMG，需要 macOS 14 或更高版本。打开 DMG，把 ok-ww 拖到“应用程序”，推出 DMG 后再启动。没有“应用程序”写入权限时可放到 `~/Applications`。应用没有 Apple 签名和公证，首次打开可能被 macOS 拦截。China 和 Global 只是下载与更新线路，两者都只支持国际服客户端。
+包含 Mac 文件的版本会在发布说明中列出 DMG，需要 macOS 15 或更高版本。打开 DMG，把 ok-ww 拖到“应用程序”，推出 DMG 后再启动。没有“应用程序”写入权限时可放到 `~/Applications`。应用没有 Apple 签名和公证，首次打开可能被 macOS 拦截。China 和 Global 只是下载与更新线路，两者都只支持国际服客户端。
 
 打开应用只显示窗口，不会启动游戏。“Mac 前台”页的三个按钮分别运行下文的 `enter`、`status` 和 `daily`，检查与限制完全相同。点击后切换到游戏并停止操作，6 秒后开始。Mac 日常只支持培养目标，可在同一页切换。更新在“关于”页进行。
 
@@ -18,7 +18,7 @@
 
 ## 从源码运行
 
-使用单独的虚拟环境和 PyPI 上的 OK-Script 3.0.39，这是首个包含 Mac 前台支持的正式版，qt 依赖需 macOS 14 或更高版本。不要在 Mac 上安装 requirements.txt，它只用于 Windows。以下命令在 OK-WW 根目录运行。
+使用单独的虚拟环境和 PyPI 上的 OK-Script 3.0.39，这是首个包含 Mac 前台支持的正式版，锁定的 OpenCV 需 macOS 15 或更高版本。不要在 Mac 上安装 requirements.txt，它只用于 Windows。以下命令在 OK-WW 根目录运行。
 
 ```sh
 python3.12 -m venv .venv

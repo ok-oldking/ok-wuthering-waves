@@ -59,14 +59,14 @@ MAC_ROWS = (
      "The same app as the Global DMG, used by in-app updates. Usually no need to download."),
 )
 MAC_NOTES_ZH = (
-    "需要 Apple 芯片和 macOS 14 或更高版本。打开 DMG，把 ok-ww 拖到“应用程序”，推出 DMG 后再启动。"
+    "需要 Apple 芯片和 macOS 15 或更高版本。打开 DMG，把 ok-ww 拖到“应用程序”，推出 DMG 后再启动。"
     "应用没有 Apple 签名和公证，首次打开可能被 macOS 拦截。\n\n"
     "Mac 版为实验性功能，可进入游戏、读取日常状态和执行带保护的日常一条龙。仅支持国际服客户端、简体中文、Asia 服、"
     "主显示器 1920×1080 全屏和已有登录状态，运行时游戏须保持在前台。"
     "China 和 Global 只是下载与更新线路，不代表支持的服务器。"
 )
 MAC_NOTES_EN = (
-    "Requires Apple silicon and macOS 14 or newer. Open the DMG, drag ok-ww to Applications and eject the image "
+    "Requires Apple silicon and macOS 15 or newer. Open the DMG, drag ok-ww to Applications and eject the image "
     "before launching. The app is not signed or notarized by Apple, so macOS may block the first launch.\n\n"
     "The Mac version is experimental. It can enter the game, read the daily status and run a guarded Daily Task. "
     "It supports only the global game client in Simplified Chinese on the Asia server, full screen on a 1920×1080 "

@@ -99,7 +99,7 @@ class TestGenerateReleaseNotes(unittest.TestCase):
         for name in names:
             self.assertEqual(section.count(f"[`{name}`]({base}{name})"), 2, name)
         self.assertEqual(section.count("](https://"), 8)
-        for words in ("国际服", "实验性", "macOS 14", "global game client", "experimental", "not signed"):
+        for words in ("国际服", "实验性", "macOS 15", "global game client", "experimental", "not signed"):
             self.assertIn(words, section)
 
         one = mod.build_mac_section(tag, [n for n in names if "China" in n])
