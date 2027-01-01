@@ -159,8 +159,10 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
 
         weekly_override = is_override_day(self.config)
         if weekly_override:
-            self.run_weekly_boss_day_override()
-        else:
+            result = self.run_weekly_boss_day_override()
+            if not result.complete:
+                weekly_override = False
+        if not weekly_override:
             self.run_regular_daily()
 
         if not version_rewards:
@@ -265,13 +267,18 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
             raise RuntimeError(self.tr('Farm Echo Task is not loaded'))
         self.log_info(self.tr('Weekly boss day override: {boss} x {runs}, level {level}').format(
             boss=boss_index, runs=runs, level=level))
-        completed = run_weekly_boss_day(farm_echo_task, boss_index, runs=runs, level=level)
-        if completed < runs:
-            self.log_warning(self.tr('Weekly boss day override stopped after {completed}/{runs} runs').format(
-                completed=completed, runs=runs), notify=True)
+        result = run_weekly_boss_day(farm_echo_task, boss_index, runs=runs, level=level)
         self.ensure_main(time_out=120)
-        self.claim_daily()
-        return completed
+        if result.complete:
+            self.log_info(
+                '战歌重奏日替：已领取 {claimed}/{runs} 次奖励；本次跳过常规体力刷取、日常活跃度任务和声匣补活跃。'.format(
+                    claimed=result.claimed, runs=result.runs))
+            self.claim_daily()
+        else:
+            self.log_warning(
+                '战歌重奏日替：未全部领奖（完成 {completed}/{runs} 次，已领取 {claimed} 次）；本次不跳过常规体力刷取和日常活跃度任务，继续执行常规日常。'.format(
+                    completed=result.completed, runs=result.runs, claimed=result.claimed), notify=True)
+        return result
 
     def complete_daily_with_echo_box(self):
         """原日常领取完成后检查积分，必要时使用一个箱子，成功后复用原领取方法。
