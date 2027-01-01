@@ -314,9 +314,19 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  package_mac:
+    name: 3 · Package for Mac
+    needs: synchronize
+    permissions:
+      contents: read
+    uses: ./.github/workflows/build_macos.yml
+
+  # The only job that writes the release, so Windows and Mac files never race. It waits for the
+  # Mac packages and publishes the Windows files alone when there are none.
   publish:
     name: 4 · Publish
-    needs: [ synchronize, package ]
+    needs: [ synchronize, package, package_mac ]
+    if: ${{ !cancelled() && needs.synchronize.result == 'success' && needs.package.result == 'success' }}
     runs-on: ubuntu-latest
 
     steps:
@@ -331,13 +341,23 @@ jobs:
           name: release-assets
           path: pyappify_dist
 
+      - name: Download Mac release assets
+        if: needs.package_mac.result == 'success' && needs.package_mac.outputs.hashes != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: mac-release-assets
+          path: pyappify_dist
+
       # If this fails, re-run only this job: the artifact is kept for 7 days.
       - name: Check release assets
         shell: bash
         env:
-          EXPECTED: ${{ needs.package.outputs.asset_hashes }}
+          WINDOWS: ${{ needs.package.outputs.asset_hashes }}
+          MAC: ${{ needs.package_mac.result == 'success' && needs.package_mac.outputs.hashes || '' }}
         run: |
-          [ -n "$EXPECTED" ] || { echo "::error::The package job recorded no asset hashes."; exit 1; }
+          [ -n "$WINDOWS" ] || { echo "::error::The package job recorded no asset hashes."; exit 1; }
+          [ -n "$MAC" ] || echo "::warning::No Mac packages. This release is Windows only."
+          EXPECTED="$WINDOWS $MAC"
           failed=0
           for entry in $EXPECTED; do
             name="${entry%=*}"
@@ -377,6 +397,7 @@ jobs:
         run: |
           python3 .github/scripts/generate_release_notes.py \
             --tag "$RELEASE_TAG" \
+            --assets-dir pyappify_dist \
             --output release_notes.md
 
       - name: Create GitHub release

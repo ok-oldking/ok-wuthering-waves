@@ -144,14 +144,25 @@ def connect(app):
     check_console(manager)
 
 
+def default_action():
+    """Opening the packaged app shows its window. It must never start the game by itself."""
+    import pyappify
+    return 'gui' if pyappify.is_package_install() else 'enter'
+
+
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('action', choices=['enter', 'status', 'daily', 'mcp', 'gui'], default=default_action(),
+                        nargs='?')
+    action = parser.parse_args().action
+    if action == 'gui':
+        from src.macos_gui import start
+        return start()
+
     from ok import OK, og
     from ok.core.mcp_runner import McpTaskRunner
     from src.macos_config import config
 
-    parser = argparse.ArgumentParser()
-    parser.add_argument('action', choices=['enter', 'status', 'daily', 'mcp'], default='enter', nargs='?')
-    action = parser.parse_args().action
     sys.argv = [sys.argv[0], '--headless']
     if action == 'mcp':
         config['mcp'] = {'enabled': True, 'port': 0}

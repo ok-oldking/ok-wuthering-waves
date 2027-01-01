@@ -1,0 +1,6 @@
+# Apple Silicon only. Windows uses pyproject.toml and requirements.txt.
+ok-script[default,macos,ocr,qt]==3.0.39
+pyappify[standalone]==1.0.30
+opencv-python
+openvino
+OpenCC==1.2.0

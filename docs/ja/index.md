@@ -49,6 +49,8 @@
 
 [Releases](https://github.com/ok-oldking/ok-wuthering-waves/releases/latest) ページから ok-ww のインストーラーやポータブル版を直接ダウンロードすることもできます。各ファイルの用途はリリースページの「Which file to download」を参照してください。
 
+Apple シリコン Mac には試験的に対応しています（グローバル版クライアントのみ）。Mac 版を含むリリースでは「Mac (Apple Silicon, experimental)」に DMG が掲載されます。この項目がないリリースに Mac 用インストーラーはありません。要件と使い方は [Mac ガイド（中国語）](https://github.com/ok-oldking/ok-wuthering-waves/blob/master/docs/development/mac-foreground.md) を参照してください。
+
 ## ✨ 主な機能
 <img width="1217" height="945" alt="ok-ww UI デモ" src="https://raw.githubusercontent.com/ok-oldking/ok-wuthering-waves/master/readme/demo_en.webp" />
 

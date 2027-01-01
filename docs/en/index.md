@@ -49,6 +49,8 @@ Please note, according to Kuro Games' official Fair Play Declaration for Wutheri
 
 You can also download an ok-ww installer or portable package directly from the [Releases](https://github.com/ok-oldking/ok-wuthering-waves/releases/latest) page; "Which file to download" there explains each file.
 
+Apple silicon Macs have experimental support for the global game client only. Releases with a Mac build list the DMG under "Mac (Apple Silicon, experimental)". Releases without that section have no Mac installer. See the [Mac guide (Chinese)](https://github.com/ok-oldking/ok-wuthering-waves/blob/master/docs/development/mac-foreground.md) for requirements and usage.
+
 ## ✨ Main Features
 <img width="1217" height="945" alt="ok-ww UI demo" src="https://raw.githubusercontent.com/ok-oldking/ok-wuthering-waves/master/readme/demo_en.webp" />
 
