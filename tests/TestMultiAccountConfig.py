@@ -37,6 +37,7 @@ class ExampleTask:
     __module__ = 'src.task.ExampleTask'
 
     def __init__(self):
+        self.ensure_device_capabilities = Mock(return_value=None)
         self.name = '📅 Example Task'
         self.description = 'Example description'
         self.default_config = {'Count': 1, 'Items': ['base'], 'New Feature': True}
