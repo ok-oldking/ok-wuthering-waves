@@ -1357,6 +1357,21 @@ class TestTrigger(unittest.TestCase):
             self.assertEqual(task.selected, kept)
             self.assertEqual(task.clicks[-1], button)
 
+    def test_combo_tutorial_overrides_lethal_bank_after_selection(self):
+        task = MatchTask(['选择需要计分的方块', '选取所有方块后，点击重投可触发「连击」'], '223344')
+        read = task._number
+        task._number = lambda region: 1000 if region == task_module.ENEMY_HP else read(region)
+        def highlight(_):
+            if len(task.selected) == 6:
+                task.score = 1000
+                return (*task_module.REROLL, False)
+        with mock.patch.object(task_module, 'guided_control', side_effect=highlight):
+            self.assertTrue(task.run())
+        self.assertTrue(task._combo)
+        self.assertEqual(task._turn_score, 1000)
+        self.assertEqual(task.clicks[-1], task_module.REROLL)
+        self.assertNotIn(task_module.END, task.clicks)
+
     def test_waits_for_score_animation(self):
         # A score still at 0 or counting up must not be trusted, or 700 points would be rolled again
         for shown in ([], [0, 0, 0, 310, 640, 750, 750], [None] * 9):
@@ -1496,6 +1511,83 @@ class TestTrigger(unittest.TestCase):
         task = MatchTask(labels)
         self.assertTrue(task.run())
         self.assertEqual(task.clicks, ['确认'])
+
+    def test_advanced_bust_overlay_needs_matching_frame_title_and_caption(self):
+        task = MatchTask(['空掷'])
+        task.frame = np.zeros((1080, 1920, 3), np.uint8)
+        cv2.rectangle(task.frame, (415, 195), (1477, 837), (72, 190, 234), 4)
+        self.assertFalse(task._follow_guide())
+        task.frame[104:175, 541:1352] = 255
+        self.assertFalse(task._follow_guide())
+        task.texts.add('若一次投掷后没有任何能够被选取并得分的方块，将触发「空')
+        task.texts.remove('空掷')
+        self.assertFalse(task._follow_guide())
+        task.texts.add('空掷')
+        self.assertTrue(task._follow_guide())
+        self.assertFalse(task._follow_guide())
+        self.assertEqual(len(task.clicks), 1)
+        self.assertTrue(np.allclose(task.clicks[0], (.493, .478), atol=.003))
+
+    def test_bust_clears_turn_points_before_dismissal(self):
+        task = MatchTask(['查看方块', '「空掷」时，将清除所有本回合已经获得的分数'], score=100)
+        task.frame = np.zeros((1080, 1920, 3), np.uint8)
+        cv2.rectangle(task.frame, (629, 741), (1289, 965), (72, 190, 234), 4)
+        task.frame[674:727, 688:1232] = 255
+        self.assertFalse(task._follow_guide())
+        task.score = 0
+        self.assertTrue(task._follow_guide())
+        self.assertFalse(task._follow_guide())
+        self.assertEqual(len(task.clicks), 1)
+
+    def test_select_all_instruction_requires_six_faces_and_progress(self):
+        task = MatchTask(['查看方块'])
+        task.frame = np.zeros((1080, 1920, 3), np.uint8)
+        for x in (663, 769, 875, 980, 1084, 1188):
+            task.frame[463:527, x:x + 66] = 190
+        task.frame[228:299, 554:1366] = 255
+        self.assertFalse(task._follow_guide())
+        task.texts.add('所有方块均能组成得分组合，可一次性选取所有方块')
+        task.frame[:, 1188:] = 0
+        self.assertFalse(task._follow_guide())
+        task.frame[463:527, 1188:1254] = 190
+        self.assertTrue(task._follow_guide())
+        self.assertFalse(task._follow_guide())
+        task.frame[:, 663:729] = 0
+        task.frame[437:501, 663:729] = 190
+        self.assertTrue(task._follow_guide())
+        self.assertEqual(len(task.clicks), 2)
+        self.assertLess(task.clicks[0][0], task.clicks[1][0])
+
+    def test_combo_explanation_requires_carried_score(self):
+        task = MatchTask(['查看方块', '「连击」将重投所有被置于场外的方块'])
+        task.frame = np.zeros((1080, 1920, 3), np.uint8)
+        task.frame[228:299, 554:1366] = 255
+        for x in (663, 769, 875, 980, 1084, 1188):
+            task.frame[463:527, x:x + 66] = 190
+        self.assertFalse(task._follow_guide())
+        task.score = 1000
+        self.assertTrue(task._follow_guide())
+        self.assertTrue(task._combo)
+        self.assertEqual(task._turn_score, 1000)
+        self.assertFalse(task._follow_guide())
+        self.assertEqual(len(task.clicks), 1)
+
+    def test_advanced_rules_before_roll(self):
+        labels = {'空掷与连击', '当投掷结果中不包含任何「得分组合」，且没有因其他规则而可选',
+                  '当某次选取后，剩余未选取的方块数量为0时，将触发「连击」。', '确认'}
+        task = MatchTask(labels)
+        self.assertTrue(task.run())
+        self.assertFalse(task.run())
+        self.assertEqual(task.clicks, ['确认'])
+        self.assertFalse(task._counted)
+        for missing in labels:
+            with self.subTest(missing=missing):
+                task = MatchTask(labels - {missing} | {'其他规则', '方块', '连击'})
+                self.assertFalse(task.run())
+                self.assertEqual(task.clicks, [])
+        task = MatchTask(labels | {'切换至最后一页后可关闭界面'})
+        self.assertFalse(task.run())
+        self.assertEqual(task.clicks, [])
 
     def test_unrelated_or_ambiguous_intro_is_ignored(self):
         labels = {'基本规则', '轮流投掷方块，选择得分组合', '切换至最后一页后可关闭界面', 'D>'}

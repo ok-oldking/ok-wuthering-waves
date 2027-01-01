@@ -27,8 +27,30 @@ MAX_HP = 7000            # A higher number for our HP is a misread; it is 6500 a
 GAMBLE = 3000            # When about to lose, only gamble on a kill if the opponent has at most this much HP
 
 
+def guided_dice(frame):
+    """The advanced tutorial's gold border crosses the digit labels. Read the raised faces instead."""
+    if not isinstance(frame, np.ndarray):
+        return []
+    h, w = frame.shape[:2]
+    left, top = round(.315 * w), round(.365 * h)
+    strip = frame[top:round(.51 * h), left:round(.685 * w), :3]
+    mask = (strip.min(axis=2) > 150).astype(np.uint8)
+    faces = []
+    for x, y, width, height, area in cv2.connectedComponentsWithStats(mask)[2][1:]:
+        if not (.027 < width / w < .05 and .05 < height / h < .09 and area > .0011 * w * h):
+            continue
+        cx, edge = (left + x + width / 2) / w, (top + y) / h
+        if not (.395 < edge < .416 or .422 < edge < .437):
+            return []
+        faces.append((cx, edge + .03, edge < .416))
+    faces.sort()
+    if len(faces) != 6 or any(abs(x - (.367 + i * .053)) > .022 for i, (x, _, _) in enumerate(faces)):
+        return []
+    return faces
+
+
 def guided_control(frame):
-    """Find the gold frame and adjacent white instruction in the introductory match."""
+    """Return the highlight center and whether it covers the whole tutorial board."""
     if not isinstance(frame, np.ndarray):
         return None
     h, w = frame.shape[:2]
@@ -43,12 +65,20 @@ def guided_control(frame):
         # The frame pulses between about 60 and 96 pixels high at 1080p.
         score_strip = (.48 < cx < .52 and .67 < cy < .72 and .44 < width / w < .49 and .05 < height / h < .10)
         total = (.48 < cx < .52 and .77 < cy < .81 and .32 < width / w < .37 and .165 < height / h < .24)
+        banner = (.47 < cx < .52 and .45 < cy < .51 and .53 < width / w < .59 and .57 < height / h < .65)
+        if cv2.contourArea(contour) < .9 * width * height:
+            continue
+        if banner:
+            tip = frame[round(.10 * h):round(.16 * h), x:x + width, :3]
+            if tip.size and (tip.min(axis=2) > 225).mean() > .35:
+                return cx, cy, True
+            continue
         if not (panel or kept or score_strip or total) and not (.09 * h < height < .21 * h and .9 < width / height < 1.1):
             continue
         die = .30 < cx < .70 and .43 < cy < .49
         button = abs(cy - END[1]) < .03 and min(abs(cx - p[0]) for p in (REROLL, END)) < .03
         rules = .08 < cx < .115 and .16 < cy < .195
-        if not (die or button or kept or rules or panel or score_strip or total) or cv2.contourArea(contour) < .9 * width * height:
+        if not (die or button or kept or rules or panel or score_strip or total):
             continue
         # Most tips are above the highlight. Kept dice have a caption below them.
         if total or score_strip:
@@ -60,12 +90,12 @@ def guided_control(frame):
         else:
             tip = frame[y - round(.06 * h):y - round(.015 * h), x:x + width, :3]
         if tip.size and (tip.min(axis=2) > 225).mean() > .35:
-            return cx, cy
+            return cx, cy, False
         if button and cx > .76:  # The finishing instruction sits to the left of Bank.
             mid = y + height // 2
             tip = frame[mid - round(.02 * h):mid + round(.02 * h), x - round(.18 * w):x, :3]
             if tip.size and (tip.min(axis=2) > 225).mean() > .35:
-                return cx, cy
+                return cx, cy, False
     return None
 
 
@@ -116,6 +146,8 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
         self._reset_match()
 
     def _reset_match(self):
+        self._guided_selected = -1
+        self._last_banner = None
         self._intro_action = None
         self._active_until = 0      # Recently in a match; the results screen is only clicked while this holds
         self._turn_score, self._enemy, self._skipped_hand = 0, None, None
@@ -223,12 +255,53 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
         self.click(.5, .95, after_sleep=1)
         return True
 
-    def _follow_guide(self):
-        point = guided_control(self.frame)
-        if not point or not (self._selecting() or self._has((.84, .33, .97, .39), '查看方块')):
+    def _guided_row(self):
+        frame = self.frame
+        if not isinstance(frame, np.ndarray):
             return False
-        x, y = point
-        if x < .12:
+        h, w = frame.shape[:2]
+        tip = frame[round(.215 * h):round(.27 * h), round(.29 * w):round(.71 * w), :3]
+        if not tip.size or (tip.min(axis=2) > 225).mean() < .35:
+            return False
+        caption = (.25, .18, .75, .28)
+        dice = guided_dice(frame)
+        if not dice or not self._has((.84, .33, .97, .39), '查看方块'):
+            return False
+        if self._has(caption, r'(?i:连击.*重投所有被置于场外的方块|combo.*reroll.*set aside)'):
+            score = self._number(SCORE)
+            if self._last_banner == 'combo' or not score:
+                return False
+            self._last_banner, self._combo, self._turn_score = 'combo', True, score
+            x, y = (dice[2][0] + dice[3][0]) / 2, dice[2][1]
+        elif self._has(caption, r'(?i:所有方块.*得分组合.*选取所有方块|all squares.*scoring.*select all)'):
+            selected = sum(bool(raised) for _, _, raised in dice)
+            if selected <= self._guided_selected or selected == len(dice):
+                return False
+            self._guided_selected = selected
+            x, y = next((x, y) for x, y, raised in dice if not raised)
+        else:
+            return False
+        self._in_match, self._active_until = True, time.time() + 600
+        self.click(float(x), float(y), after_sleep=.5)
+        return True
+
+    def _follow_guide(self):
+        if self._guided_row():
+            return True
+        point = guided_control(self.frame)
+        if not point:
+            return False
+        x, y, banner = point
+        if banner:
+            # The overlay obscures both the selection prompt and View Squares.
+            if (self._last_banner == 'bust' or
+                    not self._has((.38, .4, .62, .55), r'(?i:^(空掷|Bust)$)') or
+                    not self._has((.22, .06, .78, .175), r'(?i:投掷后没有任何.*得分的方块|no scoring squares)')):
+                return False
+            self._last_banner = 'bust'
+        elif not (self._selecting() or self._has((.84, .33, .97, .39), '查看方块')):
+            return False
+        elif x < .12:
             if not self._has((.02, .025, .34, .105), '(?i:计分规则|得分组合|scoring rules|scoring combinations)'):
                 return False
         elif .32 < y < .37:
@@ -243,8 +316,12 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
                                                    r'(?i:1点和5点.*单方块|1.*5.*single squares?)')):
                 return False
         elif .77 < y < .81 and .48 < x < .52:
-            if not (self._selecting() and self._has((.25, .575, .75, .7),
-                                                   r'(?i:本回合总计获得的.*得分|total points.*turn)')):
+            caption = (.25, .575, .75, .7)
+            if self._has(caption, r'(?i:空掷.*清除.*本回合.*分数|bust.*lose.*points)'):
+                if self._last_banner == 'cleared' or self._number(SCORE) != 0:
+                    return False
+                self._last_banner = 'cleared'
+            elif not (self._selecting() and self._has(caption, r'(?i:本回合总计获得的.*得分|total points.*turn)')):
                 return False
         elif y > .8 and x > .76 and self._has((.44, .79, .76, .89), '(?i:点击结算|bank|end turn)'):
             if not self._selecting():
@@ -253,6 +330,9 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
             return False
         if y > .8 and x > .76 and self._has(ROLL_BUTTON, '^投掷$'):
             return False  # Use the normal Roll path, which resets the score and starts a new turn.
+        if y > .8 and x < .76 and self._has((.25, .6, .92, .79), r'(?i:重投.*连击|reroll.*combo)'):
+            self._combo = True
+            self._turn_score = self._number(SCORE) or self._turn_score
         self._in_match, self._active_until = True, time.time() + 600
         self._skipped_hand = None
         self.click(x, y, after_sleep=.8)
@@ -286,8 +366,14 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
             action = 'next'
         else:
             button = self._has((.44, .88, .56, .95), '^确?认$')
-            if (not button or not self._has(title, r'(?i:^(伤害与胜利|Damage and Victory)$)') or
-                    not self._has(body, r'(?i:每回合结算.*本回合获得分数等量的伤害|damage.*points.*turn)')):
+            if not button:
+                return False
+            if self._has(title, r'(?i:^(空掷与连击|Bust and Combo)$)'):
+                if not (self._has(body, r'(?i:投掷结果.*不包含.*得分组合|roll.*no scoring hands?)') and
+                        self._has(body, r'(?i:未选取的方块数量为0.*连击|no unselected squares.*combo)')):
+                    return False
+            elif not (self._has(title, r'(?i:^(伤害与胜利|Damage and Victory)$)') and
+                      self._has(body, r'(?i:每回合结算.*本回合获得分数等量的伤害|damage.*points.*turn)')):
                 return False
             action = 'confirm'
         if not button:
@@ -471,6 +557,10 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
                 return True
             return self._pause(values, self.tr('Could not select {dice}').format(dice=[values[i] for i in kept]))
         total = self._new_score(before) or expected
+        # Selecting the last die can reveal a mandatory tutorial reroll even
+        # when banking would already defeat the opponent.
+        if self._follow_guide():
+            return True
         left = (len(values) - len(kept)) or self._size
         full = len(kept) == len(values)
         again = policy.should_reroll(len(kept), len(values), total)
