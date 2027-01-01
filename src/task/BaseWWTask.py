@@ -3,6 +3,7 @@ import re
 import time
 from contextlib import ExitStack
 from datetime import datetime, timedelta
+from threading import RLock
 from typing import List
 
 import numpy as np
@@ -90,39 +91,201 @@ def _login_timeout(task, login_screen_visible):
         raise CannotFindException(task.tr('Timed out on the game login screen.'))
 
 
+class _WalkFocus:
+    """One direction and its sprint share any observed focus loss."""
+    lost = False
+    tick = None
+
+    def on_visible(self, visible):
+        if not visible:
+            self.lost = True
+
+    def unchanged(self):
+        return self.tick is not None and _walk_input_tick() == self.tick
+
+
+class _WalkReleases:
+    """One monitor per SDK window. The window worker and the task can see focus return together."""
+
+    def __init__(self, monitors):
+        self.lock = RLock()
+        self.pending = {}
+        monitors.append(self)
+
+    def defer(self, key, retry):
+        with self.lock:
+            self.pending[key] = retry
+            self.on_visible(True)  # Focus may already have returned during registration.
+            # A brief focus loss can fall between the SDK's 200 ms samples.
+            # Use its existing queue once, even if cancellation ends this walk.
+            if self.pending and og.handler is not None:
+                og.handler.post(self.on_visible, delay=0.25, remove_existing=True)
+
+    def on_visible(self, visible=True):
+        if not visible:
+            return
+        with self.lock:
+            for key in tuple(self.pending):
+                retry = self.pending.pop(key, None)
+                if retry is None:
+                    continue
+                try:
+                    if not retry():
+                        self.pending[key] = retry
+                except Exception as failure:
+                    # A controller can raise after sending. Never repeat an ambiguous release.
+                    logger.warning(f'Could not release {key} on focus return: {failure}')
+
+
+def _walk_foreground():
+    import win32gui
+    import win32process
+
+    handle = win32gui.GetForegroundWindow()
+    try:
+        return (handle, win32process.GetWindowThreadProcessId(handle)) if handle else None
+    except win32process.error:
+        return None  # The foreground window closed during the query.
+
+
+def _walk_input_tick():
+    import win32api
+
+    try:
+        return win32api.GetLastInputInfo()
+    except win32api.error:
+        return None
+
+
 def _walk_keys(task):
-    driver = task.executor.interaction
+    executor = task.executor
+    driver = executor.interaction
     window = getattr(driver, 'hwnd_window', None)
     hwnd = getattr(window, 'hwnd', None)
     parent = getattr(window, 'top_hwnd', None) or hwnd
+    monitors = getattr(window, 'visible_monitors', None) if IS_WINDOWS and isinstance(driver, PynputInteraction) else None
+    releases = next((m for m in monitors or () if isinstance(m, _WalkReleases)), None)
+
+    active = None
+
+    def unwatch():
+        nonlocal active
+        if active in monitors:
+            monitors.remove(active)
+        active = None
+
+    def same_target():
+        return (task.executor is executor and executor.interaction is driver and getattr(driver, 'hwnd_window', None) is window
+                and getattr(window, 'hwnd', None) == hwnd and (getattr(window, 'top_hwnd', None) or hwnd) == parent)
 
     def same_window():
-        if (task.executor.interaction is not driver or getattr(driver, 'hwnd_window', None) is not window
-                or getattr(window, 'hwnd', None) != hwnd or (getattr(window, 'top_hwnd', None) or hwnd) != parent):
+        if not same_target():
             return False
-        return not isinstance(driver, PynputInteraction) or (driver.clickable() and window.is_foreground())
+        if active is not None:
+            # clickable() may bring the game back to the foreground itself.
+            if not window.is_foreground():
+                active.lost = True
+            if active.lost and not active.unchanged():
+                return False
+        if isinstance(driver, PynputInteraction):
+            # clickable() can observe a mid-call focus loss.  Once this walk
+            # owns a key, record either a failed clickability check or a
+            # background window so release() cannot release a new key under
+            # the old walk's ownership.
+            clickable = driver.clickable()
+            foreground_after = window.is_foreground()
+            if not clickable or not foreground_after:
+                if active is not None:
+                    active.lost = True
+                return False
+        if releases is not None:
+            releases.on_visible(True)  # Also cover a short focus change between SDK samples.
+        return same_target()
 
     def hold(stack, key):
+        nonlocal active
         if not same_window():
             return False
+        foreground = None
         if IS_WINDOWS and window is not None and window.is_foreground():
             import win32api
-            if win32api.GetAsyncKeyState(2 if key == 'right' else ord(key.upper())) & 0x8000:
+            vk = 2 if key == 'right' else ord(key.upper())
+            if win32api.GetAsyncKeyState(vk) & 0x8000:
                 return False
+            if monitors is not None:
+                foreground = _walk_foreground()
+                if not foreground or not window.is_foreground() or not same_target():
+                    return False
+        elif monitors is not None:
+            return False
         pressed = task.mouse_down(key=key) if key == 'right' else task.send_key_down(key)
         if pressed is False:
             return False
         target = getattr(driver, 'hwnd', None)
         position = getattr(driver, 'mouse_pos', None)
+        if foreground:
+            if not win32api.GetAsyncKeyState(vk) & 0x8000:
+                return False  # Pynput may decline an input without returning False.
+            if active is None:
+                active = _WalkFocus()
+                monitors.append(active)
+                stack.callback(unwatch)
+            focus = active
+            focus.tick = _walk_input_tick()
+            owners = {field: getattr(executor, field, None) for field in ('current_job', 'current_task', 'exclusive_owner')}
+
+        def still_owned():
+            # A fresh press is a veto only. Windows cannot certify physical ownership.
+            return _walk_foreground() == foreground and win32api.GetAsyncKeyState(vk) & 0x8001 == 0x8000
+
+        def release_foreground():
+            try:
+                if key == 'right':
+                    driver.mouse_up(key=key)
+                else:
+                    driver.send_key_up(key)
+            finally:
+                # A controller may fail after releasing. Do not retry it or strand its sibling.
+                if not win32api.GetAsyncKeyState(vk) & 0x8000:
+                    focus.tick = _walk_input_tick()
+
+        def same_owner():
+            if not same_target() or getattr(driver, 'hwnd', None) != target:
+                return False
+            if any((active := getattr(executor, field, None)) is not None and active is not owner
+                   for field, owner in owners.items()):
+                return False
+            return not any(event and event.is_set() for event in (getattr(executor, 'exit_event', None),
+                                                                  getattr(window, 'stop_event', None)))
+
+        def retry():
+            # The recent-press bit can be consumed by another reader. Treat any
+            # intervening input or unavailable input timestamp as ambiguous.
+            if not same_owner() or not focus.unchanged():
+                return True
+            if not window.is_foreground() or not driver.clickable() or not window.is_foreground():
+                return False
+            if still_owned() and focus.unchanged() and same_owner():
+                release_foreground()
+            return True
 
         def release(exc_type, *_):
+            nonlocal releases
             try:
                 if not same_window():
+                    if foreground and same_owner() and focus.unchanged():
+                        if releases is None:
+                            releases = _WalkReleases(monitors)
+                        releases.defer(key, retry)
+                    return
+                if foreground and not (still_owned() and same_owner() and (not focus.lost or focus.unchanged())):
                     return
                 if getattr(driver, 'hwnd', None) != target:
                     # A mouse press can select a child after W went to its parent.
                     if isinstance(driver, PostMessageInteraction):
                         _release_walk_target(driver, parent, target, key, position)
+                elif foreground:
+                    release_foreground()
                 elif key == 'right':
                     driver.mouse_up(key=key)
                 elif exc_type is not None or isinstance(driver, (PynputInteraction, PostMessageInteraction)):
@@ -140,7 +303,16 @@ def _walk_keys(task):
         stack.push(release)
         return True
 
-    return hold, same_window
+    def use_tool_if_ready():
+        if not same_window() or not task.find_one('tool_teleport', 0.75):
+            return False
+        tracked = active is not None and active.unchanged()
+        sent = task.send_key(task.key_config['Tool Key'])
+        if tracked and sent is not False:
+            active.tick = _walk_input_tick()
+        return True
+
+    return hold, use_tool_if_ready
 
 
 def _release_walk_target(driver, parent, target, key, position):
@@ -357,7 +529,7 @@ class BaseWWTask(BaseTask):
                                     movement, sprint)
 
     def _follow_box(self, find_function, time_out, end_condition, y_offset, x_threshold, use_hook, movement, sprint):
-        hold, same_window = _walk_keys(self)
+        hold, use_tool_if_ready = _walk_keys(self)
         last_direction = None
         start = time.time()
         ended = False
@@ -426,11 +598,9 @@ class BaseWWTask(BaseTask):
                 running = hold(sprint, 'right')
                 if running:
                     self.sleep(0.1)
-            if use_hook and next_direction == 'w' and same_window():
-                if self.find_one('tool_teleport', 0.75):
-                    self.send_key(self.key_config['Tool Key'])
-                    self.sleep(3)
-                    continue
+            if use_hook and next_direction == 'w' and use_tool_if_ready():
+                self.sleep(3)
+                continue
         if last_direction:
             sprint.close()
             movement.close()
