@@ -69,6 +69,25 @@ Windows, launch background helpers hidden. Do not assume a fixed port or replace
 an active user GUI merely to start development; follow the library's ownership
 rules.
 
+For a local Windows game, use the project helper after checking for competing
+controllers. Run it from the worktree with the verified game PID. For an isolated
+checkout, pass the absolute runtime directory and its shortcut-disabled config.
+
+```powershell
+& .\.venv\Scripts\python.exe -B -X utf8 .\launch_mcp.py --game-pid $gamePid --project $runtimeDir --config $configTarget
+```
+
+The defaults are the current directory and `config:config`. The helper reuses
+an existing server or requests Windows consent for a hidden runtime when the
+game is elevated. Leave consent to the user. An elevated host such as Skyreach
+may give its tools a restricted token that cannot request consent. The helper
+then stops before launching. Have the user run the same command from a normal
+desktop terminal, then rerun it here to reuse that server. On cancellation,
+privilege mismatch or failed readiness, stop and check discovery before taking
+further action.
+After verification, use the discovered credentials and check the registered
+task source, loaded revision and live screen before game input.
+
 For existing tasks, call `list_tasks()`, edit the returned source in place, and
 call `reload_tasks(task_ids=[...])` with discovered IDs. Wait for a successful
 terminal `get_run_status()` result before testing. A failed reload leaves old

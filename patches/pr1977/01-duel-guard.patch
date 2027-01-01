@@ -1,0 +1,77 @@
+diff --git a/src/task/square_up/chain.py b/src/task/square_up/chain.py
+index 9065b2dcaace1db145e1be562ae128ab501a5c5d..848cb88d860a81d31af2f69b04fea53572e7247b 100644
+--- a/src/task/square_up/chain.py
++++ b/src/task/square_up/chain.py
+@@ -45,10 +45,6 @@ class ChainMixin:
+             if difficulty == '对决' and any(_same(self._opponent, won) for won in self.config.get('_duels_won') or []):
+                 continue                    # Keep our own record too, so that a won Duel is never wagered on again
+             if difficulty in tabs and not tabs[difficulty][2]:
+-                if difficulty == '对决' and self._forget_duel():
+-                    self.log_warning(self.tr('The last Duel against {name} was lost or interrupted. Open the challenge page '
+-                                             'again to wager once more.').format(name=self._opponent), notify=True)
+-                    return ''
+                 return difficulty
+         self.log_info(self.tr('{name} is already beaten on Hard and in a Duel').format(name=self._opponent))
+         return ''
+diff --git a/src/task/square_up/setup.py b/src/task/square_up/setup.py
+index ecf4eeafceb289acf21eb27e237d330fab76a894..085d28fa0f67d1bafc97d2130f84ffd5ef717b6f 100644
+--- a/src/task/square_up/setup.py
++++ b/src/task/square_up/setup.py
+@@ -5,7 +5,7 @@ from collections import Counter
+
+ import cv2
+
+-from src.task.square_up.chain import ROW
++from src.task.square_up.chain import ROW, _plain
+ from src.task.square_up.emblems import EMBLEMS
+ from src.task.square_up.loadout import english_name, full_name, recommend, with_tier
+ from src.task.square_up.texts import both, label
+@@ -500,6 +500,14 @@ class SetupMixin:
+             chained = self._facing_boss and self._chain_next()
+             if self.config.get(ROW) and not chained:
+                 difficulty = self._row_next()
++            if difficulty == '对决':
++                # Both direct and chained Duels must stop before changing the loadout or wager.
++                if not _plain(name):
++                    raise SetupError(self.tr("could not read the opponent's name"))
++                if self._forget_duel():
++                    self.log_warning(self.tr('The last Duel against {name} was lost or interrupted. Open the challenge page '
++                                             'again to wager once more.').format(name=name), notify=True)
++                    return True
+             if difficulty or chained:       # Opponents differ by difficulty, so select it before reading the special effect
+                 self._select_difficulty(difficulty or '简单')
+             elif self.config.get(ROW):
+diff --git a/tests/TestSquareUp.py b/tests/TestSquareUp.py
+index e963bbd0877ec50c4b964ac2492134fd53164c58..7f3c7371d20d5449c648e9109611fc618c1f2621 100644
+--- a/tests/TestSquareUp.py
++++ b/tests/TestSquareUp.py
+@@ -1006,6 +1006,29 @@ class TestSetup(unittest.TestCase):
+         self.assertNotIn('dylan', won.config['_duels_open'])
+         self.assertEqual(won.config['_duels_won'], ['dylan'])
+
++    def test_direct_duel_checks_the_opponent_before_any_setup(self):
++        def open_page(name, pending):
++            task = SetupTask(['装备调整', '开始挑战', '挑战详情'], tab='简单', Difficulty='Duel',
++                             _duels_open=list(pending))
++            task.opponent = name
++            return self.visit(task)
++
++        interrupted = open_page('Mimi', ['mimi', 'mayi'])
++        self.assertEqual((interrupted.actions, len(interrupted.warnings)), ([], 1))
++        self.assertEqual(interrupted.config['_duels_open'], ['mayi'])
++        reopened = open_page('Mimi', interrupted.config['_duels_open'])
++        self.assertEqual(reopened._auto_started, '对决')
++        self.assertEqual(reopened.config['_duels_open'], ['mayi', 'mimi'])
++
++    def test_direct_duel_cannot_wager_without_a_readable_opponent(self):
++        for name in ('', '...'):
++            with self.subTest(name=name):
++                task = SetupTask(['装备调整', '开始挑战', '挑战详情'], Difficulty='Duel', _duels_open=['mimi'])
++                task.opponent = name
++                self.visit(task)
++                self.assertEqual((task.actions, len(task.warnings)), ([], 1))
++                self.assertEqual(task.config['_duels_open'], ['mimi'])
++
+     def test_a_duel_that_did_not_start_is_not_held_against_the_opponent(self):
+         task = SetupTask(['装备调整', '开始挑战', '挑战详情'], tab='简单', beaten=('简单', '困难'), **{ROW: True})
+         task._tap = lambda *_, **__: None               # The button never responds
