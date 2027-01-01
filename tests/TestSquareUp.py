@@ -1589,6 +1589,75 @@ class TestTrigger(unittest.TestCase):
         self.assertFalse(task.run())
         self.assertEqual(task.clicks, [])
 
+    def emblem_intro(self, titles=('残象徽记和收藏品',), body=('装备「残象徽记」', '和「收藏品」'), controls=('确认',), extra=()):
+        task = MatchTask()
+        regions = {
+            (.06, .28, .32, .36): titles,
+            (.03, .36, .41, .76): body,
+            (.44, .88, .56, .95): controls,
+        }
+
+        def ocr(*region, match=None):
+            texts = regions.get(region, extra)
+            return [SimpleNamespace(name=t, text=t) for t in texts if not match or match.search(t)]
+
+        task.ocr = ocr
+        task._has = task_module.SquareUpTask._has.__get__(task)
+        return task
+
+    def test_emblem_intro_before_roll(self):
+        task = self.emblem_intro(extra=('投掷', '查看方块'))
+        self.assertTrue(task.run())
+        for _ in range(3):
+            self.assertFalse(task.run())
+        self.assertEqual(task.clicks, ['确认'])
+        self.assertFalse(task._counted)
+        self.assertFalse(task._active_until)
+        del task._has
+        task.texts = {'投掷', '查看方块'}
+        self.assertTrue(task.run())
+        self.assertEqual(task._turn, 1)
+
+    def test_attach_to_emblem_intro(self):
+        task = self.emblem_intro(('TD Emblems and Curios',), ('Equip TD Emblems', 'and Curios'), ('Confirm',))
+        self.assertTrue(task._intro_rules())
+        self.assertFalse(task._intro_rules())
+        self.assertEqual(task.clicks, ['Confirm'])
+
+    def test_emblem_intro_requires_unambiguous_evidence(self):
+        for titles in ((), ('其他规则',), ('残象徽记和收藏品购买',), ('残象徽记和收藏品', '伤害与胜利')):
+            with self.subTest(titles=titles):
+                task = self.emblem_intro(titles=titles)
+                self.assertFalse(task.run())
+                self.assertEqual(task.clicks, [])
+        for body in ((), ('装备残象徽记',), ('装备收藏品',), ('残象徽记和收藏品',)):
+            with self.subTest(body=body):
+                task = self.emblem_intro(body=body)
+                self.assertFalse(task.run())
+                self.assertEqual(task.clicks, [])
+        for controls in ((), ('认',), ('确定',), ('确认购买',), ('确认', '确认'), ('确认', '取消')):
+            with self.subTest(controls=controls):
+                task = self.emblem_intro(controls=controls)
+                self.assertFalse(task.run())
+                self.assertEqual(task.clicks, [])
+        for extra in ('切换至最后一页后可关闭界面', '取消', '购买', '押注', 'D>'):
+            with self.subTest(extra=extra):
+                task = self.emblem_intro(extra=(extra, '投掷', '查看方块'))
+                task._active_until = task_module.time.time() + 60
+                self.assertFalse(task.run())
+                self.assertEqual(task.clicks, [])
+
+    def test_emblem_intro_cannot_loop_between_rules_pages(self):
+        task = self.emblem_intro()
+        task._intro_action = 'next'
+        self.assertFalse(task.run())
+        self.assertEqual(task.clicks, [])
+        task._reset_match()
+        self.assertTrue(task.run())
+        task._active_until = task_module.time.time() + 60
+        self.assertFalse(task.run())
+        self.assertEqual(task.clicks, ['确认'])
+
     def test_unrelated_or_ambiguous_intro_is_ignored(self):
         labels = {'基本规则', '轮流投掷方块，选择得分组合', '切换至最后一页后可关闭界面', 'D>'}
         for missing in labels:

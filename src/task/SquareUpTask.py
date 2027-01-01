@@ -22,6 +22,9 @@ REROLL, END = (.704, .84), (.814, .84)
 SCORE, ENEMY_HP, OWN_HP = (.42, .72, .58, .84), (.714, .24, .8, .31), (.24, .84, .33, .9)
 ENERGY = (.085, .84, .12, .885)   # Energy shown under Emblem of Flare, such as 3/7
 SPEED = (.77, .03, .865, .09)     # Speed button in the top right corner
+RULES_TITLE = (.06, .28, .32, .36)
+RULES_CONFIRM = (.44, .88, .56, .95)
+EMBLEM_TITLE = r'(?i:^(残象徽记和收藏品|TD Emblems and Curios)$)'
 DEADLY = 10 ** 6         # Cost of a choice that would defeat ourselves
 MAX_HP = 7000            # A higher number for our HP is a misread; it is 6500 at the highest Fate Level, 6900 with a curio
 GAMBLE = 3000            # When about to lose, only gamble on a kill if the opponent has at most this much HP
@@ -195,6 +198,10 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
             self._reset_match()
             self._prepared, self._auto_started, self._known_effect = False, '', ''
             return self._chain_return()
+        # A modal can leave the underlying challenge or Roll controls visible.
+        # Even a rejected or already confirmed page must block other actions.
+        if self._has(RULES_TITLE, EMBLEM_TITLE):
+            return self._intro_rules(emblem_page=True)
         # Other modes may use the same title, so look for the loadout button too
         if self._has(DETAILS, '挑战详情') and self._has((.02, .6, .18, .68), '装备调整'):
             if self._in_match:              # A rematch returns straight here without passing through the world
@@ -341,31 +348,55 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
     def _close_tutorial(self):
         """The first rules overlay can precede any visible match controls."""
         if time.time() > self._active_until:
-            return self._intro_rules()
+            return self._intro_rules(emblem_page=False)
         if self._has((.36, .9, .64, .96), '最后一页'):
             self.click(.758, .806, after_sleep=.6)
             return True
-        button = self._has((.44, .88, .56, .95), '^确?认$')
-        if button and self._has((.06, .28, .32, .36), '.'):     # Tutorial pages have a title in the top left
+        button = self._has(RULES_CONFIRM, '^确?认$')
+        if button and self._has(RULES_TITLE, '.'):     # Tutorial pages have a title in the top left
             self.click(button, after_sleep=.8)
             return True
         return False
 
-    def _intro_rules(self):
+    def _emblem_confirm(self):
+        """Only accept the single-page explanation, never a loadout or purchase prompt."""
+        if (self._intro_action or self._has((.36, .9, .64, .96), '最后一页') or
+                self._has((.7, .77, .79, .84), r'^D\s*[>›]?$')):
+            return None
+        titles = self.ocr(*RULES_TITLE)
+        controls = self.ocr(*RULES_CONFIRM)
+        if (len(titles) != 1 or not re.fullmatch(EMBLEM_TITLE, titles[0].name) or
+                len(controls) != 1 or controls[0].name not in ('确认', 'Confirm')):
+            return None
+        # The explanation may wrap across OCR lines. Exclude the title from the evidence.
+        body = ''.join(box.name for box in self.ocr(.03, .36, .41, .76))
+        if not (re.search(r'残象徽记|TD\s*Emblem', body, re.I) and
+                re.search(r'收藏品|Curio', body, re.I) and
+                re.search(r'装备|equip', body, re.I)):
+            return None
+        if self._has((.03, .36, .97, .96), r'(?i:取消|购买|押注|消耗|支付|花费|下注|赌注|Cancel|Purchase|Wager|Spend|Pay|Buy)'):
+            return None
+        return controls[0]
+
+    def _intro_rules(self, emblem_page=None):
         # Recognize each page independently so the task can attach mid-tutorial.
         # Never repeat an action on a frozen page or infer a win from the example.
         if self._intro_action == 'confirm':
             return False
-        title, body = (.06, .28, .32, .36), (.03, .36, .41, .53)
-        if self._has((.36, .9, .64, .96), '最后一页'):
+        title, body = RULES_TITLE, (.03, .36, .41, .53)
+        if emblem_page is None:
+            emblem_page = self._has(title, EMBLEM_TITLE)
+        if emblem_page:
+            button, action = self._emblem_confirm(), 'confirm'
+        elif self._has((.36, .9, .64, .96), '最后一页'):
             if (self._intro_action or not self._has(title, r'(?i:^(基本规则|Basic Rules)$)') or
                     not self._has(body, r'(?i:投掷方块.*得分组合|roll.*squares?.*scoring hands?)') or
-                    self._has((.44, .88, .56, .95), '^确?认$')):
+                    self._has(RULES_CONFIRM, '^确?认$')):
                 return False
             button = self._has((.7, .77, .79, .84), r'^D\s*[>›]?$')
             action = 'next'
         else:
-            button = self._has((.44, .88, .56, .95), '^确?认$')
+            button = self._has(RULES_CONFIRM, '^确?认$')
             if not button:
                 return False
             if self._has(title, r'(?i:^(空掷与连击|Bust and Combo)$)'):
