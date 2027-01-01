@@ -35,6 +35,7 @@ class TestGuideTargets(unittest.TestCase):
         task.next_frame = lambda: task.frame
         task._use_named_nests = True
         task._nest_visits = {}
+        task._nest_progress = {}
         task._unreachable_nests = set()
         task.height_of_screen = lambda value: int(value * 1080)
         task.width_of_screen = lambda value: int(value * 1920)
@@ -77,13 +78,67 @@ class TestGuideTargets(unittest.TestCase):
 
     def test_progress_and_moving_row_are_not_clicked(self):
         task = self.nest(guide.NEST, [1], {1: 356})
-        for progress in ('48/48', '1/48'):
+        for progress in ('48/48', '0/0', '49/48', '1/2/3', '37/41 38/41', '-1/41'):
             task.ocr = Mock(return_value=[SimpleNamespace(name=progress, y=376, height=26)])
             self.assertIsNone(task.find_nest())
         task.ocr = Mock(return_value=[SimpleNamespace(name='0/48', y=376, height=26)])
         task.next_frame = lambda: page(guide.NEST, {1: 400})
         self.assertIsNone(task.find_nest())
         self.assertFalse(task._nest_visits)
+
+    def test_partial_progress_resumes_and_only_progress_resets_visits(self):
+        task = self.nest(guide.NEST, [3], {3: 356})
+        key = f'{guide.NEST}:3'
+        task.tr = str
+        for current, count in ((37, 1), (37, 2), (38, 1), (39, 1), (40, 1)):
+            task.ocr = Mock(side_effect=lambda *a, **kw: [
+                SimpleNamespace(name=f'{current} / 41', y=376, height=26)])
+            self.assertEqual(task.find_nest().cache_key, key)
+            self.assertEqual(task._nest_visits[key], count)
+        for progress in ('37/41', '40/43', '41/41'):
+            task.ocr = Mock(return_value=[SimpleNamespace(name=progress, y=376, height=26)])
+            self.assertIsNone(task.find_nest())
+
+    def test_dynamic_total_and_stalled_row_do_not_block_next_target(self):
+        task = self.nest(guide.NIGHT, [1, 2], {1: 356, 2: 577})
+        task.tr = str
+        task.ocr = Mock(side_effect=lambda *a, **kw: [
+            SimpleNamespace(name='52／53', y=376, height=26),
+            SimpleNamespace(name='1/48', y=597, height=26)])
+        for _ in range(task.max_zero_progress_visits):
+            self.assertEqual(task.find_nest().cache_key, f'{guide.NIGHT}:1')
+        self.assertEqual(task.find_nest().cache_key, f'{guide.NIGHT}:2')
+        self.assertIn(f'{guide.NIGHT}:1', task._unreachable_nests)
+
+    def test_mismatched_or_duplicate_counts_never_click(self):
+        task = self.nest(guide.NEST, [1], {1: 356})
+        first = SimpleNamespace(name='37/41', y=376, height=26)
+        second = SimpleNamespace(name='38/41', y=376, height=26)
+        task.ocr = Mock(side_effect=[[first], [second]])
+        self.assertIsNone(task.find_nest())
+        task.ocr = Mock(return_value=[first, second])
+        self.assertIsNone(task.find_nest())
+        self.assertFalse(task._nest_visits)
+
+    def test_missing_row_rechecks_only_pending_groups_once(self):
+        task = self.nest(guide.NEST, [3], {1: 356})
+        task.executor.method = SimpleNamespace(width=1920, height=1080)
+        task.config[guide.FARM].append(guide.NIGHT)
+        task.config[guide.TARGETS][guide.NIGHT] = [1, 2]
+        with patch.object(NightmareNestTask, 'game_lang', 'zh_CN'):
+            task._init_queue()
+        task._unreachable_nests.add(f'{guide.NIGHT}:1')
+        task._nest_progress[f'{guide.NIGHT}:2'] = (36, 36)
+        task.openF2Book = Mock()
+        task.open_boss_book = Mock()
+        task.click = Mock()
+        task.tr = str
+        task.find_nest = Mock(return_value=None)
+        self.assertIsNone(task.get_nest_to_go())
+        self.assertEqual([call.args[0] for call in task.open_boss_book.call_args_list],
+                         ['canxiang', 'canxiang', 'mengyan', 'mengyan', 'canxiang', 'canxiang'])
+        task.log_warning.assert_called_once()
+        self.assertIn('落渊南丘', task.log_warning.call_args.args[0])
 
     def test_locked_only_for_this_run(self):
         task = self.nest(guide.NEST, [1, 2], {1: 356, 2: 577})
