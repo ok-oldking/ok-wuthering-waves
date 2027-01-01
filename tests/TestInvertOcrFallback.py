@@ -170,7 +170,7 @@ class TestBrightBackgroundOcr(unittest.TestCase):
         cls.ImageFont = ImageFont
         cls.font_path = Path(onnxocr.__file__).with_name('fonts') / 'simfang.ttf'
         cls.engine = ONNXPaddleOcr(use_angle_cls=False, logger=logging.getLogger('test_bright_ocr'),
-                                   use_npu=False, use_openvino=False)
+                                   use_npu=False, use_openvino=True)
 
     def make_bright_image(self, text):
         Image = self.Image
