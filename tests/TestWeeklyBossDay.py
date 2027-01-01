@@ -30,6 +30,24 @@ class TestWeeklyBossDayHelpers(unittest.TestCase):
             WeeklyBossDay.WEEKLY_OVERRIDE_DAYS: ['Monday', 'Friday'],
         }, monday))
 
+    def test_weekday_rolls_over_at_0400_game_reset_for_multi_account_runs(self):
+        monday_midnight = datetime(2026, 12, 28, 0, 30)
+        self.assertEqual(6, WeeklyBossDay.current_weekday_index(monday_midnight))
+        self.assertEqual(6, WeeklyBossDay.current_weekday_index(datetime(2026, 12, 28, 3, 59)))
+        self.assertEqual(0, WeeklyBossDay.current_weekday_index(datetime(2026, 12, 28, 4, 0)))
+        sunday_config = {
+            WeeklyBossDay.WEEKLY_OVERRIDE_ENABLED: True,
+            WeeklyBossDay.WEEKLY_OVERRIDE_DAYS: ['Sunday'],
+        }
+        monday_config = {
+            WeeklyBossDay.WEEKLY_OVERRIDE_ENABLED: True,
+            WeeklyBossDay.WEEKLY_OVERRIDE_DAYS: ['Monday'],
+        }
+        self.assertTrue(WeeklyBossDay.is_override_day(sunday_config, monday_midnight))
+        self.assertFalse(WeeklyBossDay.is_override_day(monday_config, monday_midnight))
+        self.assertFalse(WeeklyBossDay.is_override_day(sunday_config, datetime(2026, 12, 28, 4, 0)))
+        self.assertTrue(WeeklyBossDay.is_override_day(monday_config, datetime(2026, 12, 28, 4, 0)))
+
     def test_weekday_aliases_support_english_chinese_and_numbers(self):
         for value in ('Monday', '周一', '星期一', '礼拜一', '1', 1):
             self.assertEqual(WeeklyBossDay.selected_weekday_indexes([value]), {0})
@@ -195,13 +213,29 @@ class TestWeeklyBossDayFlow(unittest.TestCase):
                 patch.object(WeeklyBossDay, '_leave_weekly_challenge', leave):
             completed = WeeklyBossDay._run_weekly_boss_claims(actor, runs=3,
                                                                max_recovery_retries=10)
-        self.assertEqual(completed, 3)
+        self.assertEqual(completed.completed, 3)
+        self.assertEqual(completed.claimed, 3)
+        self.assertEqual(completed.runs, 3)
+        self.assertTrue(completed.complete)
         prepare.assert_called_once_with(actor)
         self.assertEqual(actor.combat_once.call_count, 3)
         self.assertEqual(claim.call_count, 3)
         self.assertEqual(restart.call_count, 2)
         leave.assert_called_once_with(actor)
         self.assertIs(actor.combat_end_condition, original_condition)
+
+    def test_claimed_count_is_tracked_separately_from_completed_runs(self):
+        actor = self.make_actor()
+        actor.combat_once = Mock()
+        with patch.object(WeeklyBossDay, '_prepare_actor'), \
+                patch.object(WeeklyBossDay, '_claim_weekly_reward', side_effect=[True, False, True]), \
+                patch.object(WeeklyBossDay, '_restart_weekly_challenge'), \
+                patch.object(WeeklyBossDay, '_leave_weekly_challenge'):
+            result = WeeklyBossDay._run_weekly_boss_claims(actor, runs=3, max_recovery_retries=10)
+        self.assertEqual(result.completed, 3)
+        self.assertEqual(result.claimed, 2)
+        self.assertEqual(result.runs, 3)
+        self.assertFalse(result.complete)
 
     def test_weekly_end_condition_tracks_health_bar(self):
         actor = self.make_actor()
@@ -227,7 +261,8 @@ class TestWeeklyBossDayFlow(unittest.TestCase):
                 patch.object(WeeklyBossDay, '_leave_weekly_challenge'):
             completed = WeeklyBossDay._run_weekly_boss_claims(actor, runs=1,
                                                                max_recovery_retries=3)
-        self.assertEqual(completed, 1)
+        self.assertEqual(completed.completed, 1)
+        self.assertEqual(completed.claimed, 1)
         self.assertEqual(
             sum(1 for call in actor.calls if call[0] == 'teleport'), 2)
         self.assertIn(('ensure_main', (), {'time_out': 120}), actor.calls)
@@ -239,7 +274,9 @@ class TestWeeklyBossDayFlow(unittest.TestCase):
                 patch.object(WeeklyBossDay, '_claim_weekly_reward') as claim:
             completed = WeeklyBossDay._run_weekly_boss_claims(actor, runs=3,
                                                                max_recovery_retries=1)
-        self.assertEqual(completed, 0)
+        self.assertEqual(completed.completed, 0)
+        self.assertEqual(completed.claimed, 0)
+        self.assertFalse(completed.complete)
         claim.assert_not_called()
         self.assertEqual(
             sum(1 for call in actor.calls if call[0] == 'teleport'), 1)
@@ -268,12 +305,14 @@ class TestDailyTaskWeeklyOverride(unittest.TestCase):
         if config:
             task.config.update(config)
         task.validate_additional_tasks = Mock()
+        task.info_set = Mock()
         task.ensure_main = Mock()
         task.leave_realm_after_login = Mock()
         task.redeem_codes_once = Mock()
         task.claim_version_rewards = Mock()
         task.run_regular_daily = Mock()
-        task.run_weekly_boss_day_override = Mock()
+        task.run_weekly_boss_day_override = Mock(
+            return_value=WeeklyBossDay.WeeklyBossDayResult(3, 3, 3))
         task.claim_mail = Mock()
         task.sleep = Mock()
         task.claim_battle_pass = Mock(return_value=True)
@@ -318,12 +357,59 @@ class TestDailyTaskWeeklyOverride(unittest.TestCase):
         task.claim_daily = Mock()
         farm_task = Mock()
         task.get_task_by_class = Mock(return_value=farm_task)
-        with patch('src.task.DailyTask.run_weekly_boss_day', return_value=4) as run:
-            completed = DailyTask.run_weekly_boss_day_override(task)
-        self.assertEqual(completed, 4)
+        with patch('src.task.DailyTask.run_weekly_boss_day',
+                   return_value=WeeklyBossDay.WeeklyBossDayResult(4, 4, 4)) as run:
+            result = DailyTask.run_weekly_boss_day_override(task)
+        self.assertEqual(result.completed, 4)
+        self.assertTrue(result.complete)
         run.assert_called_once_with(farm_task, 3, runs=4, level='90')
         task.ensure_main.assert_called_once_with(time_out=120)
         task.claim_daily.assert_called_once()
+        self.assertIn('跳过常规体力刷取', task.log_info.call_args.args[0])
+        task.log_warning.assert_not_called()
+
+    def test_override_helper_partial_rewards_keeps_regular_daily(self):
+        task = self.make_task()
+        task.log_info = Mock()
+        task.log_warning = Mock()
+        task.claim_daily = Mock()
+        task.get_task_by_class = Mock(return_value=Mock())
+        partial = WeeklyBossDay.WeeklyBossDayResult(completed=2, claimed=2, runs=3)
+        with patch('src.task.DailyTask.run_weekly_boss_day', return_value=partial):
+            result = DailyTask.run_weekly_boss_day_override(task)
+        self.assertIs(partial, result)
+        self.assertFalse(result.complete)
+        task.ensure_main.assert_called_once_with(time_out=120)
+        task.claim_daily.assert_not_called()
+        message = task.log_warning.call_args.args[0]
+        self.assertIn('未全部领奖', message)
+        self.assertIn('不跳过常规体力刷取', message)
+        self.assertIn('完成 2/3 次', message)
+
+    def test_override_helper_exhausted_weekly_rewards_keeps_regular_daily(self):
+        task = self.make_task()
+        task.log_info = Mock()
+        task.log_warning = Mock()
+        task.claim_daily = Mock()
+        task.get_task_by_class = Mock(return_value=Mock())
+        exhausted = WeeklyBossDay.WeeklyBossDayResult(completed=3, claimed=0, runs=3)
+        with patch('src.task.DailyTask.run_weekly_boss_day', return_value=exhausted):
+            result = DailyTask.run_weekly_boss_day_override(task)
+        self.assertFalse(result.complete)
+        task.claim_daily.assert_not_called()
+        self.assertIn('已领取 0 次', task.log_warning.call_args.args[0])
+
+    def test_override_helper_falls_back_to_regular_daily_on_partial_run(self):
+        task = self.make_task()
+        task.run_weekly_boss_day_override.return_value = WeeklyBossDay.WeeklyBossDayResult(1, 1, 3)
+        with patch('src.task.DailyTask.WWOneTimeTask.run'), \
+                patch('src.task.BaseWWTask.og') as mocked_og, \
+                patch('src.task.DailyTask.is_override_day', return_value=True):
+            mocked_og.my_app = SimpleNamespace(logged_in=False)
+            task.run()
+        task.run_weekly_boss_day_override.assert_called_once()
+        task.run_regular_daily.assert_called_once()
+        task.complete_daily_with_echo_box.assert_called_once()
 
     def test_daily_config_includes_weekly_override_controls(self):
         executor = SimpleNamespace(scene=None, text_fix={},
