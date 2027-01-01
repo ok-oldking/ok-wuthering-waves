@@ -1081,13 +1081,19 @@ class BaseWWTask(BaseTask):
 
         return current_direction, current_adjust, False
 
+    @property
+    def mac_foreground(self):
+        manager = getattr(getattr(self, 'executor', None), 'device_manager', None)
+        return getattr(manager, 'macos_capture_area', None) == 'fullscreen'
+
     def in_team(self):
+        options = {'horizontal_variance': 0.005} if getattr(self, 'mac_foreground', False) else {}
         c1 = self.find_one('char_1_text',
-                           threshold=0.8)
+                           threshold=0.8, **options)
         c2 = self.find_one('char_2_text',
-                           threshold=0.8)
+                           threshold=0.8, **options)
         c3 = self.find_one('char_3_text',
-                           threshold=0.8)
+                           threshold=0.8, **options)
         arr = [c1, c2, c3]
         # logger.debug(f'in_team check {arr}')
         current = -1
@@ -1130,6 +1136,8 @@ class BaseWWTask(BaseTask):
 
     @property
     def game_lang(self):
+        if getattr(self, 'mac_foreground', False):
+            return getattr(self.executor, 'verified_game_language', 'unknown_lang')
         if '鸣潮' in self.hwnd_title or self.is_browser():
             return 'zh_CN'
         elif 'Wuthering' in self.hwnd_title:

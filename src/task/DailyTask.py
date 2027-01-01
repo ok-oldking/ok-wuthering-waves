@@ -108,6 +108,9 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
         guide.install_target_editor(self)
 
     def run(self):
+        if getattr(self, 'mac_foreground', False):
+            from src.macos_daily import run_daily
+            return run_daily(self)
         self.validate_additional_tasks()
 
         WWOneTimeTask.run(self)

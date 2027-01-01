@@ -23,6 +23,9 @@ class AutoLoginTask(BaseWWTask, TriggerTask):
         self.description = "Auto Login After Game Starts"
 
     def run(self):
+        if getattr(self, 'mac_foreground', False):
+            from src.macos_entry import enter_world
+            return enter_world(self)
         if self.logged_in:
             # The world is visible for a moment before the monthly card covers it.
             if time.monotonic() < self._monthly_card_deadline and self.handle_monthly_card():
