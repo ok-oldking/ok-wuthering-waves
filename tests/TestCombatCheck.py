@@ -1,6 +1,12 @@
 import time
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import MagicMock, patch
+
+import cv2
+import numpy as np
+
 from config import config
 from ok.test.TaskTestCase import TaskTestCase
 from src.char.BaseChar import BaseChar
@@ -40,6 +46,32 @@ class TestBossBarAnchor(unittest.TestCase):
 class TestCombatCheck(TaskTestCase):
     task_class = AutoCombatTask
     config = config
+
+    def test_boss_bar_without_break_icons(self):
+        # 只保留原图的血条，去掉破盾和锁定图标，避免图标识别掩盖血条漏检。
+        image = Path(__file__).parent / 'images' / 'angle_130.png'
+        source = cv2.imdecode(np.fromfile(image, dtype=np.uint8), cv2.IMREAD_COLOR)
+        self.assertIsNotNone(source)
+        bar = source[116:135, 1351:2491]
+        with TemporaryDirectory() as directory:
+            path = str(Path(directory) / 'boss_bar.png')
+            # 16:10 比 4K 多 240 行。实际血条仍在 y=116，居中换算会向下偏移 120 行。
+            for height, y, expected in [(2160, 116, True), (2400, 116, True), (2400, 236, False)]:
+                with self.subTest(height=height, y=y):
+                    frame = np.zeros((height, 3840, 3), dtype=np.uint8)
+                    frame[y:y + bar.shape[0], 1351:2491] = bar
+                    success, png = cv2.imencode('.png', frame)
+                    self.assertTrue(success)
+                    png.tofile(path)
+                    self.set_image(path)
+                    self.task.do_reset_to_false()
+                    self.assertTrue(self.task.feature_exists('boss_break_shield'))
+                    self.assertTrue(self.task.feature_exists('boss_break_lock'))
+                    self.assertFalse(self.task.is_boss())
+                    self.assertEqual(bool(self.task.check_health_bar()), expected)
+                    if expected:
+                        self.assertIsNotNone(self.task.boss_health_box)
+                        self.assertEqual(self.task.boss_health_box.y, y)
 
     def test_in_combat_check(self):
         self.task.ensure_levitator = return_true
