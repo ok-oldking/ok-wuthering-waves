@@ -2,6 +2,11 @@
 
 El historial comienza en v3.0.0.
 
+## v4.0.6 (2027-01-01)
+- Se añadieron instaladores experimentales para Mac con Apple Silicon (macOS 14 o posterior). Arrastra la aplicación del DMG a Aplicaciones, expulsa la imagen y ábrela. La ventana ejecuta las funciones en primer plano ya existentes: entrar al juego, leer el estado diario y la Tarea Diaria con protecciones. Abrir la aplicación no inicia el juego.
+- La versión para Mac se actualiza desde GitHub, o desde MirrorChyan con el paquete China. China y Global son rutas de descarga y actualización: ambas admiten solo el cliente global en chino simplificado, servidor Asia, pantalla principal a 1920×1080 en pantalla completa, con la sesión iniciada y el juego en primer plano.
+- La aplicación para Mac no está firmada ni notarizada por Apple, por lo que macOS puede bloquear la primera apertura.
+
 ## v4.0.5 (2027-01-01)
 - Se corrigió que el Jardín se detuviera con un error de reconocimiento al leer un pequeño texto decorativo debajo de los puntos semanales en la guía (#2008).
 - El combate automático ya no falla cuando el personaje actual no se reconoce por un momento (#2016).

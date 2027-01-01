@@ -35,7 +35,7 @@ MACOSX_DEPLOYMENT_TARGET=14.0 uv pip compile requirements-macos.in --python-vers
 
 ## 发布
 
-推送 `v*` 标签后，`build.yml` 并行构建 Windows 和 Mac，由同一个 publish 任务校验哈希并一次发布。发布说明只列出实际存在的 Mac 文件。上表的提交尚未推送到 GitHub，或 Mac 构建失败时，仍会发布仅含 Windows 文件的版本。
+推送 `v*` 标签后，`build.yml` 并行构建 Windows 和 Mac，由同一个 publish 任务校验哈希并一次发布。发布说明只列出实际存在的 Mac 文件。无法从 GitHub 取得上表的提交，或 Mac 构建失败时，仍会发布仅含 Windows 文件的版本。
 
 发布后不要重跑该工作流或其中失败的 Mac 任务来补 Mac 包，publish 任务会随之重跑并重新上传 Windows 文件。请在下一个版本中提供 Mac 包。
 

@@ -2,6 +2,11 @@
 
 Release history starts at v3.0.0.
 
+## v4.0.6 (2027-01-01)
+- Added experimental Mac installers for Apple silicon (macOS 14 or newer). Drag the app from the DMG to Applications, eject the image and open it. The window runs the existing foreground commands: enter the game, read the daily status and the guarded Daily Task. Opening the app does not start the game.
+- The Mac version updates itself from GitHub, or from MirrorChyan with the China package. China and Global are download and update routes: both support only the global client in Simplified Chinese on the Asia server, full screen on a 1920×1080 main display, already signed in and kept in front.
+- The Mac app is not signed or notarized by Apple, so macOS may block the first launch.
+
 ## v4.0.5 (2027-01-01)
 - Fixed Garden stopping with a recognition error when tiny decorative text was read below the weekly points on the guide page (#2008).
 - Auto Combat no longer crashes when the current character is briefly not recognized (#2016).
