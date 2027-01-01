@@ -9,7 +9,8 @@ different days, bosses, runs and difficulty for each account.
 import re
 import time
 from contextlib import contextmanager
-from datetime import datetime
+from dataclasses import dataclass
+from datetime import datetime, timedelta
 
 from ok import TaskDisabledException
 from src.task import boss_picker
@@ -35,6 +36,7 @@ _WEEKDAY_ALIASES = {
     'sunday': 6, 'sun': 6, '周日': 6, '周天': 6, '星期日': 6, '星期天': 6, '礼拜天': 6,
 }
 
+SERVER_RESET_HOUR = 4
 COST = 60
 CLAIM_COST_PATTERN = re.compile(r'领取奖励需消耗\s*(\d+)\s*点结晶波片')
 RESULT_BUTTON_REGIONS = ((0.25, 0.78, 0.76, 0.90), (0.15, 0.68, 0.85, 0.97))
@@ -60,9 +62,22 @@ def weekly_boss_names():
     return list(boss_picker.NAMES[boss_picker.WEEKLY])
 
 
+@dataclass(frozen=True)
+class WeeklyBossDayResult:
+    completed: int
+    claimed: int
+    runs: int
+
+    @property
+    def complete(self):
+        return self.completed >= self.runs and self.claimed >= self.runs
+
+
 def current_weekday_index(now=None):
-    """Return 0 for Monday through 6 for Sunday."""
-    return (now or datetime.now()).weekday()
+    """Return 0 for Monday through 6 for Sunday using the 04:00 game reset day."""
+    now = now or datetime.now()
+    # Daily/weekly reset is 04:00 server time; 00:00-03:59 still belongs to the previous day.
+    return (now - timedelta(hours=SERVER_RESET_HOUR)).weekday()
 
 
 def weekday_label(index):
@@ -324,6 +339,7 @@ def _run_weekly_boss_claims(actor, runs, max_recovery_retries):
 
     actor.combat_end_condition = weekly_end_condition
     completed = 0
+    claimed_count = 0
     recovery = 0
     try:
         _prepare_actor(actor)
@@ -336,6 +352,8 @@ def _run_weekly_boss_claims(actor, runs, max_recovery_retries):
                 actor.combat_once(wait_combat_time=20, raise_if_not_found=False, target=True)
                 claimed = _claim_weekly_reward(actor)
                 completed += 1
+                if claimed:
+                    claimed_count += 1
                 actor.log_info(
                     f'战歌重奏日替：第 {completed}/{runs} 次完成'
                     f'{"并领取奖励" if claimed else "（已在结算页）"}')
@@ -388,7 +406,7 @@ def _run_weekly_boss_claims(actor, runs, max_recovery_retries):
                     actor.log_debug(f'战歌重奏日替：异常后回主界面失败: {inner}')
                 actor.teleport_to_configured_boss_and_prepare()
                 continue
-        return completed
+        return WeeklyBossDayResult(completed=completed, claimed=claimed_count, runs=runs)
     finally:
         actor.combat_end_condition = previous_end_condition
 
