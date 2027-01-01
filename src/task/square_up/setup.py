@@ -5,7 +5,7 @@ from collections import Counter
 
 import cv2
 
-from src.task.square_up.chain import ROW
+from src.task.square_up.chain import ROW, _plain
 from src.task.square_up.emblems import EMBLEMS
 from src.task.square_up.loadout import english_name, full_name, recommend, with_tier
 from src.task.square_up.texts import both, label
@@ -500,6 +500,14 @@ class SetupMixin:
             chained = self._facing_boss and self._chain_next()
             if self.config.get(ROW) and not chained:
                 difficulty = self._row_next()
+            if difficulty == '对决':
+                # Both direct and chained Duels must stop before changing the loadout or wager.
+                if not _plain(name):
+                    raise SetupError(self.tr("could not read the opponent's name"))
+                if self._forget_duel():
+                    self.log_warning(self.tr('The last Duel against {name} was lost or interrupted. Open the challenge page '
+                                             'again to wager once more.').format(name=name), notify=True)
+                    return True
             if difficulty or chained:       # Opponents differ by difficulty, so select it before reading the special effect
                 self._select_difficulty(difficulty or '简单')
             elif self.config.get(ROW):

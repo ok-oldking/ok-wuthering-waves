@@ -337,6 +337,16 @@ def load(path):
 
 
 class TestVision(unittest.TestCase):
+    def test_opponent_hp_crop_excludes_heart_and_keeps_digits(self):
+        # On the 1920x1080 tutorial board the heart ends at x=1367.
+        # Including it in OCR turned the opponent's 666 HP into 2666.
+        left, top, right, bottom = task_module.ENEMY_HP
+        self.assertGreater(int(left * 1920), 1367)
+        self.assertLessEqual(round(left * 1920), 1377)
+        self.assertLessEqual(round(top * 1080), 283)
+        self.assertGreaterEqual(round(right * 1920), 1431)
+        self.assertGreaterEqual(round(bottom * 1080), 311)
+
     def test_real_screens(self):
         # File name: number_values_selection.jpg
         files = sorted(IMAGES.glob('*.jpg'))
@@ -1006,6 +1016,29 @@ class TestSetup(unittest.TestCase):
         self.assertNotIn('dylan', won.config['_duels_open'])
         self.assertEqual(won.config['_duels_won'], ['dylan'])
 
+    def test_direct_duel_checks_the_opponent_before_any_setup(self):
+        def open_page(name, pending):
+            task = SetupTask(['装备调整', '开始挑战', '挑战详情'], tab='简单', Difficulty='Duel',
+                             _duels_open=list(pending))
+            task.opponent = name
+            return self.visit(task)
+
+        interrupted = open_page('Mimi', ['mimi', 'mayi'])
+        self.assertEqual((interrupted.actions, len(interrupted.warnings)), ([], 1))
+        self.assertEqual(interrupted.config['_duels_open'], ['mayi'])
+        reopened = open_page('Mimi', interrupted.config['_duels_open'])
+        self.assertEqual(reopened._auto_started, '对决')
+        self.assertEqual(reopened.config['_duels_open'], ['mayi', 'mimi'])
+
+    def test_direct_duel_cannot_wager_without_a_readable_opponent(self):
+        for name in ('', '...'):
+            with self.subTest(name=name):
+                task = SetupTask(['装备调整', '开始挑战', '挑战详情'], Difficulty='Duel', _duels_open=['mimi'])
+                task.opponent = name
+                self.visit(task)
+                self.assertEqual((task.actions, len(task.warnings)), ([], 1))
+                self.assertEqual(task.config['_duels_open'], ['mimi'])
+
     def test_a_duel_that_did_not_start_is_not_held_against_the_opponent(self):
         task = SetupTask(['装备调整', '开始挑战', '挑战详情'], tab='简单', beaten=('简单', '困难'), **{ROW: True})
         task._tap = lambda *_, **__: None               # The button never responds
@@ -1340,6 +1373,140 @@ class TestTrigger(unittest.TestCase):
         self.assertTrue(task.run())
         self.assertEqual((task._enemy, task._enemy_max), (None, 0))     # A new phase has its own HP
         self.assertEqual((task.clicks, task._effect), ([(.5, .95)], '双方均额外获得一枚'))
+
+    def test_guided_hand_requires_a_playable_highlight_and_instruction(self):
+        task = MatchTask(['查看方块', '点击一枚方块进行选取'])
+        for width, height in ((1920, 1080), (1280, 720)):
+            for x, y, allowed in ((.368, .46, True), (.704, .84, True), (.814, .84, True),
+                                  (.50, .91, False), (.74, .76, False)):
+                frame = np.zeros((height, width, 3), np.uint8)
+                task.frame = frame
+                cx, cy, r = round(x * width), round(y * height), round(.069 * height)
+                cv2.rectangle(frame, (cx-r, cy-r), (cx+r, cy+r), (72, 190, 234), 4)
+                self.assertIsNone(task_module.guided_control(frame))
+                frame[cy-r-round(.064*height):cy-r-round(.01*height), cx-2*r:cx+2*r] = 255
+                task.clicks.clear()
+                self.assertEqual(task._follow_guide(), allowed)
+                if allowed:
+                    self.assertTrue(np.allclose(task.clicks[0], (x, y), atol=.002))
+                else:
+                    self.assertFalse(task.clicks)
+        task.frame = np.zeros((1080, 1920, 3), np.uint8)
+        cv2.rectangle(task.frame, (631, 422), (780, 570), (72, 190, 234), 4)
+        task.frame[355:408, 339:1072] = 255
+        for texts in (['查看方块'], ['点击一枚方块进行选取'], ['开始挑战', '点击开始']):
+            task.texts = set(texts)
+            self.assertFalse(task._follow_guide())
+        task.texts = {'View Squares', 'Select a Square'}
+        self.assertTrue(task._follow_guide())
+
+    def test_kept_die_explanation_and_guided_roll(self):
+        task = MatchTask(['查看方块', '重投'])
+        task.frame = np.zeros((1080, 1920, 3), np.uint8)
+        cv2.rectangle(task.frame, (442, 109), (553, 219), (72, 190, 234), 4)
+        task.frame[236:306, 93:903] = 255
+        self.assertFalse(task._follow_guide())
+        task.texts.add('之前已被选取并得分的方块将被置于场外')
+        self.assertTrue(task._follow_guide())
+        self.assertTrue(np.allclose(task.clicks[0], (.26, .152), atol=.002))
+        task.frame.fill(0)
+        cv2.rectangle(task.frame, (407, 97), (565, 408), (72, 190, 234), 4)
+        task.frame[421:475, 102:870] = 255
+        task.texts = {'查看方块', '被置于场外的方块在重投后不能被选取'}
+        self.assertTrue(task._follow_guide())
+        self.assertTrue(np.allclose(task.clicks[-1], (.253, .234), atol=.002))
+        task.frame.fill(0)
+        cv2.rectangle(task.frame, (1460, 802), (1667, 1008), (72, 190, 234), 4)
+        task.frame[732:788, 1402:1724] = 255
+        task.texts = {'查看方块', '点击进行新一轮投掷', '投掷'}
+        self.assertIsNotNone(task_module.guided_control(task.frame))
+        self.assertFalse(task._follow_guide())
+
+    def test_single_square_score_strip_needs_its_caption(self):
+        task = MatchTask(['选择需要计分的方块', '点击方块'])
+        task.frame = np.zeros((1080, 1920, 3), np.uint8)
+        cv2.rectangle(task.frame, (512, 706), (1405, 792), (72, 190, 234), 4)
+        task.frame[633:687, 596:1322] = 255
+        self.assertFalse(task._follow_guide())
+        task.texts.add('仅有1点和5点的方块能作为「单方块」选取，并获得得分')
+        self.assertTrue(task._follow_guide())
+        self.assertTrue(np.allclose(task.clicks[0], (.5, .694), atol=.003))
+        task.frame[695:815] = 0
+        cv2.rectangle(task.frame, (526, 719), (1391, 779), (72, 190, 234), 3)
+        self.assertTrue(task._follow_guide())
+
+    def test_guided_turn_total(self):
+        task = MatchTask(['选择需要计分的方块', '本回合得分'])
+        task.frame = np.zeros((1080, 1920, 3), np.uint8)
+        cv2.rectangle(task.frame, (629, 741), (1289, 965), (72, 190, 234), 4)
+        task.frame[674:727, 688:1232] = 255
+        self.assertFalse(task._follow_guide())
+        task.texts.add('此处显示本回合总计获得的「得分」')
+        self.assertTrue(task._follow_guide())
+        self.assertTrue(np.allclose(task.clicks[0], (.5, .790), atol=.003))
+
+    def test_finishing_prompt_to_left_of_bank(self):
+        task = MatchTask(['查看方块', '目前的分数已经足以击败对手，请点击结算'])
+        task.frame = np.zeros((1080, 1920, 3), np.uint8)
+        cv2.rectangle(task.frame, (1461, 807), (1662, 1003), (72, 190, 234), 4)
+        task.frame[878:932, 891:1460] = 255
+        self.assertFalse(task._follow_guide())
+        task.texts.add('选择需要计分的方块')
+        self.assertTrue(task._follow_guide())
+        self.assertTrue(np.allclose(task.clicks[0], task_module.END, atol=.003))
+
+    def test_only_opens_scoring_rules_when_guided(self):
+        task = MatchTask(['查看方块', '点击「计分规则」，查看更多得分组合'])
+        task.frame = np.zeros((1080, 1920, 3), np.uint8)
+        self.assertFalse(task._follow_guide())
+        cv2.rectangle(task.frame, (118, 122), (257, 260), (72, 190, 234), 4)
+        task.frame[45:99, 65:585] = 255
+        self.assertTrue(task._follow_guide())
+        self.assertTrue(np.allclose(task.clicks[0], (.098, .177), atol=.002))
+        task.texts = {'查看方块', '点击'}
+        self.assertFalse(task._follow_guide())
+        task.frame.fill(0)
+        cv2.rectangle(task.frame, (218, 108), (606, 636), (72, 190, 234), 4)
+        task.frame[35:89, 103:722] = 255
+        task.texts = {'查看方块', '计分规则'}
+        self.assertFalse(task._follow_guide())
+        task.texts.add('即可获得对应分数')
+        self.assertTrue(task._follow_guide())
+        self.assertTrue(np.allclose(task.clicks[-1], (.215, .345), atol=.002))
+
+    def test_intro_before_first_roll(self):
+        task = MatchTask(['基本规则', '漂泊者与对手将轮流投掷方块，并通过选择符合「得分组合」的方',
+                          '切换至最后一页后可关闭界面', 'D>'])
+        self.assertTrue(task.run())
+        self.assertFalse(task.run())  # No repeated input if the transition stalls.
+        self.assertEqual(task.clicks, ['D>'])
+        self.assertFalse(task._active_until)
+        task.texts = {'伤害与胜利', '在每回合结算时，将向对手造成与本回合获得分数等量的伤害', '确认'}
+        self.assertTrue(task.run())
+        self.assertFalse(task.run())
+        self.assertEqual(task.clicks, ['D>', '确认'])
+        self.assertFalse(task._counted)
+
+    def test_attach_to_final_rules_page_requires_scoring_text(self):
+        labels = {'伤害与胜利', '每回合结算时造成与本回合获得分数等量的伤害', '确认'}
+        for missing in labels:
+            task = MatchTask(labels - {missing} | {'每回合结算时造成伤害', '装备说明'})
+            self.assertFalse(task.run())
+            self.assertEqual(task.clicks, [])
+        task = MatchTask(labels)
+        self.assertTrue(task.run())
+        self.assertEqual(task.clicks, ['确认'])
+
+    def test_unrelated_or_ambiguous_intro_is_ignored(self):
+        labels = {'基本规则', '轮流投掷方块，选择得分组合', '切换至最后一页后可关闭界面', 'D>'}
+        for missing in labels:
+            with self.subTest(missing=missing):
+                task = MatchTask(labels - {missing} | {'其他规则', '轮流投掷道具', 'A'})
+                self.assertFalse(task.run())
+                self.assertEqual(task.clicks, [])
+        task = MatchTask(labels | {'确认'})
+        self.assertFalse(task.run())
+        self.assertEqual(task.clicks, [])
 
     def test_turns_tutorial_pages(self):
         task = MatchTask(['切换至最后一页后可关闭界面'])

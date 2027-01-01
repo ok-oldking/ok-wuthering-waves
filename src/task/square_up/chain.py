@@ -45,10 +45,6 @@ class ChainMixin:
             if difficulty == '对决' and any(_same(self._opponent, won) for won in self.config.get('_duels_won') or []):
                 continue                    # Keep our own record too, so that a won Duel is never wagered on again
             if difficulty in tabs and not tabs[difficulty][2]:
-                if difficulty == '对决' and self._forget_duel():
-                    self.log_warning(self.tr('The last Duel against {name} was lost or interrupted. Open the challenge page '
-                                             'again to wager once more.').format(name=self._opponent), notify=True)
-                    return ''
                 return difficulty
         self.log_info(self.tr('{name} is already beaten on Hard and in a Duel').format(name=self._opponent))
         return ''
