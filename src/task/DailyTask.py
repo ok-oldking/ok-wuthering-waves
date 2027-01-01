@@ -16,6 +16,12 @@ from src.task.WWOneTimeTask import WWOneTimeTask
 from src.task.BaseCombatTask import BaseCombatTask
 from src.task.BaseWWTask import CONTINUE_PROMPT_PATTERN, NOTIFICATION_RED
 from src.task.EchoBoxMixin import EchoBoxMixin
+from src.task.WeeklyBossDay import (
+    WEEKLY_OVERRIDE_ENABLED, WEEKLY_OVERRIDE_DAYS, WEEKLY_OVERRIDE_BOSS,
+    WEEKLY_OVERRIDE_RUNS, WEEKLY_OVERRIDE_LEVEL, WEEKDAY_NAMES,
+    is_override_day, parse_runs, parse_level, resolve_weekly_boss_index,
+    run_weekly_boss_day, weekly_boss_names,
+)
 from src.task.task_icons import task_icon
 
 logger = Logger.get_logger(__name__)
@@ -60,6 +66,11 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
             'Farm Nightmare Nest for Daily Echo': True,
             USE_ECHO_BOX_FOR_DAILY: False,
             ADDITIONAL_TASKS: [CHECK_WEEKLY_GARDEN],
+            WEEKLY_OVERRIDE_ENABLED: False,
+            WEEKLY_OVERRIDE_DAYS: [],
+            WEEKLY_OVERRIDE_BOSS: weekly_boss_names()[0],
+            WEEKLY_OVERRIDE_RUNS: 3,
+            WEEKLY_OVERRIDE_LEVEL: '80',
         }
         self.config_description = {
             CLAIM_VERSION_REWARDS: 'Check event gifts and collect all mail attachments at the start of each run.',
@@ -72,6 +83,12 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
             USE_ECHO_BOX_FOR_DAILY: 'When needed, use an Echo box from the Bag to obtain an Echo and complete daily activities.',
             ADDITIONAL_TASKS: 'Nightmare Nest runs after stamina farming. If Tacet Suppression yielded rewards, '
                               'daily rewards are claimed before Nightmare Nest.',
+            WEEKLY_OVERRIDE_ENABLED: 'On selected weekdays, skip stamina farming and regular daily activity tasks; '
+                                      'instead clear the selected Weekly Challenge boss and claim rewards.',
+            WEEKLY_OVERRIDE_DAYS: 'Weekdays that use the Weekly Boss override; multiple days can be selected.',
+            WEEKLY_OVERRIDE_BOSS: 'Weekly Challenge boss to clear on override days.',
+            WEEKLY_OVERRIDE_RUNS: 'Number of Weekly Challenge runs and reward claims (default 3).',
+            WEEKLY_OVERRIDE_LEVEL: 'Weekly Challenge boss level.',
         }
         material_option_list = ['Resonator EXP', 'Weapon EXP', 'Shell Credit']
         self.config_type = {
@@ -99,6 +116,27 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
                     TELEPORT_AND_FARM_4C_ECHO,
                 ],
             },
+            WEEKLY_OVERRIDE_ENABLED: {
+                'sub_configs': {
+                    True: [
+                        WEEKLY_OVERRIDE_DAYS, WEEKLY_OVERRIDE_BOSS,
+                        WEEKLY_OVERRIDE_RUNS, WEEKLY_OVERRIDE_LEVEL,
+                    ],
+                },
+            },
+            WEEKLY_OVERRIDE_DAYS: {
+                'type': 'multi_selection',
+                'options': list(WEEKDAY_NAMES),
+            },
+            WEEKLY_OVERRIDE_BOSS: {
+                'type': 'drop_down',
+                'options': weekly_boss_names(),
+            },
+            WEEKLY_OVERRIDE_RUNS: {'min': 1, 'max': 9},
+            WEEKLY_OVERRIDE_LEVEL: {
+                'type': 'drop_down',
+                'options': ['50', '60', '70', '80', '90'],
+            },
         }
         self.add_exit_after_config()
         self.description = "Login, claim monthly card, farm echo, and claim daily reward"
@@ -122,6 +160,28 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
         if version_rewards:
             self.claim_version_rewards()
 
+        weekly_override = is_override_day(self.config)
+        if weekly_override:
+            result = self.run_weekly_boss_day_override()
+            if not result.complete:
+                weekly_override = False
+        if not weekly_override:
+            self.run_regular_daily()
+
+        if not version_rewards:
+            self.claim_mail()
+        self.sleep(1)
+        battle_pass_opened = self.claim_battle_pass()
+        self.run_additional_tasks()
+        if not weekly_override and self.config.get(USE_ECHO_BOX_FOR_DAILY, False):
+            self.complete_daily_with_echo_box()
+        if battle_pass_opened:
+            self.log_info(self.tr('Daily Task Completed'), notify=True)
+        else:
+            self.log_warning(self.tr('Daily tasks finished. Battle Pass rewards skipped because the page was not detected.'),
+                             notify=True)
+
+    def run_regular_daily(self):
         used_stamina, daily_reward_ready = self.open_daily()
         need_stamina = not daily_reward_ready and used_stamina < 180
         target = self.config.get('Which to Farm', self.support_tasks[0])
@@ -200,18 +260,28 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
         if not tacet_farmed:
             self.claim_daily()
 
-        if not version_rewards:
-            self.claim_mail()
-        self.sleep(1)
-        battle_pass_opened = self.claim_battle_pass()
-        self.run_additional_tasks()
-        if self.config.get(USE_ECHO_BOX_FOR_DAILY, False):
-            self.complete_daily_with_echo_box()
-        if battle_pass_opened:
-            self.log_info(self.tr('Daily Task Completed'), notify=True)
+    def run_weekly_boss_day_override(self):
+        self.info_set('current task', 'weekly boss day override')
+        boss_index = resolve_weekly_boss_index(self.config.get(WEEKLY_OVERRIDE_BOSS))
+        runs = parse_runs(self.config.get(WEEKLY_OVERRIDE_RUNS), 3)
+        level = parse_level(self.config.get(WEEKLY_OVERRIDE_LEVEL))
+        farm_echo_task = self.get_task_by_class(FarmEchoTask)
+        if farm_echo_task is None:
+            raise RuntimeError(self.tr('Farm Echo Task is not loaded'))
+        self.log_info(self.tr('Weekly boss day override: {boss} x {runs}, level {level}').format(
+            boss=boss_index, runs=runs, level=level))
+        result = run_weekly_boss_day(farm_echo_task, boss_index, runs=runs, level=level)
+        self.ensure_main(time_out=120)
+        if result.complete:
+            self.log_info(
+                '战歌重奏日替：已领取 {claimed}/{runs} 次奖励；本次跳过常规体力刷取、日常活跃度任务和声匣补活跃。'.format(
+                    claimed=result.claimed, runs=result.runs))
+            self.claim_daily()
         else:
-            self.log_warning(self.tr('Daily tasks finished. Battle Pass rewards skipped because the page was not detected.'),
-                             notify=True)
+            self.log_warning(
+                '战歌重奏日替：未全部领奖（完成 {completed}/{runs} 次，已领取 {claimed} 次）；本次不跳过常规体力刷取和日常活跃度任务，继续执行常规日常。'.format(
+                    completed=result.completed, runs=result.runs, claimed=result.claimed), notify=True)
+        return result
 
     def complete_daily_with_echo_box(self):
         """原日常领取完成后检查积分，必要时使用一个箱子，成功后复用原领取方法。

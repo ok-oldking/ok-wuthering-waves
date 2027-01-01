@@ -2348,3 +2348,54 @@ msgid ""
 "Move past the obstacle toward the objective. Control will resume "
 "automatically."
 msgstr "장애물을 피해 목표에 가까이 가면 자동 조작을 재개합니다."
+
+msgid "Weekly Boss Day Override"
+msgstr "요일별 주간 보스 대체"
+
+msgid "Weekly Boss Override Days"
+msgstr "주간 보스 대체 요일"
+
+msgid "Weekly Boss Override Boss"
+msgstr "대체 요일 주간 보스"
+
+msgid "Weekly Boss Override Runs"
+msgstr "주간 보스 도전 횟수"
+
+msgid "Weekly Boss Override Boss Level"
+msgstr "주간 보스 레벨"
+
+msgid "On selected weekdays, skip stamina farming and regular daily activity tasks; instead clear the selected Weekly Challenge boss and claim rewards."
+msgstr "선택한 요일에는 스태미나 파밍과 일반 일일 활동 작업을 건너뛰고, 지정한 주간 보스(전쟁의 노래)에 도전해 보상을 받습니다."
+
+msgid "Weekdays that use the Weekly Boss override; multiple days can be selected."
+msgstr "주간 보스 대체를 사용할 요일입니다. 여러 요일을 선택할 수 있습니다."
+
+msgid "Weekly Challenge boss to clear on override days."
+msgstr "대체 요일에 도전할 주간 보스입니다."
+
+msgid "Number of Weekly Challenge runs and reward claims (default 3)."
+msgstr "주간 보스 도전 및 보상 수령 횟수(기본 3회)."
+
+msgid "Weekly Challenge boss level."
+msgstr "주간 보스 레벨입니다."
+
+msgid "Monday"
+msgstr "월요일"
+
+msgid "Tuesday"
+msgstr "화요일"
+
+msgid "Wednesday"
+msgstr "수요일"
+
+msgid "Thursday"
+msgstr "목요일"
+
+msgid "Friday"
+msgstr "금요일"
+
+msgid "Saturday"
+msgstr "토요일"
+
+msgid "Sunday"
+msgstr "일요일"

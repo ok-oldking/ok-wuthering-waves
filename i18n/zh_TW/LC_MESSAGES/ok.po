@@ -2472,3 +2472,54 @@ msgid ""
 "Move past the obstacle toward the objective. Control will resume "
 "automatically."
 msgstr "主線尋路卡住，請手動繞過障礙並靠近目標。脫困後將自動接管。"
+
+msgid "Weekly Boss Day Override"
+msgstr "戰歌重奏日替"
+
+msgid "Weekly Boss Override Days"
+msgstr "日替星期"
+
+msgid "Weekly Boss Override Boss"
+msgstr "日替戰歌重奏 Boss"
+
+msgid "Weekly Boss Override Runs"
+msgstr "日替挑戰次數"
+
+msgid "Weekly Boss Override Boss Level"
+msgstr "日替 Boss 等級"
+
+msgid "On selected weekdays, skip stamina farming and regular daily activity tasks; instead clear the selected Weekly Challenge boss and claim rewards."
+msgstr "在選中的星期幾跳過體力刷取和常規日常活躍度任務，改為挑戰指定的戰歌重奏 Boss 並領取獎勵。"
+
+msgid "Weekdays that use the Weekly Boss override; multiple days can be selected."
+msgstr "使用戰歌重奏日替的星期，可多選。"
+
+msgid "Weekly Challenge boss to clear on override days."
+msgstr "日替當天挑戰的戰歌重奏 Boss。"
+
+msgid "Number of Weekly Challenge runs and reward claims (default 3)."
+msgstr "日替當天挑戰並領取獎勵的次數（預設 3 次）。"
+
+msgid "Weekly Challenge boss level."
+msgstr "戰歌重奏 Boss 等級。"
+
+msgid "Monday"
+msgstr "週一"
+
+msgid "Tuesday"
+msgstr "週二"
+
+msgid "Wednesday"
+msgstr "週三"
+
+msgid "Thursday"
+msgstr "週四"
+
+msgid "Friday"
+msgstr "週五"
+
+msgid "Saturday"
+msgstr "週六"
+
+msgid "Sunday"
+msgstr "週日"

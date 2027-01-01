@@ -2336,3 +2336,54 @@ msgid ""
 msgstr ""
 "Rodea el obstáculo y acércate al objetivo. El control automático se "
 "reanudará."
+
+msgid "Weekly Boss Day Override"
+msgstr "Jefe semanal en días seleccionados"
+
+msgid "Weekly Boss Override Days"
+msgstr "Días de sustitución por jefe semanal"
+
+msgid "Weekly Boss Override Boss"
+msgstr "Jefe semanal para los días de sustitución"
+
+msgid "Weekly Boss Override Runs"
+msgstr "Cantidad de desafíos del jefe semanal"
+
+msgid "Weekly Boss Override Boss Level"
+msgstr "Nivel del jefe semanal"
+
+msgid "On selected weekdays, skip stamina farming and regular daily activity tasks; instead clear the selected Weekly Challenge boss and claim rewards."
+msgstr "En los días seleccionados, omite el gasto de resistencia y las tareas diarias normales; en su lugar, derrota al jefe de Desafío semanal elegido y reclama las recompensas."
+
+msgid "Weekdays that use the Weekly Boss override; multiple days can be selected."
+msgstr "Días de la semana en los que se aplica la sustitución por jefe semanal; se pueden seleccionar varios."
+
+msgid "Weekly Challenge boss to clear on override days."
+msgstr "Jefe de Desafío semanal que se desafiará en los días de sustitución."
+
+msgid "Number of Weekly Challenge runs and reward claims (default 3)."
+msgstr "Cantidad de desafíos y recompensas del jefe semanal (predeterminado: 3)."
+
+msgid "Weekly Challenge boss level."
+msgstr "Nivel del jefe de Desafío semanal."
+
+msgid "Monday"
+msgstr "lunes"
+
+msgid "Tuesday"
+msgstr "martes"
+
+msgid "Wednesday"
+msgstr "miércoles"
+
+msgid "Thursday"
+msgstr "jueves"
+
+msgid "Friday"
+msgstr "viernes"
+
+msgid "Saturday"
+msgstr "sábado"
+
+msgid "Sunday"
+msgstr "domingo"
