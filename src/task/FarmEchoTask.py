@@ -978,16 +978,40 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
         self.wait_click_feature('gray_start_battle', relative_x=-1, raise_if_not_found=True,
                                 click_after_delay=0.5, threshold=0.8)
 
+    def _boss_name_matches(self, texts):
+        if not texts:
+            return 0
+        matches = 0
+        for value in (getattr(self, 'boss_dict', None) or {}).values():
+            pattern = value.get('name')
+            if not pattern:
+                continue
+            regex = pattern if hasattr(pattern, 'search') else re.compile(pattern, re.IGNORECASE)
+            if find_boxes_by_name(texts, regex):
+                matches += 1
+        return matches
+
     def ocr_boss_name(self, box):
         """Read the boss name, retrying the crop inverted when the normal pass drops it."""
-        texts = self.ocr(box=box, target_height=540, name='boss_lv_text') or []
-        if sum(len(str(getattr(b, 'name', '') or '').strip()) for b in texts) >= 2:
+        try:
+            texts = self.ocr(box=box, target_height=540, name='boss_lv_text') or []
+        except TaskDisabledException:
+            raise
+        except Exception as error:
+            logger.debug(f'boss name OCR failed: {error}')
+            texts = []
+        if self._boss_name_matches(texts):
             return texts
-        inverted = self.ocr(box=box, target_height=540, name='boss_lv_text',
-                            frame_processor=invert_for_ocr) or []
-        if sum(len(str(getattr(b, 'name', '') or '').strip()) for b in inverted) > sum(
-                len(str(getattr(b, 'name', '') or '').strip()) for b in texts):
-            logger.info('boss name OCR: inverted pass recovered more text')
+        try:
+            inverted = self.ocr(box=box, target_height=540, name='boss_lv_text',
+                                frame_processor=invert_for_ocr) or []
+        except TaskDisabledException:
+            raise
+        except Exception as error:
+            logger.debug(f'boss name inverted OCR failed: {error}')
+            return texts
+        if self._boss_name_matches(inverted):
+            logger.info('boss name OCR: inverted pass recovered the boss name')
             return inverted
         return texts
 
