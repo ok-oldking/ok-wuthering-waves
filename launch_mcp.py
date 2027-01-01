@@ -4,6 +4,7 @@ import asyncio
 from contextlib import asynccontextmanager
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import time
@@ -218,8 +219,13 @@ def ensure(project, config, game):
         check_controllers(server)
     if not Path(server['project_directory']).samefile(project) or elevated(server['pid']) != admin:
         raise RuntimeError("MCP project or elevation mismatch. No replacement started.")
+    # Only the canonical loopback endpoint and module:attribute may enter the confirmation line.
+    if admin and (not re.fullmatch(r'http://127\.0\.0\.1:[0-9]{1,5}/mcp', server['url']) or
+                  not re.fullmatch(r'[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*:[A-Za-z_]\w*', config, re.ASCII)):
+        raise RuntimeError("Invalid MCP confirmation fields.")
     asyncio.run(asyncio.wait_for(verify(server, config, game), timeout=25))
-    print("MCP runtime identity verified.")
+    print("MCP runtime identity verified.", file=sys.stderr)
+    return server['pid'], server['url'], admin
 
 
 def main():
@@ -250,9 +256,12 @@ def main():
     if win32api.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
         raise RuntimeError("Another MCP launch check is in progress.")
     try:
-        ensure(project, args.config, args.game_pid)
+        pid, url, admin = ensure(project, args.config, args.game_pid)
     finally:
         lock.Close()
+    if admin:
+        # Skyreach AdminMcp.Verified() consumes this exact stdout record after successful exit.
+        print(f"Verified PID {pid} at {url} admin={admin} game={args.game_pid} config={args.config}", flush=True)
 
 
 if __name__ == '__main__':

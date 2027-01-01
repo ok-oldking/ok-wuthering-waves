@@ -2,12 +2,26 @@ from io import StringIO
 import json
 import os
 from pathlib import Path
+import re
 import traceback
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
 if os.name == 'nt':
     import launch_mcp as launcher
+
+
+# Consumer contract from Skyreach.Core/Chat/AdminMcp.cs, Verified() and LaunchAsync().
+# Keep this independent of the producer. Skyreach reads both streams, then checks the
+# requested game/config and independently queries the reported process's elevation.
+SKYREACH_VERIFIED = re.compile(
+    r'^Verified PID (\d{1,9}) at (http://127\.0\.0\.1:\d{1,5}/mcp) admin=True game=(\d{1,9}) config=(\S+)\r?$',
+    re.MULTILINE)
+
+
+def skyreach_accepts(text, game, config, elevated):
+    match = SKYREACH_VERIFIED.search(text)
+    return bool(match and match[3] == str(game) and match[4] == config and elevated(int(match[1])))
 
 
 @unittest.skipUnless(os.name == 'nt', 'Windows MCP launcher')
@@ -25,6 +39,57 @@ class TestMcpLaunch(unittest.TestCase):
 
     def ensure(self):
         launcher.ensure(self.project, 'config:config', 11)
+
+    def run_cli(self, config='config:config'):
+        with patch('sys.argv', ['launch_mcp.py', '--game-pid', '11', '--config', config]), \
+                patch.object(launcher.win32event, 'CreateMutex'), \
+                patch.object(launcher.win32api, 'GetLastError', return_value=0), \
+                patch.object(launcher.os, 'chdir'):
+            launcher.main()
+
+    def test_skyreach_confirmation_contract(self):
+        self.server['token'] = 'private-key'
+        with patch('sys.stdout', new_callable=StringIO) as output, \
+                patch('sys.stderr', new_callable=StringIO) as diagnostics:
+            self.run_cli('config:test_config')
+        line = output.getvalue()
+        self.assertEqual(line, 'Verified PID 22 at http://127.0.0.1:1234/mcp admin=True game=11 config=config:test_config\n')
+        self.assertIn('identity verified', diagnostics.getvalue())
+        self.assertNotIn(self.server['url'], diagnostics.getvalue())
+        self.assertNotIn('private-key', line + diagnostics.getvalue())
+        self.assertNotIn('Verified PID', diagnostics.getvalue())
+        text = (diagnostics.getvalue() + line).replace('\n', '\r\n')
+        self.assertTrue(skyreach_accepts(text, 11, 'config:test_config', lambda pid: pid == 22))
+        self.assertFalse(skyreach_accepts(text, 12, 'config:test_config', lambda _: True))
+        self.assertFalse(skyreach_accepts(text, 11, 'config:config', lambda _: True))
+        self.assertFalse(skyreach_accepts(text, 11, 'config:test_config', lambda _: False))
+        self.verify.assert_awaited_once_with(self.server, 'config:test_config', 11)
+
+    def test_invalid_confirmation_fields_stay_private(self):
+        endpoint = self.server['url']
+        for url, config in ((endpoint + '?private-key', 'config:config'),
+                            (endpoint, 'config:config\nprivate-value')):
+            with self.subTest(config=config), patch('sys.stdout', new_callable=StringIO) as output, \
+                    patch('sys.stderr', new_callable=StringIO) as diagnostics:
+                self.server['url'] = url
+                with self.assertRaisesRegex(RuntimeError, 'confirmation fields') as caught:
+                    self.run_cli(config)
+                self.assertEqual(output.getvalue(), '')
+                self.assertNotIn('private-', str(caught.exception) + diagnostics.getvalue())
+        self.verify.assert_not_called()
+
+    def test_no_admin_confirmation_for_unelevated_pair(self):
+        self.elevated.return_value = False
+        with patch('sys.stdout', new_callable=StringIO) as output:
+            self.run_cli()
+        self.assertIsNone(SKYREACH_VERIFIED.search(output.getvalue()))
+        self.assertNotIn(self.server['url'], output.getvalue())
+
+    def test_no_confirmation_if_verification_fails(self):
+        self.verify.side_effect = RuntimeError('identity mismatch')
+        with patch('sys.stdout', new_callable=StringIO) as output, self.assertRaisesRegex(RuntimeError, 'identity'):
+            self.run_cli()
+        self.assertEqual(output.getvalue(), '')
 
     def test_reuses_verified_listener(self):
         with patch('sys.stdout', new_callable=StringIO) as output:
