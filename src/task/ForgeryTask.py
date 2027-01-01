@@ -24,7 +24,8 @@ class ForgeryTask(DomainTask):
             'Which Forgery Challenge to Farm': 'The Forgery Challenge number in the F2 list.',
         }
         self.stamina_once = 40
-        self.structure = [5, 5, 5, 5]
+        # New Federation, Mengzhou, Lahai-Roi, Rinascita and Jinzhou in F2 order.
+        self.structure = [5, 5, 5, 5, 5]
         self.total_number = sum(self.structure)
         self.material_mat = None
 
@@ -62,10 +63,10 @@ class ForgeryTask(DomainTask):
         self.ensure_main()
 
     def teleport_into_domain(self, serial_number, daily=False):
-        self.open_boss_book('ningsu')
-        self.info_set('Teleport to Forgery Challenge', serial_number - 1)
-        if serial_number > self.total_number:
+        if not 1 <= serial_number <= self.total_number:
             raise IndexError(self.tr('Index out of range, max is {total_number}').format(total_number=self.total_number))
+        self.open_boss_book('ningsu')
+        self.info_set('Teleport to Forgery Challenge', serial_number)
         self.click_on_book_target(serial_number, self.total_number, self.structure)
         self.click(0.891, 0.910, after_sleep=1)
         self.click_team_challenge()
