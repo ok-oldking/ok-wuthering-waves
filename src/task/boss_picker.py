@@ -4,7 +4,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from ok import Config
+from ok import Box, Config
 from ok.feature.FeatureSet import read_feature_crops
 from src.Labels import Labels
 
@@ -23,7 +23,6 @@ NAMES = {
             '罗蕾莱', '异构武装', '无归的谬误', '无冠者', '朔雷之鳞', '云闪之鳞', '燎照之骑',
             '飞廉之猩', '哀声鸷', '无常凶鹭', '辉萤军势', '聚械机偶')
 }
-DISPLAY = {'虚妄诞生之种': '达妮娅 · 虚妄诞生之种'}
 PROFILES = {'芬莱克': 'Fenrico', '无铭探索者': 'Nameless Explorer', '海维夏': 'Hyvatia',
             '荣耀狮像': 'Lioness of Glory', '罗蕾莱': 'Lorelei', '异构武装': 'Sentry Construct',
             '无归的谬误': 'Fallacy of No Return'}
@@ -78,10 +77,18 @@ def profile(config):
         return PROFILES.get(name, 'Other') if mode == FIELD else 'Other'
 
 
+def guide_scale(frame):
+    if frame is None or not frame.size or frame.ndim < 3 or frame.shape[2] < 3:
+        raise RuntimeError('未获取到游戏画面')
+    h, w = frame.shape[:2]
+    return min(w / 1920, h / 1080)
+
+
 def normal(frame):
-    if frame is None or abs(frame.shape[1]/frame.shape[0] - 16/9) > .02:
-        raise RuntimeError('需要 16:9 游戏画面，未执行点击')
-    return cv2.resize(frame[:, :, :3], (1920,1080))
+    # F2 keeps the row pitch and expands the viewport on the longer axis.
+    scale = guide_scale(frame)
+    h, w = frame.shape[:2]
+    return cv2.resize(frame[:, :, :3], (round(w / scale), round(h / scale)))
 
 
 def score(zone, template):
@@ -90,122 +97,140 @@ def score(zone, template):
 
 def matches(image, y, sample):
     # Exclude hover borders, section headers and the weekly suffix shared by every entry.
-    if y < 264 or y > 916:
+    if y < 264 or y > image.shape[0] - 164:
         return False
-    face = score(image[y-48:y+48,757:855], sample[15:97,15:97])
+    faces = cv2.matchTemplate(image[y-48:y+48,757:image.shape[1]-1065],
+                              sample[15:97,15:97], cv2.TM_CCOEFF_NORMED)
+    _, face, _, (x, _) = cv2.minMaxLoc(faces)
     if face < .80:
         return False
+    offset = x - 8
     # 朔雷之鳞 and 云闪之鳞 share a similar portrait and suffix.
-    prefix = score(image[y-62:y-11,878:955], sample[2:38,139:189])
-    title = score(image[y-62:y-11,878:1125], sample[2:38,135:363])
+    prefix = score(image[y-62:y-11,878+offset:955+offset], sample[2:38,139:189])
+    title = score(image[y-62:y-11,878+offset:1125+offset], sample[2:38,135:363])
     return prefix >= .73 and title >= .77
 
 
 def center(button, frame):
-    return round((button.y + button.height/2) * 1080 / frame.shape[0])
+    return round((button.y + button.height/2) / guide_scale(frame))
 
 
 class BossRows:
     @staticmethod
     def locate(task, frame, sample, mode=None):
         image = normal(frame)
-        if mode == FIELD:
-            # At the bottom the last button can extend past the normal
-            # book search area. Include it without relaxing the score.
-            box = task.box_of_screen(.9113, .217, .9613, .881)
-            rows = task.find_feature('boss_proceed', box=box, threshold=.8, frame=frame)
-        else:
-            rows = task._book_proceed_buttons(frame)
-        found = [b for b in rows if matches(image, center(b,frame), sample)]
+        scale = guide_scale(frame)
+        top = 272 if mode == WEEKLY else 214
+        # Search the entire visible right column, including extra rows on tall screens.
+        left = round(1748 * scale)
+        box = Box(left, round(top * scale), frame.shape[1] - left - round(65 * scale),
+                  frame.shape[0] - round((top + 130) * scale))
+        rows = task.find_feature('boss_proceed', box=box, threshold=.8, frame=frame)
+        found = [b for b in rows if matches(image, center(b, frame), sample)]
         if len(found) > 1:
             raise RuntimeError('同名同头像目标不唯一，停止传送')
         return image, rows, found[0] if found else None
 
     @staticmethod
-    def field_pages(name, size):
-        # 1080p book track. The catalog position is a hint only. If a new
-        # or reordered boss misses, scan overlapping pages from the top.
-        names = NAMES[FIELD]
-        if name in names:
-            yield 214 + 736 * (names.index(name) + .5) / len(names)
-        start, end = 214 + size / 2, 950 - size / 2
-        yield from np.linspace(start, end, 1 + int(np.ceil((end-start) / (size * .60))))
-
-    @staticmethod
-    def field_thumb(image):
-        track = image[214:951, 1867:1871].min(axis=2).mean(axis=1)
+    def thumb(image, x, top, bottom):
+        # The track is just to the right of the challenge buttons.
+        if x < 2 or x + 2 > image.shape[1]:
+            return None
+        track = image[top:bottom+1, x-2:x+2].min(axis=2).mean(axis=1)
         bright = np.flatnonzero(track > 165)
-        if 70 <= len(bright) <= 190 and bright[-1] - bright[0] < len(bright) + 5:
-            return int(bright[0]) + 214, int(bright[-1]) + 214
+        if 36 <= len(bright) < len(track) and bright[-1] - bright[0] < len(bright) + 5:
+            return int(bright[0]) + top, int(bright[-1]) + top
 
     @classmethod
     def select(cls, task, mode, name, sample):
         task.sleep(.2 if mode == FIELD else .5)
         previous = None
-        reset = False
-        stalled = 0
-        pages = None
-        for step in range(60):
+        stalled = missing = 0
+        reset = hinted = False
+        fine_scroll = False
+        top = 272 if mode == WEEKLY else 214
+        # Safety limit only. Termination normally follows a hit or the actual track end.
+        for _ in range(60):
             frame = task.frame
             image, rows, hit = cls.locate(task, frame, sample, mode)
             if hit is not None:
-                # Recheck on a fresh frame to avoid clicking while the book is moving.
                 again = task.next_frame()
                 _, _, checked = cls.locate(task, again, sample, mode)
                 if (checked is not None and frame.shape == again.shape
-                        and abs(checked.y - hit.y) <= 3):
+                        and abs(checked.y - hit.y) <= 3 and abs(checked.x - hit.x) <= 3):
                     return checked
                 task.sleep(.4)
                 continue
             if not rows:
-                if mode == FIELD and not stalled:
-                    stalled = 1
-                    task.sleep(.3)
-                    continue
-                raise RuntimeError('没有识别到 F2 挑战按钮，已停止')
-            if mode == FIELD:
-                thumb = cls.field_thumb(image)
-                if thumb:
-                    stalled = 0
-                    start, end = thumb
-                    if pages is None:
-                        pages = cls.field_pages(name, end - start + 1)
-                    mid = (start + end) / 2
-                    goal = next((p for p in pages if abs(p - mid) > 5), None)
-                    if goal is None:
-                        break
-                    # The game aligns the near edge of the thumb to a track
-                    # click, not its center. Offset in the direction of travel.
-                    edge = end if goal > mid else start
-                    y = np.clip(round(edge + goal - mid) + (2 if goal > mid else -2), 216, 950)
-                    task.click_relative(.973, float(y) / 1080, move=True, after_sleep=.35)
-                    continue
-            top = 272 if mode == WEEKLY else 214
-            bar = image[top+4:top+15,1866:1871].min(axis=2)
-            if not reset and (bar > 165).mean() < .42:
-                if mode == FIELD:
-                    task.move_relative(.55, .58)
-                task.scroll(.55, .58, 32)
-                task.sleep(1)
-                reset = True
+                missing += 1
+                if missing >= 3:
+                    raise RuntimeError('没有识别到 F2 挑战按钮，已停止')
+                task.sleep(.35)
                 continue
-            reset = True
-            strip = image[281:916:4,760:855:3]
-            if previous is not None and cv2.absdiff(strip,previous).mean() < 2:
-                stalled += 1
-                if stalled >= 2:
+            missing = 0
+            scale = guide_scale(frame)
+            bottom = image.shape[0] - 130
+            x = round(np.median([b.x + b.width/2 for b in rows]) / scale + 45.5)
+            thumb = cls.thumb(image, x, top, bottom)
+            # A one-pixel button jitter must not reset the scan to the top.
+            strip = image[top:bottom:4, 750:-120:6]
+            if previous is not None:
+                old_shape, old_thumb, old_strip = previous
+                if old_shape != frame.shape:
+                    reset = hinted = False
+                    fine_scroll = False
+                    stalled = 0
+                elif thumb and old_thumb:
+                    movement = thumb[0] - old_thumb[0]
+                    stalled = stalled + 1 if abs(movement) <= 3 else 0
+                    if reset and not fine_scroll and movement > .75 * (old_thumb[1] - old_thumb[0]):
+                        # Some clients jump a whole page on a track click. Rows
+                        # clipped at both edges need a fresh pass in smaller steps.
+                        task.log_info('图鉴翻页跨度过大，回到顶部改用小步滚动')
+                        reset = False
+                        fine_scroll = True
+                else:
+                    stalled = stalled + 1 if cv2.absdiff(strip, old_strip).mean() < 2 else 0
+            previous = frame.shape, thumb, strip.copy()
+            if stalled >= 4:
+                raise RuntimeError(f'「{name}」列表未移动，已尝试滚动条和滚轮')
+            if thumb:
+                start, end = thumb
+                size = end - start + 1
+                task.log_info(f'{LABELS[mode]}查找「{name}」，可见 {len(rows)} 行，滑块 {start}-{end}/{bottom}')
+                # Retain the field fast path. A miss scans from the top, regardless of catalog order.
+                if mode == FIELD and not hinted and name in NAMES[FIELD]:
+                    hinted = True
+                    goal = top + (bottom-top) * (NAMES[FIELD].index(name)+.5) / len(NAMES[FIELD])
+                    shift = round(goal - (start+end)/2)
+                    if abs(shift) > 5 and not (shift < 0 and start <= top+4):
+                        y = np.clip((end if shift > 0 else start) + shift, top+2, bottom-2)
+                        task.click(round(x*scale), round(float(y)*scale), move=True, after_sleep=.4)
+                        continue
+                if start <= top + 4:
+                    reset = True
+                if reset and end >= bottom - 4:
+                    if not stalled:
+                        task.sleep(.35)
+                        continue
                     break
-            else:
-                stalled = 0
-            previous = strip.copy()
-            if mode == FIELD:
-                task.move_relative(.55, .58)
-                task.scroll(.55, .58, -4)
-                task.sleep(.4)
-            else:
-                task.scroll(.55, .58, -1)
-                task.sleep(.7)
-        raise RuntimeError(f'没有同时匹配「{name}」的头像与标题，已停止，不按位置猜测')
+                if stalled % 2 == 0 and (not reset or not fine_scroll or stalled):
+                    # Click beyond the leading edge. Half a visible page keeps rows
+                    # overlapping even with different viewport heights and group headers.
+                    y = min(bottom-2, end + round(size * .5)) if reset else top+2
+                    task.click(round(x*scale), round(y*scale), move=True, after_sleep=.5)
+                    continue
+            # A wheel event alone can stay on the left tabs in a background window.
+            # Move onto the list first, and confirm the result on the next frame.
+            task.move_relative(.55, .58)
+            task.sleep(.1)
+            delta = (-1 if fine_scroll else -2) if reset else 32
+            task.log_info(f'{LABELS[mode]}切换滚轮翻页，方向 {delta}，连续未移动 {stalled} 次')
+            task.scroll(.55, .58, delta)
+            task.sleep(.6)
+            if not thumb:
+                reset = True
+        raise RuntimeError(f'未在列表中同时匹配「{name}」的头像与标题，已停止，不按位置猜测')
 
 
 def import_rows(path):
@@ -323,7 +348,7 @@ def install_ui(task):
                 self.combo.clear()
                 self.combo.addItem('按序号 / By number', 0)
                 for code,(label,image) in catalog(self.mode).items():
-                    self.combo.addItem(icon(portrait_icon(image, label)), DISPLAY.get(label,label), code)
+                    self.combo.addItem(icon(portrait_icon(image, label)), label, code)
             self.update_value()
 
         def update_value(self):
