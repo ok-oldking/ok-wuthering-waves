@@ -21,6 +21,36 @@ class TestGardenProgress(unittest.TestCase):
                     self.assertIs(self.task.is_weekly_garden_completed(), expected)
                     self.task.ocr.assert_called_with(0.102, 0.793, 0.284, 0.956)
 
+    def test_guide_microprint_below_the_label(self):
+        # CPU OCR on two 2560x1440 guide frames. Tiny print sits directly below the label.
+        for score, value, label, extra, text, confidence, expected in (
+                ('0', (492, 1205, 48, 66), (494, 1287, 105, 45), (499, 1333, 98, 10), '22 7??', 0.59, False),
+                ('6000', (491, 1203, 169, 69), (492, 1287, 106, 42), (498, 1331, 99, 12), '2', 0.63, True)):
+            with self.subTest(score=score):
+                boxes = [Box(*value, name=score), Box(*label, name='游历值'),
+                         Box(*extra, name=text, confidence=confidence)]
+                self.task.ocr.return_value = boxes
+                self.assertIs(self.task.is_weekly_garden_completed(), expected)
+                self.assertIsNone(self.task._garden_status(boxes))
+                for index in (0, 1):
+                    boxes[index].confidence = 0.7
+                    self.assertIsNone(self.task._garden_status(boxes, guide=True))
+                    boxes[index].confidence = 1
+                self.assertIsNone(self.task._garden_status(boxes + [boxes[-1]], guide=True))
+
+    def test_guide_preserves_ambiguous_extra_readings(self):
+        for x, y, width, height, text, confidence in (
+                (514, 1334, 82, 7, '2', 0.9), (514, 1334, 82, 29, '2', 0.6),
+                (514, 1326, 82, 7, '2', 0.6), (514, 1360, 82, 7, '2', 0.6),
+                (318, 1334, 82, 7, '2', 0.6), (524, 1334, 82, 7, '2', 0.6),
+                (514, 1334, 82, 7, '6 000', 0.6), (514, 1334, 18, 7, '2', 0.6),
+                (514, 1334, 82, 7, '6000', 0.6), (514, 1334, 82, 7, '0／6000', 0.6),
+                (514, 1334, 82, 7, '游历值', 0.6), (514, 1334, 82, 7, '已达到上限', 0.6)):
+            with self.subTest(x=x, y=y, height=height, text=text, confidence=confidence):
+                boxes = [Box(494, 1208, 44, 60, name='0'), Box(493, 1286, 107, 45, name='游历值'),
+                         Box(x, y, width, height, name=text, confidence=confidence)]
+                self.assertIsNone(self.task._garden_status(boxes, guide=True))
+
     def test_results_use_only_weekly_progress(self):
         # The last row of ok_templates/33.png follows days and two income rows.
         rows = ['總天數', '31', '累計達到最高收益', '15353', '最大日收益', '1670', '本週遊歷值']
