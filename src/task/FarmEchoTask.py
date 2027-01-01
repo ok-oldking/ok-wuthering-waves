@@ -512,6 +512,15 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
             return state
         return state in TEAM_SCREEN_FEATURES
 
+    def _open_portrait_tab(self, feature):
+        # The tabs stay anchored to the top even below mid-height on 16:10.
+        if self.width / self.height >= 16/9 - .01:
+            return self.open_boss_book(feature)
+        self.sleep(.4)
+        scale = self.width / 1920
+        y = 658 if feature == 'zhange' else 529
+        self.click(round(460 * scale), round(y * scale), name=feature, after_sleep=2)
+
     def teleport_to_configured_boss(self):
         teleport_to_boss = self._teleport_mode()
         self.ensure_main(time_out=180)
@@ -535,16 +544,17 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
         label = self._portrait_target[2] if self._portrait_target else serial_number
         self.info_set('Teleport to Boss', f'{teleport_to_boss} {label}')
         self.openF2Book('gray_book_boss')
-        self.open_boss_book(feature)
         # special nightmares are listed after the nightmare nests
         book_serial = serial_number + sum(structure[:-1]) if structure else serial_number
         if self._portrait_target:
             mode, code, name, sample = self._portrait_target
+            self._open_portrait_tab(feature)
             button = boss_picker.BossRows.select(self, mode, name, sample)
             self.draw_boxes(boxes=button, color='red')
             self.click(button, after_sleep=.8)
             is_team = self._wait_book_destination(code, structure)
         else:
+            self.open_boss_book(feature)
             is_team = self.click_on_book_target(book_serial, total_number, structure)
         if is_team is DIRECT_WORLD:
             self.realm_entry_at_heal_point = False
