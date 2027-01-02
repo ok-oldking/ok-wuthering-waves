@@ -263,7 +263,7 @@ class TestFarmEchoDeathReentry(unittest.TestCase):
                 for name in ('ensure_main', 'info_set', 'openF2Book', 'open_boss_book', 'click_team_challenge',
                              'wait_click_travel', 'wait_in_team_and_world', 'sleep'):
                     setattr(task, name, noop)
-                task.click_on_book_target = lambda *args: is_team
+                task.click_on_book_target = lambda *args, **kwargs: is_team
 
                 task.teleport_to_configured_boss()
 

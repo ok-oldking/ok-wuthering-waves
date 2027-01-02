@@ -17,7 +17,7 @@ def make_task(config, is_team):
                  'click_team_challenge', 'wait_click_travel', 'wait_in_team_and_world', 'sleep'):
         setattr(task, name, Mock())
     task.book_targets = []
-    task.click_on_book_target = lambda serial, total, structure=None: task.book_targets.append(
+    task.click_on_book_target = lambda serial, total, structure=None, count_from=None: task.book_targets.append(
         (serial, total, structure)) or is_team
     return task
 
