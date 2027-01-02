@@ -1469,7 +1469,10 @@ class BaseWWTask(BaseTask):
                 return matches[0]
         return None
 
-    def click_on_book_target(self, serial_number: int, total_number: int, structure: list[int] = None):
+    def click_on_book_target(self, serial_number: int, total_number: int, structure: list[int] = None,
+                             count_from: int = None):
+        # count_from: 1080p top of the scroll track. Count rows while scrolling instead of
+        # estimating the position, which breaks when the game adds rows or section headers.
         def get_cross_count(structure, sn):
             current_sum = 0
             cross_count = 0
@@ -1497,6 +1500,12 @@ class BaseWWTask(BaseTask):
             buttons = self._book_proceed_buttons()
             if serial_number <= len(buttons):
                 target = buttons[serial_number - 1]
+        if target is None and count_from is not None:
+            from src.task.book_rows import find_numbered_row
+            target = find_numbered_row(self, serial_number, count_from)
+            # Estimating from a half scrolled list, or across unknown headers, picks a wrong row.
+            if target is None:
+                raise Exception(self.tr("can't find boss_proceed after scroll"))
         # If row four is below the fold, the last button after scrolling
         # can already belong to row five. Track the previous title instead.
         fourth_below_fold = serial_number == BOOK_VISIBLE_ROWS and not structure and target is None

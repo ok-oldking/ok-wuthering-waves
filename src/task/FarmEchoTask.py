@@ -7,6 +7,7 @@ import numpy as np
 from ok import Logger, TaskDisabledException, WaitFailedException, color_range_to_bound
 from src.task.BaseCombatTask import BaseCombatTask, CharDeadException, CharRevivedException, white_color
 from src.task import boss_picker
+from src.task.book_rows import WEEKLY_TOP
 from src.task.BaseWWTask import FIELD_BOSS_COUNT, RECHALLENGE_TEXT, TEAM_SCREEN_FEATURES
 from src.task.WWOneTimeTask import WWOneTimeTask
 from ok import find_boxes_by_name
@@ -555,7 +556,8 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
             is_team = self._wait_book_destination(code, structure)
         else:
             self.open_boss_book(feature)
-            is_team = self.click_on_book_target(book_serial, total_number, structure)
+            count_from = WEEKLY_TOP if teleport_to_boss == 'Weekly Challenge' else None
+            is_team = self.click_on_book_target(book_serial, total_number, structure, count_from=count_from)
         if is_team is DIRECT_WORLD:
             self.realm_entry_at_heal_point = False
             return False
