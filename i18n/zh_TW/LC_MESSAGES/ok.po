@@ -2479,8 +2479,8 @@ msgstr "🎲 方塊對決·命運博弈"
 msgid "Event Tasks"
 msgstr "活動任務"
 
-msgid "Click Run, then open the challenge page or enter a match. The task uses your settings to prepare and play, then stops after the results. Click Stop to cancel at any time. Supports Simplified Chinese and English game clients."
-msgstr "點擊「執行」後，請自行開啟「挑戰詳情」或進入對局。任務會依設定自動配裝、對戰，結算後結束。可隨時點擊「停止」取消。支援簡體中文和英文遊戲用戶端。"
+msgid "Click Run, then open the challenge page or enter a match. The task uses your settings to prepare and play, then stops after the results. Click Stop to cancel at any time. Supports Simplified Chinese, Traditional Chinese, and English game clients."
+msgstr "點擊「執行」後，請自行開啟「挑戰詳情」或進入對局。任務會依設定自動配裝、對戰，結算後結束。可隨時點擊「停止」取消。支援簡體中文、繁體中文和英文遊戲用戶端。"
 
 msgid "Waiting for you to open the challenge page or enter a match. Click Stop to cancel."
 msgstr "等待你開啟「挑戰詳情」或進入對局，可點擊「停止」取消。"

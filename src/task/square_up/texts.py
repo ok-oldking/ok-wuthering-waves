@@ -1,6 +1,19 @@
 """Text on the game screen. The code looks for the Simplified Chinese wording; this adds the English client's, as regular
-expressions."""
+expressions, and simplifies Traditional Chinese text."""
+from functools import cache
 import re
+
+from opencc import OpenCC
+
+
+@cache
+def _simplifier():
+    return OpenCC('t2s')
+
+
+def simplify(text):
+    """Convert Traditional Chinese OCR text to Simplified Chinese; leaves English and Simplified Chinese unchanged."""
+    return _simplifier().convert(text) if text and re.search('[一-龥]', text) else text
 
 ENGLISH = {
     # Challenge page

@@ -4,6 +4,7 @@ import unicodedata
 from difflib import SequenceMatcher
 
 from src.task.square_up.effects import parse_effect
+from src.task.square_up.texts import simplify
 
 # Effects checked in game, from the highest simulated score with Emblem of Bedrock to the lowest; unlisted dice rank just
 # above Pale Square
@@ -83,6 +84,7 @@ EMBLEM_ITEMS = {
 
 def _preferences(text):
     """Special effect -> (preferred items, items to avoid)."""
+    text = simplify(text or '')
     rules = parse_effect(text)
     if re.search(r'非.{0,8}方块会变为「?5点|other\s*than\s*1\s*or\s*5\s*change\s*to\s*5', text):
         return ('仿制长剑',), ()                  # the first roll of each turn always has a 5
@@ -106,7 +108,7 @@ _ENGLISH_KEYS = {_letters(english): name for english, name in (ENGLISH | {n: n f
 
 def full_name(text):
     """Restore a name that was cut off, such as "瑰盐方块…"; English names become the Chinese ones used here."""
-    text = text.rstrip('.…· ')
+    text = simplify(text.rstrip('.…· '))
     if english := _letters(text):
         if exact := _ENGLISH_KEYS.get(english):
             return exact

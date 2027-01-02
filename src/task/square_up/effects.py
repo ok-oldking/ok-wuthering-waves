@@ -4,6 +4,8 @@ turn_limit (turns before losing), hit_cap (largest hit as a share of the opponen
 Unknown sentences are ignored."""
 import re
 
+from src.task.square_up.texts import simplify
+
 _NUMBERS = {'一': 1, '两': 2, '二': 2, '三': 3, '四': 4, '五': 5}
 
 
@@ -12,7 +14,7 @@ def _int(text):
 
 
 def parse_effect(text):
-    text = re.sub(r'[\s「」『』“”"]', '', text or '')
+    text = simplify(re.sub(r'[\s「」『』“”"]', '', text or ''))
     chinese = len(re.findall('[一-龥]', text))        # A dash may be misread as a Chinese character, so go by the majority
     return _parse_chinese(text) if chinese > len(re.findall('[A-Za-z]', text)) else _parse_english(text.lower())
 
@@ -89,7 +91,7 @@ def _parse_chinese(text):
         rules['keep_cost'] = tuple(cost)
     if m := re.search(r'选取[^。；]{0,16}?同点[^。；]{0,12}?受到(\d{2,4})点?伤害', text):
         rules['group_cost'] = int(m.group(1))
-    if m := re.search(r'重投时，?有(\d+)%的?概率.{0,16}?减半', text):
+    if m := re.search(r'重投时，?有(\d+)%的?[概机]率.{0,16}?减半', text):
         rules['reroll_tax'] = int(m.group(1)) / 200
     if m := re.search(r'分数(?:小于|低于|不足)(\d{2,4}).{0,20}?清空', text):
         rules['end_floor'] = int(m.group(1))
@@ -101,9 +103,9 @@ def _parse_chinese(text):
         rules['min_keep'] = _int(m.group(1))
     elif re.search(r'选取方块的?数量必须(?:多于|超过|大于)[1一]|(?:多于|超过|大于)[1一][个枚].{0,20}?否则.{0,8}?空掷|[仅只]选取.{0,3}[1一][个枚].{0,16}?空掷', text):
         rules['min_keep'] = 2
-    if re.search(r'触发过连击，?否则.{0,8}?无法被击败', text):
+    if re.search(r'触发过[连联]击，?否则.{0,8}?无法被击败', text):
         rules['combo_to_kill'] = True
-    if m := re.search(r'未能触发连击，?则结算时.{0,12}?降低(\d+)%', text):
+    if m := re.search(r'未能触发[连联]击，?则结算时.{0,12}?降低(\d+)%', text):
         rules['no_combo_keep'] = 1 - int(m.group(1)) / 100
     if m := re.search(r'大于.{0,12}?(\d+)%时，?(?:只会|只|仅)', text):
         rules['hit_cap'] = int(m.group(1)) / 100
