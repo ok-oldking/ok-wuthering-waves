@@ -4,7 +4,7 @@ import time
 
 import numpy as np
 
-from ok import Logger, TaskDisabledException, WaitFailedException, color_range_to_bound
+from ok import Logger, TaskDisabledException, FinishedException, WaitFailedException, color_range_to_bound
 from src.task.BaseCombatTask import BaseCombatTask, CharDeadException, CharRevivedException, white_color
 from src.task import boss_picker
 from src.task.BaseWWTask import FIELD_BOSS_COUNT, RECHALLENGE_TEXT, TEAM_SCREEN_FEATURES, invert_for_ocr
@@ -995,7 +995,7 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
         """Read the boss name, retrying the crop inverted when the normal pass drops it."""
         try:
             texts = self.ocr(box=box, target_height=540, name='boss_lv_text') or []
-        except TaskDisabledException:
+        except (TaskDisabledException, FinishedException):
             raise
         except Exception as error:
             logger.debug(f'boss name OCR failed: {error}')
@@ -1005,7 +1005,7 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
         try:
             inverted = self.ocr(box=box, target_height=540, name='boss_lv_text',
                                 frame_processor=invert_for_ocr) or []
-        except TaskDisabledException:
+        except (TaskDisabledException, FinishedException):
             raise
         except Exception as error:
             logger.debug(f'boss name inverted OCR failed: {error}')

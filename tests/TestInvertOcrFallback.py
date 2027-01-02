@@ -6,7 +6,7 @@ from unittest.mock import Mock
 
 import numpy as np
 
-from ok import TaskDisabledException
+from ok import TaskDisabledException, FinishedException
 from src.task.BaseWWTask import BaseWWTask, invert_for_ocr
 from src.task.FarmEchoTask import FarmEchoTask
 
@@ -77,6 +77,24 @@ class TestInvertOcrFallback(unittest.TestCase):
         with self.assertRaises(TaskDisabledException):
             task.ocr_match_with_invert(box='pickup', match=['吸收'])
 
+    def test_ocr_match_with_invert_propagates_finished_before_retry(self):
+        task = make_base_task()
+        task.ocr = Mock(side_effect=FinishedException())
+
+        with self.assertRaises(FinishedException):
+            task.ocr_match_with_invert(box='pickup', match=['吸收'])
+
+        task.ocr.assert_called_once()
+
+    def test_ocr_match_with_invert_propagates_finished_on_retry(self):
+        task = make_base_task()
+        task.ocr = Mock(side_effect=[[], FinishedException()])
+
+        with self.assertRaises(FinishedException):
+            task.ocr_match_with_invert(box='pickup', match=['吸收'])
+
+        self.assertEqual(2, task.ocr.call_count)
+
     def test_boss_name_falls_back_to_inverted_ocr_when_normal_read_is_too_short(self):
         task = make_boss_task()
         normal = [SimpleNamespace(name='V')]
@@ -144,6 +162,24 @@ class TestInvertOcrFallback(unittest.TestCase):
 
         with self.assertRaises(TaskDisabledException):
             task.ocr_boss_name(box='boss')
+
+    def test_boss_name_propagates_finished_before_retry(self):
+        task = make_boss_task()
+        task.ocr = Mock(side_effect=FinishedException())
+
+        with self.assertRaises(FinishedException):
+            task.ocr_boss_name(box='boss')
+
+        task.ocr.assert_called_once()
+
+    def test_boss_name_propagates_finished_on_second_pass(self):
+        task = make_boss_task()
+        task.ocr = Mock(side_effect=[[SimpleNamespace(name='Lv.90')], FinishedException()])
+
+        with self.assertRaises(FinishedException):
+            task.ocr_boss_name(box='boss')
+
+        self.assertEqual(2, task.ocr.call_count)
 
     def test_boss_name_recovers_when_first_pass_errors(self):
         task = make_boss_task()

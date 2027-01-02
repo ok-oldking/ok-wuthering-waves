@@ -7,7 +7,7 @@ from typing import List
 import numpy as np
 
 from ok import BaseTask, Logger, find_boxes_by_name, og, find_color_rectangles, mask_white, Box
-from ok import CannotFindException, WaitFailedException, TaskDisabledException
+from ok import CannotFindException, WaitFailedException, TaskDisabledException, FinishedException
 from ok.core.events import communicate
 import cv2
 
@@ -194,7 +194,7 @@ class BaseWWTask(BaseTask):
         try:
             inverted = self.ocr(*args, match=match, name=name,
                                 frame_processor=invert_for_ocr, **kwargs) or []
-        except TaskDisabledException:
+        except (TaskDisabledException, FinishedException):
             raise
         except Exception as error:
             self.log_debug(f'inverted OCR failed for {name or match}: {error}')
