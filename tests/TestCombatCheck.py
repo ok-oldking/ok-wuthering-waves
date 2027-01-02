@@ -40,7 +40,7 @@ class TestBossBarAnchor(unittest.TestCase):
                     task.box_of_screen.assert_called_with(
                         1269 / 3840, 58 / 2160, 2533 / 3840, 200 / 2160,
                         hcenter=True, vcenter=centered)
-                    self.assertEqual(find.call_args.kwargs['threshold'], 0.85 if browser else 0.95)
+                    self.assertEqual(find.call_args.kwargs['threshold'], 0.85 if browser else 0.75)
 
 
 class TestCombatCheck(TaskTestCase):
@@ -72,6 +72,27 @@ class TestCombatCheck(TaskTestCase):
                     if expected:
                         self.assertIsNotNone(self.task.boss_health_box)
                         self.assertEqual(self.task.boss_health_box.y, y)
+
+    def test_boss_bar_with_antialiased_edges(self):
+        # 斜角和抗锯齿边缘让整条填充率低于 95%, 满血和残血都不能漏检。
+        for name in ('douling_gua_gzzz_1080p.png', 'douling_gua_g.png'):
+            with self.subTest(name=name):
+                self.task.do_reset_to_false()
+                self.set_image(f'tests/images/{name}')
+                self.assertTrue(self.task.has_health_bar())
+                self.assertIsNotNone(self.task.boss_health_box)
+
+    def test_loose_boss_color_is_not_a_bar(self):
+        # 填充率过得了初筛, 但内部有空洞: 是特效而不是血条。
+        frame = np.zeros((1440, 2560, 3), dtype=np.uint8)
+        frame[75:88, 908:1667] = (40, 120, 255)
+        frame[78:85, 908:1667:6] = 0
+        self.task.do_reset_to_false()
+        with TemporaryDirectory() as directory:
+            path = str(Path(directory) / 'effect.png')
+            cv2.imencode('.png', frame)[1].tofile(path)
+            self.set_image(path)
+            self.assertFalse(self.task.has_health_bar())
 
     def test_in_combat_check(self):
         self.task.ensure_levitator = return_true
