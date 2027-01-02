@@ -51,7 +51,7 @@ numpy==2.5.5
     #   shapely
 ok-pyside-minimal==6.12.1
     # via ok-script
-ok-script==3.0.39
+ok-script==3.0.40
     # via -r requirements-macos.in
 onnxocr-ppocrv6==0.0.3
     # via ok-script
