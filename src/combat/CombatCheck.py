@@ -8,7 +8,7 @@ import sys
 from copy import copy
 
 from ok import find_boxes_by_name, Logger, calculate_color_percentage, TaskDisabledException
-from ok import find_color_rectangles, get_mask_in_color_range, is_pure_black
+from ok import color_range_to_bound, find_color_rectangles, get_mask_in_color_range, is_pure_black
 from src import text_white_color
 from src.Labels import Labels
 from src.char.Roccia import Roccia
@@ -31,6 +31,10 @@ RETARGET_SETTLE = 0.2
 RETARGET_CLICK_INTERVAL = 0.45
 # 串流血条的渐变/压缩会让同一条血条仅约 60% 像素落在颜色范围内。
 CLOUD_HEALTH_BAR_FILL = 0.6
+# Boss 血条两端是斜角, 上下边缘各有一行抗锯齿像素。分辨率越低边缘占比越大: 1440p 满血时
+# 整条只有约 92% 像素在颜色范围内, 所以先放宽筛选, 再要求去掉边缘后的内部足够纯。
+BOSS_BAR_MIN_FILL = 0.75
+BOSS_BAR_SOLID_FILL = 0.95
 
 
 class CombatCheck(BaseWWTask):
@@ -439,7 +443,9 @@ class CombatCheck(BaseWWTask):
             boxes = find_color_rectangles(self.frame, boss_health_color, min_width, min_height * 1.3,
                                           box=self.box_of_screen(1269 / 3840, 58 / 2160, 2533 / 3840, 200 / 2160,
                                                                  hcenter=True, vcenter=center_y),
-                                          threshold=0.85 if browser else 0.95)
+                                          threshold=0.85 if browser else BOSS_BAR_MIN_FILL)
+            if not browser:
+                boxes = [box for box in boxes if self._is_solid_boss_bar(box)]
             if len(boxes) == 1:
                 self.boss_health_box = boxes[0]
                 self.boss_health_box.width = 10
@@ -448,6 +454,17 @@ class CombatCheck(BaseWWTask):
                 self.draw_boxes('boss_health', boxes, color='blue')
                 return True
         return False
+
+    def _is_solid_boss_bar(self, box):
+        """整条填充率够高, 或去掉抗锯齿边缘后内部几乎全是血条颜色。"""
+        if box.confidence >= BOSS_BAR_SOLID_FILL:
+            return True
+        inset = box.height // 2
+        if box.height < 5 or box.width < box.height * 3:
+            return False
+        inner = self.frame[box.y + 1:box.y + box.height - 1, box.x + inset:box.x + box.width - inset, :3]
+        mask = cv2.inRange(inner, *color_range_to_bound(boss_health_color))
+        return np.count_nonzero(mask) / mask.size >= BOSS_BAR_SOLID_FILL
 
     def check_health_bar(self):
         return self.has_health_bar() or self.is_boss()
