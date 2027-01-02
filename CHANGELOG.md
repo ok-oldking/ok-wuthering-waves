@@ -2,6 +2,11 @@
 
 Release history starts at v3.0.0.
 
+## v4.0.8 (2027-01-02)
+- Moved Square Up: Game of Fate from Trigger Tasks to a manual one-time event task directly below Daily Task. Click Run, then open the challenge page or enter a match to let the task take over and stop after the results.
+- Handled the curio tutorial overlay prompts during Square Up matches.
+- Known limitation: Auto Loadout may still fail to read which preset is in use during setup; if that happens, enter the match manually so the task can take over.
+
 ## v4.0.7 (2027-01-02)
 - Added a trigger task for the 4.0 dice event (Square Up: Game of Fate) on Simplified Chinese and English game clients. It handles tutorial prompts, equips a loadout, selects the difficulty (including Hard then Duel with a confirmation guard after a lost or interrupted Duel) and plays matches across all emblems (#1977).
 - Fixed Boss HP bar detection in PC game windows narrower than 16:9 by anchoring the search region to the top edge of the window (#2014).
