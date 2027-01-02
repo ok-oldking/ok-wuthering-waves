@@ -293,6 +293,18 @@ class TestEffects(unittest.TestCase):
                 ('结算时，若分数低于300，则额外获得300点分数。', {'end_bonus': (300, 300)})):
             self.assertEqual(parse_effect(text), rules, text)
 
+    def test_traditional_chinese_texts(self):
+        """Raw Traditional Chinese and ok-script's jp2t+t2s auto-simplified forms (e.g. 連擊→联击, 機率→机率)."""
+        from opencc import OpenCC
+        jp2t, t2s = OpenCC('jp2t'), OpenCC('t2s')
+        for text, rules in (
+                ('每次「重投」時，有50%的機率使當前積累的「回合分數」減半。', {'reroll_tax': .25}),
+                ('除非本回合中我方觸發過「連擊」，否則對手無法被擊敗，傷害無法使其「生命值」降低至1點以下。', {'combo_to_kill': True}),
+                ('若我方於本回合內未能觸發「連擊」，則「結算」時已獲得的「分數」降低50%。', {'no_combo_keep': .5}),
+                ('每次「空擲」時，自身受到300點「傷害」。', {'bust_cost': 300})):
+            for seen in (text, t2s.convert(jp2t.convert(text))):
+                self.assertEqual(parse_effect(seen), rules, seen)
+
     def test_floor_applies_even_when_enemy_is_almost_dead(self):
         policy = Policy(30, rules=Rules(end_floor=500))
         kept, again, total = policy.choose([1, 2, 3, 4, 4, 6])
@@ -452,6 +464,15 @@ class TestLoadout(unittest.TestCase):
     def test_only_reacts_to_rules_that_matter(self):
         every_time = '每次完成选取时，自身受到200点「伤害」。'      # Unrelated to odd or even, so the loadout must not change
         self.assertEqual(recommend(DICE, effect=every_time), recommend(DICE))
+
+    def test_traditional_chinese_items_and_effects(self):
+        self.assertEqual(full_name('暗金方塊'), '暗金方块')
+        self.assertEqual(full_name('瑰鹽方塊…'), '瑰盐方块·二')
+        self.assertEqual(full_name('舊鬧鐘'), '旧闹钟')
+        build = recommend(['蒼白方塊'] * 6 + ['翠藍方塊', '暗金方塊'], ['機兵模型', '仿製長劍'],
+                          effect='每回合第一次投擲方塊時，1個非「1或5點」的方塊會變為「5點」。')
+        self.assertEqual(build['dice'][:2], ['暗金方块', '翠蓝方块'])
+        self.assertEqual(build['curios'], ['仿制长剑'])
 
 
 # Right edge of the text on the tabs: most opponents have three, some have only two
@@ -1349,7 +1370,7 @@ class TestRegistration(unittest.TestCase):
             # A previously enabled trigger must not start on upgrade.
             saved = {'_enabled': True, 'Difficulty': 'Hard', '_duels_won': ['Mimi']}
             Path(folder, 'SquareUpTask.json').write_text(json.dumps(saved), encoding='utf-8')
-            for locale in ('zh_CN', 'en_US'):
+            for locale in ('zh_CN', 'zh_TW', 'en_US'):
                 manager.app = SimpleNamespace(locale=locale, tr=lambda text: text)
                 executor.onetime_tasks = manager.init_tasks(config['onetime_tasks'])
                 executor.trigger_tasks = manager.init_tasks(config['trigger_tasks'])
@@ -1765,6 +1786,24 @@ class TestMatchStep(MatchTestCase):
         self.assertTrue(task._intro_rules())
         self.assertFalse(task._intro_rules())
         self.assertEqual(task.clicks, ['Confirm'])
+
+    def test_traditional_chinese_tutorials_and_fix_texts(self):
+        # Official zh-Hant title uses 殘像 (残像) and jp2t+t2s maps 連擊 to 联击.
+        task = self.emblem_intro(('残像徽记和收藏品',), ('「残像徽记」和「收藏品」', '可在装备介面进行装备'), ('确认',))
+        self.assertTrue(task._intro_rules())
+        self.assertEqual(task.clicks, ['确认'])
+
+        bust_combo = MatchTask(['空掷与联击', '投掷结果中不包含任何得分组合', '未选取的方块数量为0时，将触发联击', '确认'])
+        self.assertTrue(bust_combo._intro_rules())
+        self.assertEqual(bust_combo.clicks, ['确认'])
+
+        # fix_texts simplifies raw Traditional Chinese boxes even when ok-script auto_simplify is inactive.
+        raw_task = task_module.SquareUpTask.__new__(task_module.SquareUpTask)
+        raw_task._executor = SimpleNamespace(config={'ocr': {'auto_simplify': False}}, locale='en_US',
+                                             ocr_po_translation=None, text_fix={})
+        boxes = [SimpleNamespace(name=t) for t in ('挑戰詳情', '裝備調整', '投擲', '查看方塊', '殘像徽記和收藏品', 'Roll')]
+        raw_task.fix_texts(boxes)
+        self.assertEqual([b.name for b in boxes], ['挑战详情', '装备调整', '投掷', '查看方块', '残像徽记和收藏品', 'Roll'])
 
     def test_emblem_intro_requires_unambiguous_evidence(self):
         for titles in ((), ('其他规则',), ('残象徽记和收藏品购买',), ('残象徽记和收藏品', '伤害与胜利')):

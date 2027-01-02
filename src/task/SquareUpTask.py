@@ -14,7 +14,7 @@ from src.task.square_up.effects import parse_effect
 from src.task.square_up.emblems import DEFAULT, EMBLEMS, emblem_rules
 from src.task.square_up.setup import DETAILS, DIFFICULTIES, MANUAL, SetupMixin
 from src.task.square_up.strategy import Policy, Rules
-from src.task.square_up.texts import both
+from src.task.square_up.texts import both, simplify
 from src.task.square_up.vision import read_dice, read_elixir
 
 ROLL_BUTTON, PROMPT = (.72, .78, .88, .92), (.34, .19, .66, .26)
@@ -25,7 +25,7 @@ ENERGY = (.085, .84, .12, .885)   # Energy shown under Emblem of Flare, such as 
 SPEED = (.77, .03, .865, .09)     # Speed button in the top right corner
 RULES_TITLE = (.06, .28, .32, .36)
 RULES_CONFIRM = (.44, .88, .56, .95)
-EMBLEM_TITLE = r'(?i:^(残象徽记和收藏品|TD Emblems and Curios)$)'
+EMBLEM_TITLE = r'(?i:^(残[象像]徽记和收藏品|TD Emblems and Curios)$)'
 DEADLY = 10 ** 6         # Cost of a choice that would defeat ourselves
 MAX_HP = 7000            # A higher number for our HP is a misread; it is 6500 at the highest Fate Level, 6900 with a curio
 GAMBLE = 3000            # When about to lose, only gamble on a kill if the opponent has at most this much HP
@@ -122,8 +122,8 @@ class SquareUpTask(SetupMixin, ChainMixin, WWOneTimeTask, BaseWWTask):
         self.group_icon = Icon.GAME
         self.description = ('Click Run, then open the challenge page or enter a match. The task uses your settings to '
                             'prepare and play, then stops after the results. Click Stop to cancel at any time. '
-                            'Supports Simplified Chinese and English game clients.')
-        self.supported_languages = ['zh_CN', 'en_US']
+                            'Supports Simplified Chinese, Traditional Chinese, and English game clients.')
+        self.supported_languages = ['zh_CN', 'zh_TW', 'en_US']
         self.default_config.update({
             'Difficulty': 'Easy', 'Auto Loadout': True, 'Emblem': EMBLEMS[DEFAULT], 'Emblem Level': 1,
             ROW: False, 'Duel Wager': 'Minimum', 'Manfred Emblem Chain': False, 'Close Results Screen': True, 'Switch to 2x Speed': True,
@@ -185,6 +185,11 @@ class SquareUpTask(SetupMixin, ChainMixin, WWOneTimeTask, BaseWWTask):
         self._size, self._first_roll = 6, False   # Some opponents give both sides an extra die
 
     # ---- Reading the screen ----
+    def fix_texts(self, detected_boxes):
+        super().fix_texts(detected_boxes)
+        for detected_box in detected_boxes:
+            detected_box.name = simplify(detected_box.name)
+
     def _has(self, region, pattern):
         boxes = self.ocr(*region, match=re.compile(both(pattern)))
         return boxes[0] if boxes else None
@@ -319,7 +324,7 @@ class SquareUpTask(SetupMixin, ChainMixin, WWOneTimeTask, BaseWWTask):
         dice = guided_dice(frame)
         if not dice or not self._has((.84, .33, .97, .39), '查看方块'):
             return False
-        if self._has(caption, r'(?i:连击.*重投所有被置于场外的方块|combo.*reroll.*set aside)'):
+        if self._has(caption, r'(?i:[连联]击.*重投所有被置于场外的方块|combo.*reroll.*set aside)'):
             score = self._number(SCORE)
             if self._last_banner == 'combo' or not score:
                 return False
@@ -392,7 +397,7 @@ class SquareUpTask(SetupMixin, ChainMixin, WWOneTimeTask, BaseWWTask):
             return False
         if y > .8 and x > .76 and self._has(ROLL_BUTTON, '^投掷$'):
             return False  # Use the normal Roll path, which resets the score and starts a new turn.
-        if y > .8 and x < .76 and self._has((.25, .6, .92, .79), r'(?i:重投.*连击|reroll.*combo)'):
+        if y > .8 and x < .76 and self._has((.25, .6, .92, .79), r'(?i:重投.*[连联]击|reroll.*combo)'):
             self._combo = True
             self._turn_score = self._number(SCORE) or self._turn_score
         self._in_match, self._active_until = True, time.time() + 600
@@ -425,7 +430,7 @@ class SquareUpTask(SetupMixin, ChainMixin, WWOneTimeTask, BaseWWTask):
             return None
         # The explanation may wrap across OCR lines. Exclude the title from the evidence.
         body = ''.join(box.name for box in self.ocr(.03, .36, .41, .76))
-        if not (re.search(r'残象徽记|TD\s*Emblem', body, re.I) and
+        if not (re.search(r'残[象像]徽记|TD\s*Emblem', body, re.I) and
                 re.search(r'收藏品|Curio', body, re.I) and
                 re.search(r'装备|equip', body, re.I)):
             return None
@@ -454,9 +459,9 @@ class SquareUpTask(SetupMixin, ChainMixin, WWOneTimeTask, BaseWWTask):
             button = self._has(RULES_CONFIRM, '^确?认$')
             if not button:
                 return False
-            if self._has(title, r'(?i:^(空掷与连击|Bust and Combo)$)'):
+            if self._has(title, r'(?i:^(空掷与[连联]击|Bust and Combo)$)'):
                 if not (self._has(body, r'(?i:投掷结果.*不包含.*得分组合|roll.*no scoring hands?)') and
-                        self._has(body, r'(?i:未选取的方块数量为0.*连击|no unselected squares.*combo)')):
+                        self._has(body, r'(?i:未选取的方块数量为0.*[连联]击|no unselected squares.*combo)')):
                     return False
             elif not (self._has(title, r'(?i:^(伤害与胜利|Damage and Victory)$)') and
                       self._has(body, r'(?i:每回合结算.*本回合获得分数等量的伤害|damage.*points.*turn)')):
