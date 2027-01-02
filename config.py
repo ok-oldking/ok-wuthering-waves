@@ -313,6 +313,7 @@ config = {
     'version': version,
     'onetime_tasks': [  # tasks to execute
         ["src.task.DailyTask", "DailyTask"],
+        ["src.task.SquareUpTask", "SquareUpTask"],
         ["src.task.MainQuestTask", "MainQuestTask"],
         # Listed only until the hard-coded codes expire.
         *([["src.task.RedeemCodeTask", "RedeemCodeTask"]] if codes_active() else []),
@@ -336,7 +337,6 @@ config = {
         ["src.task.SkipDialogTask", "AutoDialogTask"],
         ["src.task.FastTravelTask", "FastTravelTask"],
         ["src.task.MouseResetTask", "MouseResetTask"],
-        ["src.task.SquareUpTask", "SquareUpTask"],
     ], 'scene': ["src.scene.WWScene", "WWScene"],
     'update_pyappify': {
         'to_version': '1.2.3',

@@ -2340,8 +2340,17 @@ msgstr ""
 msgid "🎲 Square Up: Game of Fate"
 msgstr "🎲 Square Up: Game of Fate (duelo de dados)"
 
-msgid "Walk up to an opponent and open the challenge page. The task equips a loadout, starts the match and plays it to the end. For game clients in Simplified Chinese or English."
-msgstr "Acércate a un rival y abre la página del desafío. La tarea equipa una configuración, inicia la partida y la juega hasta el final. Para clientes en chino simplificado o inglés."
+msgid "Event Tasks"
+msgstr "Tareas de evento"
+
+msgid "Click Run, then open the challenge page or enter a match. The task uses your settings to prepare and play, then stops after the results. Click Stop to cancel at any time. Supports Simplified Chinese and English game clients."
+msgstr "Pulsa Ejecutar y abre la página del desafío o entra en una partida. La tarea prepara el equipo y juega según tus ajustes. Termina tras los resultados. Pulsa Detener para cancelar en cualquier momento. Compatible con el juego en chino simplificado o inglés."
+
+msgid "Waiting for you to open the challenge page or enter a match. Click Stop to cancel."
+msgstr "Esperando a que abras la página del desafío o entres en una partida. Pulsa Detener para cancelar."
+
+msgid "Playing Square Up"
+msgstr "Jugando a Square Up"
 
 msgid "Difficulty"
 msgstr "Dificultad"

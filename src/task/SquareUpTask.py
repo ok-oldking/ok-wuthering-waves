@@ -6,8 +6,9 @@ from dataclasses import replace
 import cv2
 import numpy as np
 
-from ok import TriggerTask
+from ok import Icon
 from src.task.BaseWWTask import BaseWWTask
+from src.task.WWOneTimeTask import WWOneTimeTask
 from src.task.square_up.chain import ROW, ChainMixin
 from src.task.square_up.effects import parse_effect
 from src.task.square_up.emblems import DEFAULT, EMBLEMS, emblem_rules
@@ -71,6 +72,15 @@ def guided_control(frame):
         banner = (.47 < cx < .52 and .45 < cy < .51 and .53 < width / w < .59 and .57 < height / h < .65)
         if cv2.contourArea(contour) < .9 * width * height:
             continue
+        # Both curio tutorial pages leave the dice and selection prompt visible underneath.
+        curio = .09 < cx < .115 and .88 < cy < .91 and .065 < height / h < .09 and .9 < width / height < 1.1
+        effect = .82 < cx < .86 and .44 < cy < .48 and .23 < width / w < .27 and .65 < height / h < .72
+        if curio or effect:
+            top, left, right = (.785, .04, .25) if curio else (.045, .72, .96)
+            tip = frame[round(top * h):round((top + .045) * h), round(left * w):round(right * w), :3]
+            if tip.size and (tip.min(axis=2) > 225).mean() > .35:
+                return cx, cy, False
+            continue
         if banner:
             tip = frame[round(.10 * h):round(.16 * h), x:x + width, :3]
             if tip.size and (tip.min(axis=2) > 225).mean() > .35:
@@ -102,19 +112,20 @@ def guided_control(frame):
     return None
 
 
-class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
-    """Square Up: Game of Fate. Open an opponent's challenge page; the task equips a loadout, picks the difficulty and
-    plays the match."""
+class SquareUpTask(SetupMixin, ChainMixin, WWOneTimeTask, BaseWWTask):
+    """Wait for the player's challenge or match and play through settlement."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = '🎲 Square Up: Game of Fate'
-        self.description = ('Walk up to an opponent and open the challenge page. The task equips a loadout, starts the match '
-                            'and plays it to the end. For game clients in Simplified Chinese or English.')
-        self.trigger_interval = .4
+        self.group_name = 'Event Tasks'
+        self.group_icon = Icon.GAME
+        self.description = ('Click Run, then open the challenge page or enter a match. The task uses your settings to '
+                            'prepare and play, then stops after the results. Click Stop to cancel at any time. '
+                            'Supports Simplified Chinese and English game clients.')
         self.supported_languages = ['zh_CN', 'en_US']
         self.default_config.update({
-            '_enabled': False, 'Difficulty': 'Easy', 'Auto Loadout': True, 'Emblem': EMBLEMS[DEFAULT], 'Emblem Level': 1,
+            'Difficulty': 'Easy', 'Auto Loadout': True, 'Emblem': EMBLEMS[DEFAULT], 'Emblem Level': 1,
             ROW: False, 'Duel Wager': 'Minimum', 'Manfred Emblem Chain': False, 'Close Results Screen': True, 'Switch to 2x Speed': True,
             '_auto_emblem': [], '_auto_build': [], '_auto_slot': '', '_auto_curios': [], '_owned_dice': [], '_owned_curios': [],
             '_chain_done': [], '_duels_won': [], '_duels_open': []})
@@ -140,6 +151,10 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
             'Emblem Level': 'Filled in by Auto Loadout. If you equip your own loadout, enter the emblem level (1-3).',
         })
         self._policies = {}
+        self._reset_run()
+
+    def _reset_run(self):
+        self._finished = False
         self._details_seen = self._details_since = 0
         self._prepared = self._facing_boss = self._in_match = False
         self._auto_started = ''     # Difficulty (or 'ranked') this task started the match with; empty if the player started it
@@ -162,6 +177,7 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
         self._blazing = False       # Emblem of Flare: whether Blazing State is active
         self._elixir, self._elixir_left = 0, 4      # Elixir Number, and how many times it can still trigger this turn
         self._counted = False       # The result of this match has been counted
+        self._result_until = 0     # Allow Next to retry and the rewards page to appear
         self._replay = False        # Lost, so click Challenge Again
         self._roll_seen = 0         # When the Roll button was last seen
         self._speed_clicks = 0      # How often the speed button was clicked this match
@@ -190,28 +206,58 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
         same = [(d.value, d.selected) for d in first] == [(d.value, d.selected) for d in second]
         return second if first and same else None
 
-    # ---- Trigger ----
+    # ---- One manual run ----
     def run(self):
+        # WWOneTimeTask.run resets the mouse and activates the window. Leave control with the player.
+        self._reset_run()
+        self.log_info(self.tr('Waiting for you to open the challenge page or enter a match. Click Stop to cancel.'))
+        while not self._finished:
+            if self.next_frame() is not None:
+                waiting = not self._active_until
+                self._step()
+                if waiting and self._active_until:
+                    self.log_info(self.tr('Playing Square Up'))
+            if not self._finished:
+                self.sleep(.4)
+
+    def _step(self):
+        """Handle one fresh frame. An idle frame is normal while waiting or between turns."""
         if self.in_team_and_world():
-            if time.time() - self._started_at < 20:     # The match is still loading; no match is over that soon
+            if not self._in_match and not self._counted and time.time() - self._started_at < 20:
                 return False
+            played = self._in_match or self._counted or self._chain_until
             self._reset_match()
+            self._in_match = False
             self._prepared, self._auto_started, self._known_effect = False, '', ''
-            return self._chain_return()
+            acted = self._chain_return()
+            if played and not self._chain_until:
+                self._finished = True
+            return acted
+        if self._result_until and time.time() >= self._result_until:
+            self._finished = True
+            return False
         # A modal can leave the underlying challenge or Roll controls visible.
         # Even a rejected or already confirmed page must block other actions.
         if self._has(RULES_TITLE, EMBLEM_TITLE):
             return self._intro_rules(emblem_page=True)
         # Other modes may use the same title, so look for the loadout button too
         if self._has(DETAILS, '挑战详情') and self._has((.02, .6, .18, .68), '装备调整'):
+            if (self._in_match or self._counted) and not (self._replay or self._chain_until):
+                self._finished = True
             if self._in_match:              # A rematch returns straight here without passing through the world
                 self._in_match = self._prepared = False
             self._auto_started = ''
             self._reset_match()
+            if self._finished:
+                return False
             self._active_until = time.time() + 600
             return self._prepare()
-        if self._chain_until and not self._active_until and self._chain_return():
-            return True
+        if self._chain_until and not self._active_until:
+            acted = self._chain_return()
+            self._finished = not self._chain_until
+            return acted
+        if self._counted and not self._replay:
+            return self._close_result()
         if self._follow_guide() or self._close_effect() or self._close_tutorial():
             return True
         if read_dice(self.frame) and self._selecting():
@@ -233,11 +279,10 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
             self.click(x, y - round(.03 * self.height), after_sleep=.8)
             self._roll_seen = time.time()
             return True
-        # The chains need the result to go on
-        if time.time() < self._active_until and (
-                self.config.get('Close Results Screen') or self.config.get(ROW) and self._auto_started in ('困难', '对决')
-                or self._facing_boss and self._chain_next()):
+        if time.time() < self._active_until:
             return self._close_result()
+        if self._in_match:
+            self._finished = True
         return False
 
     def _speed_up(self):
@@ -308,6 +353,16 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
             self._last_banner = 'bust'
         elif not (self._selecting() or self._has((.84, .33, .97, .39), '查看方块')):
             return False
+        elif (x < .12 and y > .88) or (x > .82 and .44 < y < .48):
+            page = 'curio' if x < .12 else 'curio_effect'
+            if self._last_banner == page:
+                return True  # Do not select dice through a lingering overlay.
+            if page == 'curio':
+                if not self._has((.02, .76, .32, .845), r'(?i:点击.*收藏品.*查看|(?:click|tap).*curio.*(?:view|check))'):
+                    return False
+            elif not self._has((.725, .32, .93, .38), '(?i:收藏品效果|curio effect)'):
+                return False
+            self._last_banner = page
         elif x < .12:
             if not self._has((.02, .025, .34, .105), '(?i:计分规则|得分组合|scoring rules|scoring combinations)'):
                 return False
@@ -414,17 +469,28 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
         return True
 
     def _close_result(self):
+        close = (self.config.get('Close Results Screen') or self.config.get(ROW) and self._auto_started in ('困难', '对决')
+                 or self._facing_boss and self._chain_next())
         button = None
         if self._has((.62, .34, .8, .4), '得分统计'):
             health = self._number((.55, .46, .64, .51))
             won = self._has((.66, .7, .85, .79), '^下一步$')
             again = self._has((.62, .73, .78, .8), '^再次挑战$')
+            if won or again:
+                self._result_until = self._result_until or time.time() + 20
             if not self._counted and (won or again and not health):
                 self._counted = True        # Count once per match, but keep clicking if the button did not respond
                 self._replay = self._chain_result(bool(won), self._auto_started)
             button = won or (again if self._replay else None)
+            if self._counted and (not close or (again and not button)):
+                self._finished = True
+                return False
         elif self._has((.42, .5, .6, .68), '获胜奖励') or self._has((.78, .84, .94, .92), '下一个对手'):
             button = self._has((.64, .84, .94, .92), '^确定$')      # The button moves right when the Fate Level goes up
+            if button:
+                self._finished = not self._chain_until
+                if not close:
+                    return False
         if not button:
             return False
         self._active_until = time.time() + 600

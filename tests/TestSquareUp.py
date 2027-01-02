@@ -1,8 +1,10 @@
 """Square Up: Game of Fate. Scoring, strategy, special effects, recognition, loadouts and the course of a match."""
 import ast
 import gettext
+import json
 import random
 import re
+import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
@@ -12,6 +14,7 @@ from unittest import mock
 import cv2
 import numpy as np
 
+from ok import TaskDisabledException, TriggerTask
 import src.task.SquareUpTask as task_module
 import src.task.square_up.chain as chain_module
 import src.task.square_up.setup as setup_module
@@ -1332,28 +1335,144 @@ class MatchTask(task_module.SquareUpTask):
     def tr(self, text): return text
 
 
-class TestTrigger(unittest.TestCase):
+class TestRegistration(unittest.TestCase):
+    def test_manual_event_after_daily(self):
+        from config import config
+        from ok.core.task_manager import TaskManager
+        from ok.ui.qt.tasks.tasks_page import KIND_ONETIME, matches_filter, task_groups, visible_tasks
+        from ok.util.config import Config
+
+        executor = mock.MagicMock()
+        manager = TaskManager.__new__(TaskManager)
+        manager.task_executor, manager.scene = executor, None
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(Config, 'config_folder', folder):
+            # A previously enabled trigger must not start on upgrade.
+            saved = {'_enabled': True, 'Difficulty': 'Hard', '_duels_won': ['Mimi']}
+            Path(folder, 'SquareUpTask.json').write_text(json.dumps(saved), encoding='utf-8')
+            for locale in ('zh_CN', 'en_US'):
+                manager.app = SimpleNamespace(locale=locale, tr=lambda text: text)
+                executor.onetime_tasks = manager.init_tasks(config['onetime_tasks'])
+                executor.trigger_tasks = manager.init_tasks(config['trigger_tasks'])
+                manual, triggers = visible_tasks(executor)
+                daily, square = manual[:2]
+                self.assertEqual(type(daily).__name__, 'DailyTask')
+                self.assertIsInstance(square, task_module.SquareUpTask)
+                self.assertNotIsInstance(square, TriggerTask)
+                self.assertFalse(square.enabled)
+                self.assertEqual(square.config['Difficulty'], 'Hard')
+                self.assertEqual(square.config['_duels_won'], ['Mimi'])
+                self.assertEqual(sum(isinstance(t, type(square)) for t in manual), 1)
+                self.assertFalse(any(isinstance(t, type(square)) for t in triggers))
+                self.assertIn('Event Tasks', task_groups(manual))
+                self.assertTrue(matches_filter(square, 'group:Event Tasks', False))
+                self.assertTrue(matches_filter(square, KIND_ONETIME, False))
+        self.assertNotIn(['src.task.SquareUpTask', 'SquareUpTask'], config['trigger_tasks'])
+
+
+class MatchTestCase(unittest.TestCase):
     def setUp(self):
         for name, value in (('read_dice', lambda frame: frame.dice(None)), ('read_elixir', lambda frame: 0)):
             patch = mock.patch.object(task_module, name, value)
             patch.start()
             self.addCleanup(patch.stop)
 
+
+class TestManualRun(MatchTestCase):
+    def play(self, task, *screens):
+        """Advance the screen only between polls, never during a hand."""
+        frames = iter(screens)
+
+        def advance(seconds):
+            if seconds != .4:  # Match actions also sleep briefly to let dice and scores settle.
+                return
+            now.return_value += 1
+            screen = next(frames, None)
+            self.assertIsNotNone(screen, 'task did not finish on the last screen')
+            if screen == 'stop':
+                raise TaskDisabledException()
+            task.world = screen == 'world'
+            task.texts = set() if task.world else set(screen)
+
+        task.sleep = advance
+        task.send_key = mock.Mock()
+        task.log_info = mock.Mock()
+        with mock.patch.object(task_module.time, 'time', return_value=1000) as now:
+            task.run()
+        task.send_key.assert_not_called()
+
+    def test_delayed_challenge_and_win(self):
+        task = MatchTask(world=True)
+        task.config['Auto Loadout'] = False
+        task._opponent_name = lambda: 'Mimi'
+        task._select_difficulty = mock.Mock()
+        task._read_effect = lambda: ''
+        task._start_match = mock.Mock()
+        details = ['挑战详情', '装备调整']
+        self.play(task, 'world', ['确定'], ['挑战详情'], details, details, details, [],
+                  ['投掷', '查看方块'], [], ['得分统计', '下一步'], [], ['获胜奖励', '确定'])
+        task._start_match.assert_called_once_with('简单')
+        self.assertIn('Waiting', task.log_info.call_args_list[0].args[0])
+        self.assertEqual(task.clicks, [(2000, 1207), '下一步', '确定'])
+
+    def test_mid_match_loss_and_no_replay(self):
+        task = MatchTask(['Roll', 'View Squares'])
+        self.play(task, [], ['Scoring Stats', 'Challenge Again'], ['Roll', 'View Squares'])
+        self.assertEqual(task.clicks, [(2000, 1207)])
+
+    def test_join_during_selection_and_finish(self):
+        task = MatchTask(['选择需要计分的方块'], '115556')
+        self.play(task, [], ['得分统计', '下一步'], ['下一个对手', '确定'])
+        self.assertEqual(task.selected, {0, 1, 2, 3, 4})
+        self.assertEqual(task.clicks[-3:], [task_module.END, '下一步', '确定'])
+
+    def test_missing_reward_transition_cannot_start_another_match(self):
+        task = MatchTask(['投掷', '查看方块'])
+        self.play(task, ['得分统计', '下一步'], *([['投掷', '查看方块']] * 21))
+        self.assertEqual(task.clicks, [(2000, 1207), '下一步'])
+
+    def test_leave_results_open(self):
+        task = MatchTask(['投掷', '查看方块'])
+        task.config['Close Results Screen'] = False
+        self.play(task, ['得分统计', '下一步'])
+        self.assertEqual(task.clicks, [(2000, 1207)])
+
+    def test_return_to_world_or_details_does_not_start_another_match(self):
+        for screen in ('world', ['挑战详情', '装备调整']):
+            task = MatchTask(['投掷', '查看方块'])
+            task._prepare = mock.Mock()
+            self.play(task, screen, ['投掷', '查看方块'])
+            task._prepare.assert_not_called()
+            self.assertEqual(len(task.clicks), 1)
+
+    def test_cancel_and_restart_wait_for_fresh_match(self):
+        task = MatchTask(world=True)
+        with self.assertRaises(TaskDisabledException):
+            self.play(task, [], ['得分统计', '下一步'], 'stop')
+        self.assertEqual(task.clicks, [])
+        task.texts = {'投掷', '查看方块'}
+        with self.assertRaises(TaskDisabledException):
+            self.play(task, 'stop')
+        task.texts = {'下一个对手', '确定'}
+        self.play(task, 'world', ['投掷', '查看方块'], ['得分统计', '再次挑战'])
+        self.assertEqual(task.clicks, [(2000, 1207)] * 2)
+
+
+class TestMatchStep(MatchTestCase):
     def test_does_nothing_outside_match(self):
         for task in (MatchTask(world=True, texts=['投掷', '查看方块']), MatchTask(), MatchTask(['投掷']),
                      MatchTask(['得分统计', '下一步']), MatchTask(['下一个对手', '确定']), MatchTask(['开始挑战'])):
-            self.assertFalse(task.run())
+            self.assertFalse(task._step())
             self.assertEqual(task.clicks, [])
 
     def test_rolls(self):
         task = MatchTask(['投掷', '查看方块'])
-        self.assertTrue(task.run())
+        self.assertTrue(task._step())
         self.assertEqual(len(task.clicks), 1)
 
     def test_selects_then_ends_or_rerolls(self):
         for dice, kept, button in (('115556', {0, 1, 2, 3, 4}, task_module.END), ('123346', {0}, task_module.REROLL)):
             task = MatchTask(['选择需要计分的方块'], dice)
-            self.assertTrue(task.run())
+            self.assertTrue(task._step())
             self.assertEqual(task.selected, kept)
             self.assertEqual(task.clicks[-1], button)
 
@@ -1366,7 +1485,7 @@ class TestTrigger(unittest.TestCase):
                 task.score = 1000
                 return (*task_module.REROLL, False)
         with mock.patch.object(task_module, 'guided_control', side_effect=highlight):
-            self.assertTrue(task.run())
+            self.assertTrue(task._step())
         self.assertTrue(task._combo)
         self.assertEqual(task._turn_score, 1000)
         self.assertEqual(task.clicks[-1], task_module.REROLL)
@@ -1377,15 +1496,15 @@ class TestTrigger(unittest.TestCase):
         for shown in ([], [0, 0, 0, 310, 640, 750, 750], [None] * 9):
             task = MatchTask(['选择需要计分的方块'], '115556')
             task.lagging = shown
-            task.run()
+            task._step()
             self.assertEqual(task.clicks[-1], task_module.END, shown)
 
     def test_closes_effect_intro(self):
         task = MatchTask(['特殊效果', '点击任意空白处继续'])
         task.ocr = lambda *_: [SimpleNamespace(name='双方均额外获得一枚', x=1, y=1000)]
-        self.assertFalse(task.run())                # Not in a match, so it may belong to another mode
+        self.assertFalse(task._step())                # Not in a match, so it may belong to another mode
         task._active_until, task._enemy, task._enemy_max = task_module.time.time() + 60, 300, 4000
-        self.assertTrue(task.run())
+        self.assertTrue(task._step())
         self.assertEqual((task._enemy, task._enemy_max), (None, 0))     # A new phase has its own HP
         self.assertEqual((task.clicks, task._effect), ([(.5, .95)], '双方均额外获得一枚'))
 
@@ -1470,6 +1589,29 @@ class TestTrigger(unittest.TestCase):
         self.assertTrue(task._follow_guide())
         self.assertTrue(np.allclose(task.clicks[0], task_module.END, atol=.003))
 
+    def test_curio_guide_needs_board_caption_and_highlight(self):
+        task = MatchTask(['点击「收藏品」，可查看其特性'])
+        task.frame = np.zeros((1080, 1920, 3), np.uint8)
+        cv2.rectangle(task.frame, (65, 845), (511, 898), (255, 255, 255), -1)
+        self.assertFalse(task._follow_guide())
+        cv2.rectangle(task.frame, (153, 927), (237, 1009), (72, 190, 234), 4)
+        self.assertFalse(task._follow_guide())
+        task.texts = {'查看方块'}
+        self.assertFalse(task._follow_guide())
+        task.texts.add('点击「收藏品」，可查看其特性')
+        self.assertTrue(task._follow_guide())
+        self.assertTrue(task._follow_guide())
+        self.assertEqual(len(task.clicks), 1)
+        self.assertTrue(np.allclose(task.clicks[0], (.102, .897), atol=.002))
+        task.frame.fill(0)
+        cv2.rectangle(task.frame, (1370, 129), (1855, 867), (72, 190, 234), 4)
+        cv2.rectangle(task.frame, (1375, 47), (1852, 100), (255, 255, 255), -1)
+        task.texts = {'选择需要计分的方块'}
+        self.assertFalse(task._follow_guide())
+        task.texts.add('收藏品效果')
+        self.assertTrue(task._follow_guide())
+        self.assertTrue(np.allclose(task.clicks[-1], (.84, .46), atol=.002))
+
     def test_only_opens_scoring_rules_when_guided(self):
         task = MatchTask(['查看方块', '点击「计分规则」，查看更多得分组合'])
         task.frame = np.zeros((1080, 1920, 3), np.uint8)
@@ -1492,13 +1634,13 @@ class TestTrigger(unittest.TestCase):
     def test_intro_before_first_roll(self):
         task = MatchTask(['基本规则', '漂泊者与对手将轮流投掷方块，并通过选择符合「得分组合」的方',
                           '切换至最后一页后可关闭界面', 'D>'])
-        self.assertTrue(task.run())
-        self.assertFalse(task.run())  # No repeated input if the transition stalls.
+        self.assertTrue(task._step())
+        self.assertFalse(task._step())  # No repeated input if the transition stalls.
         self.assertEqual(task.clicks, ['D>'])
         self.assertFalse(task._active_until)
         task.texts = {'伤害与胜利', '在每回合结算时，将向对手造成与本回合获得分数等量的伤害', '确认'}
-        self.assertTrue(task.run())
-        self.assertFalse(task.run())
+        self.assertTrue(task._step())
+        self.assertFalse(task._step())
         self.assertEqual(task.clicks, ['D>', '确认'])
         self.assertFalse(task._counted)
 
@@ -1506,10 +1648,10 @@ class TestTrigger(unittest.TestCase):
         labels = {'伤害与胜利', '每回合结算时造成与本回合获得分数等量的伤害', '确认'}
         for missing in labels:
             task = MatchTask(labels - {missing} | {'每回合结算时造成伤害', '装备说明'})
-            self.assertFalse(task.run())
+            self.assertFalse(task._step())
             self.assertEqual(task.clicks, [])
         task = MatchTask(labels)
-        self.assertTrue(task.run())
+        self.assertTrue(task._step())
         self.assertEqual(task.clicks, ['确认'])
 
     def test_advanced_bust_overlay_needs_matching_frame_title_and_caption(self):
@@ -1576,17 +1718,17 @@ class TestTrigger(unittest.TestCase):
         labels = {'空掷与连击', '当投掷结果中不包含任何「得分组合」，且没有因其他规则而可选',
                   '当某次选取后，剩余未选取的方块数量为0时，将触发「连击」。', '确认'}
         task = MatchTask(labels)
-        self.assertTrue(task.run())
-        self.assertFalse(task.run())
+        self.assertTrue(task._step())
+        self.assertFalse(task._step())
         self.assertEqual(task.clicks, ['确认'])
         self.assertFalse(task._counted)
         for missing in labels:
             with self.subTest(missing=missing):
                 task = MatchTask(labels - {missing} | {'其他规则', '方块', '连击'})
-                self.assertFalse(task.run())
+                self.assertFalse(task._step())
                 self.assertEqual(task.clicks, [])
         task = MatchTask(labels | {'切换至最后一页后可关闭界面'})
-        self.assertFalse(task.run())
+        self.assertFalse(task._step())
         self.assertEqual(task.clicks, [])
 
     def emblem_intro(self, titles=('残象徽记和收藏品',), body=('装备「残象徽记」', '和「收藏品」'), controls=('确认',), extra=()):
@@ -1607,15 +1749,15 @@ class TestTrigger(unittest.TestCase):
 
     def test_emblem_intro_before_roll(self):
         task = self.emblem_intro(extra=('投掷', '查看方块'))
-        self.assertTrue(task.run())
+        self.assertTrue(task._step())
         for _ in range(3):
-            self.assertFalse(task.run())
+            self.assertFalse(task._step())
         self.assertEqual(task.clicks, ['确认'])
         self.assertFalse(task._counted)
         self.assertFalse(task._active_until)
         del task._has
         task.texts = {'投掷', '查看方块'}
-        self.assertTrue(task.run())
+        self.assertTrue(task._step())
         self.assertEqual(task._turn, 1)
 
     def test_attach_to_emblem_intro(self):
@@ -1628,34 +1770,34 @@ class TestTrigger(unittest.TestCase):
         for titles in ((), ('其他规则',), ('残象徽记和收藏品购买',), ('残象徽记和收藏品', '伤害与胜利')):
             with self.subTest(titles=titles):
                 task = self.emblem_intro(titles=titles)
-                self.assertFalse(task.run())
+                self.assertFalse(task._step())
                 self.assertEqual(task.clicks, [])
         for body in ((), ('装备残象徽记',), ('装备收藏品',), ('残象徽记和收藏品',)):
             with self.subTest(body=body):
                 task = self.emblem_intro(body=body)
-                self.assertFalse(task.run())
+                self.assertFalse(task._step())
                 self.assertEqual(task.clicks, [])
         for controls in ((), ('认',), ('确定',), ('确认购买',), ('确认', '确认'), ('确认', '取消')):
             with self.subTest(controls=controls):
                 task = self.emblem_intro(controls=controls)
-                self.assertFalse(task.run())
+                self.assertFalse(task._step())
                 self.assertEqual(task.clicks, [])
         for extra in ('切换至最后一页后可关闭界面', '取消', '购买', '押注', 'D>'):
             with self.subTest(extra=extra):
                 task = self.emblem_intro(extra=(extra, '投掷', '查看方块'))
                 task._active_until = task_module.time.time() + 60
-                self.assertFalse(task.run())
+                self.assertFalse(task._step())
                 self.assertEqual(task.clicks, [])
 
     def test_emblem_intro_cannot_loop_between_rules_pages(self):
         task = self.emblem_intro()
         task._intro_action = 'next'
-        self.assertFalse(task.run())
+        self.assertFalse(task._step())
         self.assertEqual(task.clicks, [])
         task._reset_match()
-        self.assertTrue(task.run())
+        self.assertTrue(task._step())
         task._active_until = task_module.time.time() + 60
-        self.assertFalse(task.run())
+        self.assertFalse(task._step())
         self.assertEqual(task.clicks, ['确认'])
 
     def test_unrelated_or_ambiguous_intro_is_ignored(self):
@@ -1663,23 +1805,23 @@ class TestTrigger(unittest.TestCase):
         for missing in labels:
             with self.subTest(missing=missing):
                 task = MatchTask(labels - {missing} | {'其他规则', '轮流投掷道具', 'A'})
-                self.assertFalse(task.run())
+                self.assertFalse(task._step())
                 self.assertEqual(task.clicks, [])
         task = MatchTask(labels | {'确认'})
-        self.assertFalse(task.run())
+        self.assertFalse(task._step())
         self.assertEqual(task.clicks, [])
 
     def test_turns_tutorial_pages(self):
         task = MatchTask(['切换至最后一页后可关闭界面'])
-        self.assertFalse(task.run())                # Not in a match, so it belongs to another mode
+        self.assertFalse(task._step())                # Not in a match, so it belongs to another mode
         task._active_until = task_module.time.time() + 60
-        self.assertTrue(task.run())
+        self.assertTrue(task._step())
         self.assertEqual(task.clicks, [(.758, .806)])
 
     def test_closes_rank_up_result(self):
         task = MatchTask(['获胜奖励', '确定'])
         task._active_until = task_module.time.time() + 60
-        self.assertTrue(task.run())
+        self.assertTrue(task._step())
         self.assertEqual(task.clicks, ['确定'])
 
     def test_boosted_single_squares(self):
@@ -1702,15 +1844,15 @@ class TestTrigger(unittest.TestCase):
 
     def test_confirms_single_page_tutorial_only_in_match(self):
         task = MatchTask(['深岩徽记', '确认'])
-        self.assertFalse(task.run())
+        self.assertFalse(task._step())
         task._active_until = task_module.time.time() + 60
-        self.assertTrue(task.run())
+        self.assertTrue(task._step())
         self.assertEqual(task.clicks, ['确认'])
 
     def test_unknown_hand_does_not_pause_the_executor(self):
         # BaseTask uses _paused for a paused task; reusing the name would stop the task forever
         task = MatchTask(['选择需要计分的方块'], '223346')
-        task.run()
+        task._step()
         self.assertFalse(task._paused)
 
     def test_goes_all_in_on_last_turn(self):
@@ -1764,7 +1906,7 @@ class TestTrigger(unittest.TestCase):
         task._number = lambda region: shown.pop(0) if region == task_module.OWN_HP else read(region)
         for _ in range(3):
             task.texts, task.selected = {'选择需要计分的方块'}, set()
-            task.run()
+            task._step()
             self.assertEqual((task._own, task._own_max), (45, 45))      # A misread must not count either
 
     def test_falls_back_to_the_effect_read_before_the_match(self):
@@ -1780,10 +1922,10 @@ class TestTrigger(unittest.TestCase):
         task = MatchTask(world=True)
         task._known_effect, task._auto_started, task._active_until = 'You lose the match after 4 turns.', '困难', 5
         task._started_at = task_module.time.time() - 3
-        self.assertFalse(task.run())                                    # A glimpse of the world before the match appears
+        self.assertFalse(task._step())                                    # A glimpse of the world before the match appears
         self.assertEqual((task._auto_started, task._active_until), ('困难', 5))
         task._started_at -= 60
-        task.run()
+        task._step()
         self.assertEqual((task._known_effect, task._auto_started, task._active_until), ('', '', 0))
 
     def test_a_bust_costs_nothing_on_the_last_turn(self):
@@ -1796,7 +1938,7 @@ class TestTrigger(unittest.TestCase):
 
     def test_leaves_other_pages_with_the_same_title_alone(self):
         task = MatchTask(['Equipment Details'])
-        self.assertFalse(task.run())
+        self.assertFalse(task._step())
         self.assertEqual(task._active_until, 0)
 
     def test_chains_go_on_without_closing_results_otherwise(self):
@@ -1805,26 +1947,26 @@ class TestTrigger(unittest.TestCase):
             task.clicks.clear()
             task.config.update({'Close Results Screen': False, 'Manfred Emblem Chain': False, ROW: row})
             task._counted, task._facing_boss, task._opponent = False, False, 'Mimi'
-            task.run()
+            task._step()
             self.assertEqual((len(task.clicks), task._row_name), (clicks, 'Mimi' if clicks else ''))
 
     def test_switches_slow_speed_to_fast(self):
         task = MatchTask(['投掷', '查看方块', '1.0X'])
-        task.run()
+        task._step()
         self.assertEqual(task.clicks, ['1.0X'])
         task.texts = {'投掷', '查看方块', '2.0X'}
-        task.run()
+        task._step()
         self.assertEqual(len(task.clicks), 2)
         self.assertNotIn('2.0X', task.clicks)
 
         stubborn = MatchTask(['投掷', '查看方块', '1.0X'])         # Stops clicking even if nothing happens
         for _ in range(3):
-            stubborn.run()
+            stubborn._step()
         self.assertEqual((stubborn.clicks.count('1.0X'), len(stubborn.clicks)), (2, 3))
 
         off = MatchTask(['投掷', '查看方块', '1.0X'])
         off.config['Switch to 2x Speed'] = False
-        off.run()
+        off._step()
         self.assertNotIn('1.0X', off.clicks)
 
     def test_emblem_ignored_by_opponent(self):
@@ -1837,7 +1979,7 @@ class TestTrigger(unittest.TestCase):
     def test_probes_hands_allowed_by_emblem(self):
         task = MatchTask(['选择需要计分的方块'], '223346')          # The Elixir Number is 4, so only the 4 can be kept
         task.allowed = (4,)
-        self.assertTrue(task.run())
+        self.assertTrue(task._step())
         self.assertEqual((task.selected, task.clicks[-1]), ({4}, task_module.REROLL))
 
     def test_elixir_triggers_run_out(self):
@@ -1845,7 +1987,7 @@ class TestTrigger(unittest.TestCase):
         task.config['Emblem'] = 'Emblem of Elixir'
         with mock.patch.object(task_module, 'read_elixir', lambda frame: 6):
             self.assertEqual(task._rules().free, 0)
-            task.run()
+            task._step()
             self.assertLess(task._elixir_left, 4)
             task._elixir_left = 0
             self.assertEqual(task._rules().free, 0)
@@ -1853,11 +1995,11 @@ class TestTrigger(unittest.TestCase):
     def test_flare_blazing_state(self):
         task = MatchTask(['选择需要计分的方块', '3/7'], '115556')
         task.config['Emblem'] = 'Emblem of Flare'
-        task.run()
+        task._step()
         self.assertEqual((task._blazing, task._rules().roll_gain), (False, 0))
         task = MatchTask(['选择需要计分的方块', '7/7'], '115556')
         task.config['Emblem'] = 'Emblem of Flare'
-        task.run()
+        task._step()
         self.assertEqual((task._blazing, task._rules().roll_gain), (True, 84))
         self.assertEqual(task.clicks[-1], task_module.REROLL)        # Normally banks at 700, but must go on here
 
@@ -1865,15 +2007,15 @@ class TestTrigger(unittest.TestCase):
         task = MatchTask(['挑战详情', '装备调整'])
         task._turn, task._enemy_max, task._size, task._counted = 5, 9999, 7, True
         task._prepared = True
-        task.run()
+        task._step()
         self.assertEqual((task._turn, task._enemy_max, task._size, task._counted), (0, 0, 6, False))
 
     def test_counts_a_turn_once(self):
         task = MatchTask(['投掷', '查看方块'], '115556')
-        task.run()
-        task.run()                                  # The first click is lost
+        task._step()
+        task._step()                                  # The first click is lost
         task.texts = {'选择需要计分的方块'}
-        task.run()
+        task._step()
         self.assertEqual(task._turn, 1)
 
     def test_counts_turns_that_bust_at_once(self):
@@ -1881,7 +2023,7 @@ class TestTrigger(unittest.TestCase):
             task = MatchTask(['投掷', '查看方块'])
             for turn in range(1, 5):                # Busts on the first roll: no choice is offered and the opponent is next
                 now.return_value = 1000 + 20 * turn
-                task.run()
+                task._step()
                 self.assertEqual(task._turn, turn)
 
     def lose_to_boss(self, started, texts=('得分统计', '再次挑战')):
@@ -1891,7 +2033,7 @@ class TestTrigger(unittest.TestCase):
         task._active_until = task_module.time.time() + 60
         task._number = lambda region: 0
         for _ in range(5):
-            task.run()
+            task._step()
         return task
 
     def test_chain_retries_but_never_replays_paid_duels(self):
@@ -1909,45 +2051,45 @@ class TestTrigger(unittest.TestCase):
     def test_details_page_forgets_who_started_the_last_match(self):
         task = MatchTask(['挑战详情', '装备调整'])
         task._prepared, task._auto_started = True, '简单'
-        task.run()
+        task._step()
         # The player adjusts the loadout; still the same visit
         self.assertEqual((task._prepared, task._auto_started), (True, ''))
         task._in_match = True
-        task.run()
+        task._step()
         self.assertFalse(task._prepared)                                        # Back after a match
 
     def test_undoes_wrong_selection(self):
         task = MatchTask(['选择需要计分的方块'], '115556')
         task.selected = {5}
-        task.run()
+        task._step()
         self.assertEqual(task.selected, {0, 1, 2, 3, 4})
 
     def test_leaves_unknown_hand_to_player(self):
         for task in (MatchTask(['选择需要计分的方块'], '223346'), MatchTask(['选择需要计分的方块'], '115556', frozen=True)):
-            self.assertFalse(task.run())
+            self.assertFalse(task._step())
             count = len(task.clicks)
-            self.assertFalse(task.run())
+            self.assertFalse(task._step())
             self.assertEqual((len(task.warnings), len(task.clicks)), (1, count))
             self.assertNotIn(task_module.END, task.clicks)
             self.assertNotIn(task_module.REROLL, task.clicks)
 
     def test_closes_result_only_after_match(self):
         task = MatchTask(['投掷', '查看方块'])
-        task.run()
+        task._step()
         task.texts = {'得分统计', '下一步'}
-        self.assertTrue(task.run())
+        self.assertTrue(task._step())
         task.texts = {'下一个对手', '确定'}
-        self.assertTrue(task.run())
+        self.assertTrue(task._step())
         self.assertEqual(task.clicks[1:], ['下一步', '确定'])
         task.config['Close Results Screen'] = False
-        self.assertFalse(task.run())
+        self.assertFalse(task._step())
 
 
 class TestTranslations(unittest.TestCase):
     def texts(self):
         """Texts in the settings, plus every self.tr('...') in the code."""
         task = MatchTask()
-        found = {task.name, task.description, *task.config_description, *task.config_description.values(),
+        found = {task.name, task.group_name, task.description, *task.config_description, *task.config_description.values(),
                  *(key for key in task.default_config if not key.startswith('_'))}
         for kind in task.config_type.values():
             found.update(kind['options'])
@@ -1961,7 +2103,8 @@ class TestTranslations(unittest.TestCase):
     def test_every_text_is_english_and_translated(self):
         texts = self.texts()
         self.assertEqual([t for t in texts if re.search('[一-龥]', t)], [])
-        catalogs = list((Path(__file__).parents[1] / 'i18n').glob('*/LC_MESSAGES/ok.mo'))
+        catalogs = [p for p in (Path(__file__).parents[1] / 'i18n').glob('*/LC_MESSAGES/ok.mo')
+                    if p.parent.parent.name != 'en_US']
         self.assertGreaterEqual(len(catalogs), 5)
         for path in catalogs:
             with path.open('rb') as file:

@@ -2348,8 +2348,17 @@ msgstr "障害物を避けて目標に近づいてください。自動操作を
 msgid "🎲 Square Up: Game of Fate"
 msgstr "🎲 Square Up: Game of Fate(ダイス対決)"
 
-msgid "Walk up to an opponent and open the challenge page. The task equips a loadout, starts the match and plays it to the end. For game clients in Simplified Chinese or English."
-msgstr "対戦相手の前で挑戦詳細を開くと、装備の編成、対戦開始、決着までを自動で行います。ゲームの言語は簡体字中国語と英語に対応しています。"
+msgid "Event Tasks"
+msgstr "イベント任務"
+
+msgid "Click Run, then open the challenge page or enter a match. The task uses your settings to prepare and play, then stops after the results. Click Stop to cancel at any time. Supports Simplified Chinese and English game clients."
+msgstr "「実行」を押してから、挑戦詳細を開くか対戦に入ってください。設定に従って装備を編成し、自動で対戦してリザルト画面で終了します。「停止」でいつでも中止できます。ゲームの言語は簡体字中国語と英語に対応しています。"
+
+msgid "Waiting for you to open the challenge page or enter a match. Click Stop to cancel."
+msgstr "挑戦詳細を開くか対戦に入るまで待機中です。「停止」で中止できます。"
+
+msgid "Playing Square Up"
+msgstr "ダイス対決を自動プレイ中"
 
 msgid "Difficulty"
 msgstr "難易度"

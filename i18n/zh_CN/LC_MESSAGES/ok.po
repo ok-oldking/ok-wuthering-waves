@@ -2412,8 +2412,17 @@ msgstr "主线寻路卡住，请手动绕过障碍并靠近目标。脱困后将
 msgid "🎲 Square Up: Game of Fate"
 msgstr "🎲 方块对决·命运博弈"
 
-msgid "Walk up to an opponent and open the challenge page. The task equips a loadout, starts the match and plays it to the end. For game clients in Simplified Chinese or English."
-msgstr "走到对手面前打开「挑战详情」，自动配装、开始并打完整局。支持简体中文和英文的游戏客户端。"
+msgid "Event Tasks"
+msgstr "活动任务"
+
+msgid "Click Run, then open the challenge page or enter a match. The task uses your settings to prepare and play, then stops after the results. Click Stop to cancel at any time. Supports Simplified Chinese and English game clients."
+msgstr "点击「运行」后，请自行打开「挑战详情」或进入对局。任务会按设置自动配装、对战，结算后结束。可随时点击「停止」取消。支持简体中文和英文游戏客户端。"
+
+msgid "Waiting for you to open the challenge page or enter a match. Click Stop to cancel."
+msgstr "等待你打开「挑战详情」或进入对局，可点击「停止」取消。"
+
+msgid "Playing Square Up"
+msgstr "已接管方块对决"
 
 msgid "Difficulty"
 msgstr "挑战难度"
