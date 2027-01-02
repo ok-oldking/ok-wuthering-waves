@@ -7,7 +7,7 @@ from typing import List
 import numpy as np
 
 from ok import BaseTask, Logger, find_boxes_by_name, og, find_color_rectangles, mask_white, Box
-from ok import CannotFindException, WaitFailedException
+from ok import CannotFindException, WaitFailedException, TaskDisabledException, FinishedException
 from ok.core.events import communicate
 import cv2
 
@@ -19,6 +19,13 @@ from src.scene.WWScene import WWScene
 logger = Logger.get_logger(__name__)
 number_re = re.compile(r'(\d+)')
 stamina_re = re.compile(r'(\d+)/(\d+)')
+
+
+def invert_for_ocr(image):
+    """Invert the crop so light text on a bright background reads as dark text."""
+    if image is None:
+        return image
+    return 255 - image
 LOGIN_TEXTS = ["登录", re.compile('Log|点击连接|Click to Connect', re.IGNORECASE), '登入']
 # OCR auto_simplify can turn 連線 and 連接 into 联线 and 联接.
 CONNECT_TEXT = re.compile(r'點擊連線|點擊連接|点击连接|点击联[线接]|Click\s+to\s+Connect', re.IGNORECASE)
@@ -179,6 +186,23 @@ class BaseWWTask(BaseTask):
     def find_f_with_claim_text(self):
         return self.find_f_with_text(target_text=[re.compile('领取|領取|Claim', re.IGNORECASE)])
 
+    def ocr_match_with_invert(self, *args, match=None, name=None, **kwargs):
+        """Run OCR normally, then retry the same crop inverted when nothing matches."""
+        boxes = self.ocr(*args, match=match, name=name, **kwargs) or []
+        if boxes or not match or kwargs.get('frame_processor') is not None:
+            return boxes
+        try:
+            inverted = self.ocr(*args, match=match, name=name,
+                                frame_processor=invert_for_ocr, **kwargs) or []
+        except (TaskDisabledException, FinishedException):
+            raise
+        except Exception as error:
+            self.log_debug(f'inverted OCR failed for {name or match}: {error}')
+            return boxes
+        if inverted:
+            self.log_debug(f'inverted OCR matched {name or match}: {len(inverted)} box(es)')
+        return inverted
+
     def find_f_with_text(self, target_text=None):
         f = self.find_one(Labels.pick_up_f_hcenter_vcenter, box=self.f_search_box, threshold=0.8)
         if not f:
@@ -200,7 +224,8 @@ class BaseWWTask(BaseTask):
         if target_text:
             search_text_box = f.copy(x_offset=f.width * 5.2, width_offset=f.width * 6, height_offset=4.5 * f.height,
                                      y_offset=-0.8 * f.height, name='search_text_box')
-            text = self.ocr(box=search_text_box, match=target_text)
+            text = self.ocr_match_with_invert(box=search_text_box, match=target_text,
+                                              name='pickup_text') or []
             logger.debug(f'found f with text {text}, target_text {target_text}')
             if text:
                 if text[0].y > search_text_box.y + f.height * 1:

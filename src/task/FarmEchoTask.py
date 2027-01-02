@@ -4,10 +4,10 @@ import time
 
 import numpy as np
 
-from ok import Logger, TaskDisabledException, WaitFailedException, color_range_to_bound
+from ok import Logger, TaskDisabledException, FinishedException, WaitFailedException, color_range_to_bound
 from src.task.BaseCombatTask import BaseCombatTask, CharDeadException, CharRevivedException, white_color
 from src.task import boss_picker
-from src.task.BaseWWTask import FIELD_BOSS_COUNT, RECHALLENGE_TEXT, TEAM_SCREEN_FEATURES
+from src.task.BaseWWTask import FIELD_BOSS_COUNT, RECHALLENGE_TEXT, TEAM_SCREEN_FEATURES, invert_for_ocr
 from src.task.WWOneTimeTask import WWOneTimeTask
 from ok import find_boxes_by_name
 from src.task.task_icons import task_icon
@@ -988,13 +988,50 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
         self.wait_click_feature('gray_start_battle', relative_x=-1, raise_if_not_found=True,
                                 click_after_delay=0.5, threshold=0.8)
 
+    def _boss_name_matches(self, texts):
+        if not texts:
+            return 0
+        matches = 0
+        for value in (getattr(self, 'boss_dict', None) or {}).values():
+            pattern = value.get('name')
+            if not pattern:
+                continue
+            regex = pattern if hasattr(pattern, 'search') else re.compile(pattern, re.IGNORECASE)
+            if find_boxes_by_name(texts, regex):
+                matches += 1
+        return matches
+
+    def ocr_boss_name(self, box):
+        """Read the boss name, retrying the crop inverted when the normal pass drops it."""
+        try:
+            texts = self.ocr(box=box, target_height=540, name='boss_lv_text') or []
+        except (TaskDisabledException, FinishedException):
+            raise
+        except Exception as error:
+            logger.debug(f'boss name OCR failed: {error}')
+            texts = []
+        if self._boss_name_matches(texts):
+            return texts
+        try:
+            inverted = self.ocr(box=box, target_height=540, name='boss_lv_text',
+                                frame_processor=invert_for_ocr) or []
+        except (TaskDisabledException, FinishedException):
+            raise
+        except Exception as error:
+            logger.debug(f'boss name inverted OCR failed: {error}')
+            return texts
+        if self._boss_name_matches(inverted):
+            logger.info('boss name OCR: inverted pass recovered the boss name')
+            return inverted
+        return texts
+
     def check_boss_name(self):
         # self.combat_wait_time = self.config.get("Combat Wait Time", 0)
         # self.set_night = self.config.get('Change Time to Night')
         if self.game_lang != 'zh_CN':
             return
-        texts = self.ocr(box=self.box_of_screen(1269 / 3840, 10 / 2160, 2533 / 3840, 140 / 2160, hcenter=True),
-                         target_height=540, name='boss_lv_text')
+        texts = self.ocr_boss_name(self.box_of_screen(
+            1269 / 3840, 10 / 2160, 2533 / 3840, 140 / 2160, hcenter=True))
         for key, value in self.boss_dict.items():
             s = value.get('name')
             fps_text = find_boxes_by_name(texts, re.compile(s, re.IGNORECASE))
