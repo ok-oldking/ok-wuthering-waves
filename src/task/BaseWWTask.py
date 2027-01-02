@@ -12,6 +12,7 @@ from ok.core.events import communicate
 import cv2
 
 from src import cloud_compat
+from src.cloud_queue import format_wait, format_waiting_message, parse_cloud_queue_texts, queue_timeout_seconds
 from src.Labels import Labels
 from src.game_launcher import wait_for_update_restart
 from src.scene.WWScene import WWScene
@@ -45,6 +46,9 @@ CONTINUE_PROMPT_PATTERN = re.compile(
 CLOUD_DISCONNECT_TEXTS = re.compile(r'云服务错误|服务器断开|断开连接')
 CLOUD_EXIT_GAME_TEXTS = re.compile(r'^(退出游戏|确定)$')
 CLOUD_RELOGIN_TIMEOUT = 600
+# 按云鸣潮网页排队界面显示的预计等待时间放宽等待预算，最长 4 小时。
+CLOUD_QUEUE_MAX_WAIT = 4 * 3600
+CLOUD_QUEUE_LOG_INTERVAL = 60
 NOTIFICATION_RED = {'r': (150, 255), 'g': (0, 100), 'b': (0, 150)}
 f_white_color = {
     'r': (235, 255),  # Red range
@@ -819,25 +823,101 @@ class BaseWWTask(BaseTask):
                 return False
         return super().back(*args, after_sleep=after_sleep, **kwargs)
 
+    def _reset_cloud_queue_watch(self):
+        """开始一段新的云游戏等待前，清掉上一轮的排队识别状态。"""
+        self._cloud_queue_active = False
+        self._cloud_queue_last_seen = 0.0
+        self._cloud_queue_first_seen = 0.0
+        self._cloud_queue_deadline = 0.0
+        self._cloud_queue_last_log = 0.0
+        self._cloud_queue_last_signature = None
+
+    def _is_cloud_game_device(self):
+        try:
+            return bool(self.is_browser())
+        except Exception:
+            return False
+
+    def _note_cloud_queue(self, texts):
+        """识别云鸣潮网页排队界面并更新等待预算。
+
+        返回 ``CloudQueueState`` 表示当前在排队；没识别到返回 None。
+        只对云游戏浏览器生效，PC/安卓分支不做额外解析。
+        """
+        if not BaseWWTask._is_cloud_game_device(self):
+            return None
+        state = parse_cloud_queue_texts(texts)
+        if not state.active:
+            return None
+        now = time.time()
+        if not getattr(self, '_cloud_queue_active', False):
+            self._cloud_queue_first_seen = now
+        self._cloud_queue_active = True
+        self._cloud_queue_last_seen = now
+        if state.wait_seconds is not None:
+            budget = queue_timeout_seconds(
+                state.wait_seconds, default_timeout=0, max_wait=CLOUD_QUEUE_MAX_WAIT)
+            deadline = now + budget
+            # 页面上的预计等待时间可能停留不动；用首次识别时间兜底，避免无限刷新。
+            cap = getattr(self, '_cloud_queue_first_seen', now) + CLOUD_QUEUE_MAX_WAIT
+            deadline = min(deadline, cap)
+            self._cloud_queue_deadline = max(getattr(self, '_cloud_queue_deadline', 0.0), deadline)
+
+        status = format_waiting_message(state.wait_seconds, state.people_ahead)
+        try:
+            self.info_set('current task', status)
+        except Exception:
+            pass
+        signature = (state.wait_seconds, state.people_ahead)
+        now_mono = time.monotonic()
+        last_signature = getattr(self, '_cloud_queue_last_signature', None)
+        elapsed = now_mono - getattr(self, '_cloud_queue_last_log', 0.0)
+        wait_changed = signature != last_signature
+        # 第一次识别、排队时间从“识别中”变成具体分钟数时立即写日志；
+        # 后续数字变化最多 15 秒写一次，数字不变则每 60 秒刷新一次，避免刷屏。
+        should_log = (last_signature is None
+                      or (wait_changed
+                          and (last_signature[0] is None or elapsed >= 15))
+                      or elapsed >= CLOUD_QUEUE_LOG_INTERVAL)
+        if should_log:
+            self.log_info(status)
+            logger.info(status)
+            self._cloud_queue_last_log = now_mono
+            self._cloud_queue_last_signature = signature
+        return state
+
     def ensure_main(self, esc=True, time_out=30):
         if getattr(self, '_cloud_back_brake', None):
             self._cloud_back_brake.start_return()
         self.info_set('current task', f'wait main esc={esc}')
         self.login_screen_visible = False
         self._update_hwnd = None
+        reset_queue = getattr(self, '_reset_cloud_queue_watch', None)
+        if reset_queue:
+            reset_queue()
         if not self.logged_in:
             time_out = LOGIN_TIMEOUT
+        deadline = time.time() + max(0.0, float(time_out))
         # Finish each wait on an update frame so the framework never reports a
         # timeout during an update. Once progress disappears, login has its full budget.
         while True:
             self._update_seen = False
+            remaining = max(0.1, deadline - time.time())
             if not self.wait_until(lambda: self.is_main(esc=esc) or self._update_seen,
-                                   time_out=time_out, raise_if_not_found=False):
+                                   time_out=remaining, raise_if_not_found=False):
+                queue_deadline = getattr(self, '_cloud_queue_deadline', 0.0)
+                if queue_deadline > time.time():
+                    self.log_info('正在等待云游戏进入，预计还有 '
+                                  f'{format_wait(queue_deadline - time.time())}')
+                    deadline = max(deadline, queue_deadline)
+                    continue
                 if not self.logged_in:
                     _login_timeout(self, self.login_screen_visible)
                 raise Exception(self.tr('Please start in game world and in team!'))
             if not self._update_seen:
                 break
+            # 更新画面结束/切换后，恢复原来的完整等待预算。
+            deadline = max(deadline, time.time() + max(0.0, float(time_out)))
         self.sleep(0.5)
         self.info_set('current task', f'in main esc={esc}')
 
@@ -882,8 +962,22 @@ class BaseWWTask(BaseTask):
         self.click(exit_game[0], after_sleep=3)
         self.logged_in = False
         # wait_login 在云游戏首页点击"进入游戏", 进游戏后处理登录/月卡, 回到大世界后返回 True
-        self.wait_until(self.wait_login, time_out=CLOUD_RELOGIN_TIMEOUT, raise_if_not_found=True,
-                        settle_time=1)
+        reset_queue = getattr(self, '_reset_cloud_queue_watch', None)
+        if reset_queue:
+            reset_queue()
+        deadline = time.time() + CLOUD_RELOGIN_TIMEOUT
+        while True:
+            remaining = max(0.1, deadline - time.time())
+            if self.wait_until(self.wait_login, time_out=remaining, raise_if_not_found=False,
+                               settle_time=1):
+                break
+            queue_deadline = getattr(self, '_cloud_queue_deadline', 0.0)
+            if queue_deadline > time.time():
+                self.log_info('正在等待云游戏进入，预计还有 '
+                              f'{format_wait(queue_deadline - time.time())}')
+                deadline = max(deadline, queue_deadline)
+                continue
+            raise WaitFailedException(self.tr('Timed out on the game login screen.'))
         return True
 
     def wait_login(self):
@@ -891,6 +985,7 @@ class BaseWWTask(BaseTask):
         if not self.logged_in:
             if self.in_team_and_world():
                 self.logged_in = True
+                self._cloud_queue_active = False
                 return True
             self.handle_monthly_card()
             if login_close := self.find_one('login_close', horizontal_variance=0.15, vertical_variance=0.1):
@@ -898,6 +993,11 @@ class BaseWWTask(BaseTask):
                 self.log_info(self.tr('Close the notice!'))
                 return False
             texts = self.ocr(log=self.debug)
+            if queue := BaseWWTask._note_cloud_queue(self, texts):
+                # 排队页面背景里可能还留着「进入游戏」按钮，不能继续点，否则会
+                # 反复重排/重置队列；每 3 秒重读一次页面上的预计等待时间即可。
+                self.sleep(3)
+                return False
 
             if self.find_boxes(texts, match=UPDATE_RESTART):
                 self.login_screen_visible = True
