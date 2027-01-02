@@ -434,11 +434,12 @@ class CombatCheck(BaseWWTask):
             self.draw_boxes('enemy_health_bar_red', boxes, color='blue')
             return True
         else:
-            # 云游戏视频压缩会让少量血条像素偏离颜色范围, 放宽填充比例
+            # PC 窄于 16:9 时，Boss 血条仍贴近顶边，垂直居中会把搜索框移到血条下方。
+            center_y = browser or self.width * 9 >= self.height * 16
             boxes = find_color_rectangles(self.frame, boss_health_color, min_width, min_height * 1.3,
                                           box=self.box_of_screen(1269 / 3840, 58 / 2160, 2533 / 3840, 200 / 2160,
-                                                                 hcenter=True, vcenter=True),
-                                          threshold=0.85 if self.is_browser() else 0.95)
+                                                                 hcenter=True, vcenter=center_y),
+                                          threshold=0.85 if browser else 0.95)
             if len(boxes) == 1:
                 self.boss_health_box = boxes[0]
                 self.boss_health_box.width = 10
