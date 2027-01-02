@@ -176,6 +176,28 @@ class GuideRows:
         raise TargetNotFound('未找到指定无音区 ' + label(TACET, number))
 
 
+NEST_COUNT = re.compile(r'(?<![\d/／.+-])(\d+)\s*[/／]\s*(\d+)(?![\d/／.])')
+
+
+def _nest_counts(task, frame, rows):
+    counts = {}
+    boxes = task.ocr(.45, .23, .63, .9, match=NEST_COUNT, frame=frame)
+    for box in boxes or ():
+        matches = NEST_COUNT.findall(box.name)
+        if len(matches) != 1:
+            continue
+        current, total = map(int, matches[0])
+        if total == 0 or current > total:
+            continue
+        center = (box.y + box.height/2) * 1080 / frame.shape[0]
+        for number, y in rows.items():
+            if abs(center - (y + 33)) <= 26:
+                # Ambiguous progress on a single row is not evidence of completion.
+                counts[number] = (current, total, box) if number not in counts else None
+                break
+    return counts
+
+
 def find_selected_nest(task, group, target_type):
     wanted = task.config.get(TARGETS, {}).get(group, range(1, len(NAMES[group])+1))
     for _ in range(2):
@@ -195,36 +217,44 @@ def find_selected_nest(task, group, target_type):
     candidates = [i for i in sorted(rows) if i in wanted and f'{group}:{i}' not in task._unreachable_nests]
     if not candidates:
         return
-    counts = task.ocr(.45, .23, .63, .9, match=task.count_re, frame=frame)
-    if not counts:
-        task.log_warning(f'{LABELS[group]}未识别到击败进度，跳过本页')
-        task.screenshot('Nest_progress_not_found')
-        return
+    counts = _nest_counts(task, frame, rows)
+    again = task.next_frame()
+    checked = GuideRows(again, group).rows
+    latest = _nest_counts(task, again, checked) if checked else {}
+    stable = {i: latest[i] for i in candidates
+              if counts.get(i) and latest.get(i) and counts[i][:2] == latest[i][:2]
+              and again.shape == frame.shape and abs(checked[i] - rows[i]) <= 3}
+    missing = [label(group, i) for i in candidates if i not in stable]
+    if missing:
+        task.log_warning('未能核实聚落进度：' + '、'.join(missing))
+        task.screenshot('Nest_progress_unconfirmed')
     for number in candidates:
-        y = rows[number]
-        for box in counts:
-            if abs((box.y + box.height/2) * 1080 / frame.shape[0] - (y + 33)) > 26:
-                continue
-            match = task.count_re.search(box.name)
-            if not match or match[1] != '0' or match[2] not in ('24', '36', '41', '48'):
-                continue
-            key = f'{group}:{number}'
-            visits = task._nest_visits.get(key, 0)
-            if visits >= task.max_zero_progress_visits:
-                task._skip_stalled_nest(target_type(box, key))
-                continue
-            again = task.next_frame()
-            checked = GuideRows(again, group).rows.get(number)
-            if checked is None or again.shape != frame.shape or abs(checked-y) > 3:
-                task.screenshot('Nest_row_changed')
-                task.log_warning('聚落列表位置变化，取消本页点击')
-                return
-            task._nest_visits[key] = visits + 1
-            task.log_info('前往 ' + label(group, number))
-            box.x = task.width_of_screen(.9)
-            box.y = task.height_of_screen(checked / 1080)
-            box.width = box.height = 1
-            return target_type(box, key)
+        if number not in stable:
+            continue
+        current, total, box = stable[number]
+        key = f'{group}:{number}'
+        name = label(group, number)
+        best = task._nest_progress.get(key)
+        if best and (best[1] != total or current < best[0]):
+            task.log_warning(f'{name} 进度异常，原为 {best[0]}/{best[1]}，现为 {current}/{total}')
+            task.screenshot('Nest_progress_changed')
+            continue
+        if best is None or current > best[0]:
+            task._nest_progress[key] = current, total
+            task._nest_visits.pop(key, None)
+        if current == total:
+            continue
+        visits = task._nest_visits.get(key, 0)
+        if visits >= task.max_zero_progress_visits:
+            task.log_warning(f'{name} 连续 {visits} 次没有进展，仍为 {current}/{total}')
+            task._skip_stalled_nest(target_type(box, key))
+            continue
+        task._nest_visits[key] = visits + 1
+        task.log_info(f'前往 {name}，进度 {current}/{total}，剩余 {total-current}')
+        box.x = task.width_of_screen(.9)
+        box.y = task.height_of_screen(checked[number] / 1080)
+        box.width = box.height = 1
+        return target_type(box, key)
 
 
 TACET_ENTRY = re.compile(r'无音区|进入挑战|开启挑战')

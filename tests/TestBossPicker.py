@@ -1,4 +1,5 @@
 import unittest
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from tempfile import TemporaryDirectory
 from pathlib import Path
@@ -109,3 +110,36 @@ class TestBossPicker(unittest.TestCase):
         frame[444:556, 750:1198] = catalog[18][1]
         self.assertTrue(picker.matches(frame, 500, catalog[18][1]))
         self.assertFalse(picker.matches(frame, 500, catalog[19][1]))
+
+    def test_portrait_tab_uses_top_anchor_on_tall_windows(self):
+        task = SimpleNamespace(width=1920, height=1200, click=Mock(), sleep=Mock(), open_boss_book=Mock())
+        for feature, y in (('zhange', 658), ('qiangdi', 529)):
+            FarmEchoTask._open_portrait_tab(task, feature)
+            task.click.assert_called_with(460, y, name=feature, after_sleep=2)
+        task.height = 1080
+        FarmEchoTask._open_portrait_tab(task, 'zhange')
+        task.open_boss_book.assert_called_once_with('zhange')
+
+    def test_extra_visible_rows_and_horizontal_offset(self):
+        sample = picker.catalog(picker.WEEKLY)[4][1]
+        for height, width, y, x in ((1200, 1920, 991, 750), (1080, 2560, 510, 1070)):
+            frame = np.zeros((height, width, 3), dtype=np.uint8)
+            frame[y-56:y+56, x:x+448] = sample
+            button = SimpleNamespace(x=x+1050, y=y-30, width=45, height=60)
+            task = Mock(frame=frame)
+            task.find_feature.return_value = [button]
+            task.next_frame.return_value = frame
+            self.assertIs(picker.BossRows.select(task, picker.WEEKLY, 'target', sample), button)
+            task.next_frame.assert_called_once()
+
+    def test_stalled_scroll_falls_back_to_wheel_then_stops(self):
+        frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+        frame[272:484, 1867:1871] = 210
+        task = Mock(frame=frame)
+        task.find_feature.return_value = [SimpleNamespace(x=1801, y=400, width=45, height=60)]
+        sample = picker.catalog(picker.WEEKLY)[4][1]
+        with self.assertRaisesRegex(RuntimeError, '列表未移动'):
+            picker.BossRows.select(task, picker.WEEKLY, 'target', sample)
+        task.click.assert_called()
+        task.scroll.assert_called()
+        self.assertLess(task.find_feature.call_count, 10)

@@ -581,12 +581,30 @@ class BaseWWTask(BaseTask):
         return False
 
     def handle_claim_button(self):
-        while self.wait_until(self.has_claim, raise_if_not_found=False, time_out=1.5):
-            self.sleep(0.5)
+        if not self.wait_until(self.has_claim, raise_if_not_found=False, time_out=1.5):
+            return False
+        self.sleep(0.5)
+        closed = False
+        for attempt in range(2):
+            if attempt:
+                self.sleep(0.3)
+                self.next_frame()
+                if not self.has_claim():
+                    closed = True
+                    break
             self.send_key('esc')
             self.sleep(0.5)
-            logger.info(f"handle_claim_button found a claim reward")
-            return True
+            self.next_frame()
+            if not self.has_claim():
+                closed = True
+                break
+            logger.info(f'handle_claim_button: claim dialog still visible after ESC ({attempt + 1}/2)')
+        if closed:
+            logger.info('handle_claim_button closed a claim reward dialog')
+        else:
+            logger.warning('handle_claim_button: claim dialog still visible after two ESC presses')
+        # True means a claim dialog was encountered; pick_echo uses False to classify the pickup.
+        return True
 
     def has_claim_stamina(self):
         return not self.in_team()[0] and self.find_one('claim_stamina_sign')
