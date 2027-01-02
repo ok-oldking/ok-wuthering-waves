@@ -84,8 +84,12 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
             ADDITIONAL_TASKS: 'Nightmare Nest runs after stamina farming. If Tacet Suppression yielded rewards, '
                               'daily rewards are claimed before Nightmare Nest.',
             WEEKLY_OVERRIDE_ENABLED: 'On selected weekdays, skip stamina farming and regular daily activity tasks; '
-                                      'instead clear the selected Weekly Challenge boss and claim rewards.',
-            WEEKLY_OVERRIDE_DAYS: 'Weekdays that use the Weekly Boss override; multiple days can be selected.',
+                                      'instead clear the selected Weekly Challenge boss and claim rewards. '
+                                      'Weekdays follow this computer\'s local time and switch at 04:00; '
+                                      'if the computer time zone differs from the game server, the override can '
+                                      'run on the wrong day.',
+            WEEKLY_OVERRIDE_DAYS: 'Weekdays that use the Weekly Boss override; multiple days can be selected. '
+                                  'Uses computer local time; the day switches at 04:00.',
             WEEKLY_OVERRIDE_BOSS: 'Weekly Challenge boss to clear on override days.',
             WEEKLY_OVERRIDE_RUNS: 'Number of Weekly Challenge runs and reward claims (default 3).',
             WEEKLY_OVERRIDE_LEVEL: 'Weekly Challenge boss level.',

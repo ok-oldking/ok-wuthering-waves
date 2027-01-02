@@ -2352,11 +2352,11 @@ msgstr "Cantidad de desafíos del jefe semanal"
 msgid "Weekly Boss Override Boss Level"
 msgstr "Nivel del jefe semanal"
 
-msgid "On selected weekdays, skip stamina farming and regular daily activity tasks; instead clear the selected Weekly Challenge boss and claim rewards."
-msgstr "En los días seleccionados, omite el gasto de resistencia y las tareas diarias normales; en su lugar, derrota al jefe de Desafío semanal elegido y reclama las recompensas."
+msgid "On selected weekdays, skip stamina farming and regular daily activity tasks; instead clear the selected Weekly Challenge boss and claim rewards. Weekdays follow this computer's local time and switch at 04:00; if the computer time zone differs from the game server, the override can run on the wrong day."
+msgstr "En los días seleccionados, omite el gasto de resistencia y las tareas diarias normales; en su lugar, derrota al jefe de Desafío semanal elegido y reclama las recompensas. Los días siguen la hora local de este equipo y cambian a las 04:00; si la zona horaria del equipo no coincide con el servidor del juego, puede ejecutarse en el día equivocado."
 
-msgid "Weekdays that use the Weekly Boss override; multiple days can be selected."
-msgstr "Días de la semana en los que se aplica la sustitución por jefe semanal; se pueden seleccionar varios."
+msgid "Weekdays that use the Weekly Boss override; multiple days can be selected. Uses computer local time; the day switches at 04:00."
+msgstr "Días de la semana en los que se aplica la sustitución por jefe semanal; se pueden seleccionar varios. Usa la hora local del equipo; el día cambia a las 04:00."
 
 msgid "Weekly Challenge boss to clear on override days."
 msgstr "Jefe de Desafío semanal que se desafiará en los días de sustitución."

@@ -2360,11 +2360,11 @@ msgstr "ウィークリーボスの挑戦回数"
 msgid "Weekly Boss Override Boss Level"
 msgstr "ウィークリーボスのレベル"
 
-msgid "On selected weekdays, skip stamina farming and regular daily activity tasks; instead clear the selected Weekly Challenge boss and claim rewards."
-msgstr "選択した曜日はスタミナ消費と通常のデイリー任務をスキップし、指定したウィークリーボス（戦歌重奏）を挑戦して報酬を受け取ります。"
+msgid "On selected weekdays, skip stamina farming and regular daily activity tasks; instead clear the selected Weekly Challenge boss and claim rewards. Weekdays follow this computer's local time and switch at 04:00; if the computer time zone differs from the game server, the override can run on the wrong day."
+msgstr "選択した曜日はスタミナ消費と通常のデイリー任務をスキップし、指定したウィークリーボス（戦歌重奏）を挑戦して報酬を受け取ります。曜日はこの PC のローカル時刻を基準にし、午前 4:00 に切り替わります。PC のタイムゾーンがゲームサーバーと異なる場合、誤った曜日に実行されることがあります。"
 
-msgid "Weekdays that use the Weekly Boss override; multiple days can be selected."
-msgstr "ウィークリーボスに切り替える曜日です。複数選択できます。"
+msgid "Weekdays that use the Weekly Boss override; multiple days can be selected. Uses computer local time; the day switches at 04:00."
+msgstr "ウィークリーボスに切り替える曜日です。複数選択できます。PC のローカル時刻を基準にし、午前 4:00 に曜日が切り替わります。"
 
 msgid "Weekly Challenge boss to clear on override days."
 msgstr "切り替え日に挑戦するウィークリーボスです。"

@@ -2488,11 +2488,11 @@ msgstr "日替挑戰次數"
 msgid "Weekly Boss Override Boss Level"
 msgstr "日替 Boss 等級"
 
-msgid "On selected weekdays, skip stamina farming and regular daily activity tasks; instead clear the selected Weekly Challenge boss and claim rewards."
-msgstr "在選中的星期幾跳過體力刷取和常規日常活躍度任務，改為挑戰指定的戰歌重奏 Boss 並領取獎勵。"
+msgid "On selected weekdays, skip stamina farming and regular daily activity tasks; instead clear the selected Weekly Challenge boss and claim rewards. Weekdays follow this computer's local time and switch at 04:00; if the computer time zone differs from the game server, the override can run on the wrong day."
+msgstr "在選中的星期幾跳過體力刷取和常規日常活躍度任務，改為挑戰指定的戰歌重奏 Boss 並領取獎勵。星期按電腦本地時間計算，凌晨 04:00 切換日期；電腦時區與遊戲伺服器不一致時，可能在錯誤的日期觸發日替。"
 
-msgid "Weekdays that use the Weekly Boss override; multiple days can be selected."
-msgstr "使用戰歌重奏日替的星期，可多選。"
+msgid "Weekdays that use the Weekly Boss override; multiple days can be selected. Uses computer local time; the day switches at 04:00."
+msgstr "使用戰歌重奏日替的星期，可多選。按電腦本地時間計算，凌晨 04:00 切換日期。"
 
 msgid "Weekly Challenge boss to clear on override days."
 msgstr "日替當天挑戰的戰歌重奏 Boss。"

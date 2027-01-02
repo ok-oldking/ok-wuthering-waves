@@ -421,6 +421,12 @@ class TestDailyTaskWeeklyOverride(unittest.TestCase):
             self.assertIn(key, task.default_config)
             self.assertIn(key, task.config_description)
             self.assertIn(key, task.config_type)
+        enabled_help = task.config_description[WeeklyBossDay.WEEKLY_OVERRIDE_ENABLED]
+        days_help = task.config_description[WeeklyBossDay.WEEKLY_OVERRIDE_DAYS]
+        for help_text in (enabled_help, days_help):
+            self.assertIn('local time', help_text)
+            self.assertIn('04:00', help_text)
+        self.assertIn('time zone', enabled_help)
         self.assertEqual(task.config_type[WeeklyBossDay.WEEKLY_OVERRIDE_DAYS]['type'], 'multi_selection')
         self.assertEqual(task.config_type[WeeklyBossDay.WEEKLY_OVERRIDE_BOSS]['type'], 'drop_down')
         self.assertEqual(

@@ -2364,11 +2364,11 @@ msgstr "주간 보스 도전 횟수"
 msgid "Weekly Boss Override Boss Level"
 msgstr "주간 보스 레벨"
 
-msgid "On selected weekdays, skip stamina farming and regular daily activity tasks; instead clear the selected Weekly Challenge boss and claim rewards."
-msgstr "선택한 요일에는 스태미나 파밍과 일반 일일 활동 작업을 건너뛰고, 지정한 주간 보스(전쟁의 노래)에 도전해 보상을 받습니다."
+msgid "On selected weekdays, skip stamina farming and regular daily activity tasks; instead clear the selected Weekly Challenge boss and claim rewards. Weekdays follow this computer's local time and switch at 04:00; if the computer time zone differs from the game server, the override can run on the wrong day."
+msgstr "선택한 요일에는 스태미나 파밍과 일반 일일 활동 작업을 건너뛰고, 지정한 주간 보스(전쟁의 노래)에 도전해 보상을 받습니다. 요일은 이 컴퓨터의 로컬 시간을 기준으로 하며 매일 04:00에 넘어갑니다. 컴퓨터 시간대가 게임 서버와 다르면 잘못된 날짜에 실행될 수 있습니다."
 
-msgid "Weekdays that use the Weekly Boss override; multiple days can be selected."
-msgstr "주간 보스 대체를 사용할 요일입니다. 여러 요일을 선택할 수 있습니다."
+msgid "Weekdays that use the Weekly Boss override; multiple days can be selected. Uses computer local time; the day switches at 04:00."
+msgstr "주간 보스 대체를 사용할 요일입니다. 여러 요일을 선택할 수 있습니다. 컴퓨터 로컬 시간을 기준으로 하며 04:00에 요일이 바뀝니다."
 
 msgid "Weekly Challenge boss to clear on override days."
 msgstr "대체 요일에 도전할 주간 보스입니다."
