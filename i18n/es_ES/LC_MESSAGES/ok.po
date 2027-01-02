@@ -2336,3 +2336,216 @@ msgid ""
 msgstr ""
 "Rodea el obstáculo y acércate al objetivo. El control automático se "
 "reanudará."
+
+msgid "🎲 Square Up: Game of Fate"
+msgstr "🎲 Square Up: Game of Fate (duelo de dados)"
+
+msgid "Walk up to an opponent and open the challenge page. The task equips a loadout, starts the match and plays it to the end. For game clients in Simplified Chinese or English."
+msgstr "Acércate a un rival y abre la página del desafío. La tarea equipa una configuración, inicia la partida y la juega hasta el final. Para clientes en chino simplificado o inglés."
+
+msgid "Difficulty"
+msgstr "Dificultad"
+
+msgid "Manual Start"
+msgstr "Inicio manual"
+
+msgid "Easy"
+msgstr "Fácil"
+
+msgid "Hard"
+msgstr "Difícil"
+
+msgid "Selected and started once the challenge page is open. Ranked opponents have no difficulty and are started directly. A Duel wagers Old Bottle Caps as long as the opponent has any left; a lost Duel is not replayed."
+msgstr "Se elige e inicia al abrir la página del desafío. Los rivales clasificatorios no tienen dificultad y se inician directamente. Un duelo apuesta chapas viejas mientras al rival le queden; si se pierde, no se repite."
+
+msgid "Auto Loadout"
+msgstr "Configuración automática"
+
+msgid "Equip unlocked dice that suit the opponent's rules. Uses a new preset and leaves yours unchanged. Do not switch presets in the game while this is on."
+msgstr "Equipa los dados desbloqueados que convienen a las reglas del rival. Usa una configuración nueva y no cambia las tuyas. No cambies de configuración en el juego mientras esté activado."
+
+msgid "Emblem"
+msgstr "Emblema"
+
+msgid "Emblem used by Auto Loadout; Emblem of Fate is used if it is locked. If you equip your own loadout, choose the emblem you are wearing."
+msgstr "Emblema que usa la configuración automática; si está bloqueado se usa el del Destino. Si te equipas tú, elige el que llevas puesto."
+
+msgid "Emblem Level"
+msgstr "Nivel del emblema"
+
+msgid "Filled in by Auto Loadout. If you equip your own loadout, enter the emblem level (1-3)."
+msgstr "La configuración automática lo rellena. Si te equipas tú, indica el nivel del emblema (1-3)."
+
+msgid "Emblem of Bedrock"
+msgstr "Emblema del Lecho Rocoso"
+
+msgid "Emblem of Elixir"
+msgstr "Emblema del Elixir"
+
+msgid "Emblem of Resound"
+msgstr "Emblema de la Resonancia"
+
+msgid "Emblem of Ensemble"
+msgstr "Emblema del Conjunto"
+
+msgid "Emblem of Flare"
+msgstr "Emblema de la Llama"
+
+msgid "Emblem of Everlight"
+msgstr "Emblema de la Luz Eterna"
+
+msgid "Emblem of Fate"
+msgstr "Emblema del Destino"
+
+msgid "Manfred Emblem Chain"
+msgstr "Serie de emblemas contra Manfred"
+
+msgid "Beat Manfred once with each of six emblems. Turn this on, walk up to him and open the challenge page; the rest is automatic. Turns itself off when finished."
+msgstr "Vence a Manfred una vez con cada uno de seis emblemas. Actívalo, acércate a él y abre la página del desafío; el resto es automático. Se desactiva al terminar."
+
+msgid "Close Results Screen"
+msgstr "Cerrar la pantalla de resultados"
+
+msgid "Switch to 2x Speed"
+msgstr "Cambiar a velocidad 2x"
+
+msgid "Switch to 2x speed when a match runs at 1x"
+msgstr "Cambia a velocidad 2x cuando la partida va a 1x"
+
+msgid "Special effect: {effect}"
+msgstr "Efecto especial: {effect}"
+
+msgid "{problem}. Please play this hand yourself."
+msgstr "{problem}. Juega esta mano tú mismo."
+
+msgid "No way to score {dice}; an emblem or the opponent may have changed the rules"
+msgstr "No se puede puntuar con {dice}; un emblema o el rival puede haber cambiado las reglas"
+
+msgid "Could not select {dice}"
+msgstr "No se pudo seleccionar {dice}"
+
+msgid "reroll {count}"
+msgstr "volver a lanzar {count}"
+
+msgid "bank"
+msgstr "cobrar"
+
+msgid "Opponent {health} | {dice} keep {kept} | {before}→{total} | {action}"
+msgstr "Rival {health} | {dice} conserva {kept} | {before}→{total} | {action}"
+
+msgid "The button did not respond"
+msgstr "El botón no respondió"
+
+msgid "could not read the opponent's name"
+msgstr "no se pudo leer el nombre del rival"
+
+msgid "found {name} instead of Manfred"
+msgstr "se encontró a {name} en lugar de Manfred"
+
+msgid "this match was not started by the task and does not count"
+msgstr "la tarea no inició esta partida, así que no cuenta"
+
+msgid "lost {count} times in a row with {emblem}"
+msgstr "{count} derrotas seguidas con {emblem}"
+
+msgid "Manfred Emblem Chain: {emblem} done, next is {following}"
+msgstr "Serie contra Manfred: {emblem} listo, sigue {following}"
+
+msgid "Manfred Emblem Chain: all six emblems done"
+msgstr "Serie contra Manfred: los seis emblemas listos"
+
+msgid "Manfred Emblem Chain stopped: {reason}. Open his challenge page to continue."
+msgstr "Serie contra Manfred detenida: {reason}. Abre su página de desafío para continuar."
+
+msgid "could not find him again"
+msgstr "no se le pudo volver a encontrar"
+
+msgid "Could not capture the game"
+msgstr "No se pudo capturar el juego"
+
+msgid "Could not find {text}"
+msgstr "No se encontró «{text}»"
+
+msgid "{text} did not appear"
+msgstr "No apareció «{text}»"
+
+msgid "Could not select {difficulty}; this opponent may not have it or it is still locked"
+msgstr "No se pudo elegir «{difficulty}»; puede que este rival no la tenga o que siga bloqueada"
+
+msgid "The match did not start"
+msgstr "La partida no empezó"
+
+msgid "Could not switch the loadout tab"
+msgstr "No se pudo cambiar de pestaña en la configuración"
+
+msgid "Could not read which preset is in use"
+msgstr "No se pudo leer qué configuración está en uso"
+
+msgid "The new preset was not activated"
+msgstr "La configuración nueva no se activó"
+
+msgid "{emblem} is locked, so the chain cannot continue"
+msgstr "{emblem} está bloqueado, así que la serie no puede continuar"
+
+msgid "Wrong dice equipped: wanted {wanted}, got {equipped}"
+msgstr "Dados mal equipados: se querían {wanted} y hay {equipped}"
+
+msgid "Equipped {emblem} level {level}, dice {dice}, curios {curios}"
+msgstr "Equipado: {emblem} nivel {level}, dados {dice}, curiosidades {curios}"
+
+msgid "Could not return to the challenge page"
+msgstr "No se pudo volver a la página del desafío"
+
+msgid "{problem}. Please finish the setup and start the match yourself."
+msgstr "{problem}. Termina la preparación e inicia la partida tú mismo."
+
+msgid "Hard then Duel"
+msgstr "Difícil y luego duelo"
+
+msgid "Beat the opponent on Hard, then come back and beat them in a Duel, skipping what is already won. Opponents without Hard go straight to a Duel. Every Duel wagers Old Bottle Caps, which are gone if you lose. Hard is retried after a loss, up to 6 in a row; a Duel is not, and after a lost or interrupted one you have to open the page twice to wager again. Difficulty is ignored while this is on."
+msgstr "Vence al rival en Difícil y luego vuelve para vencerlo en un duelo, saltándose lo ya ganado. Contra los rivales sin Difícil se juega directamente el duelo. Cada duelo apuesta chapas viejas, que se pierden con la derrota. Difícil se reintenta al perder, hasta 6 derrotas seguidas; el duelo, no, y tras uno perdido o interrumpido hay que abrir la página dos veces para volver a apostar. Mientras esté activado se ignora la dificultad."
+
+msgid "Duel Wager"
+msgstr "Apuesta del duelo"
+
+msgid "How many Old Bottle Caps to wager in each Duel. A lost Duel costs them."
+msgstr "Cuántas chapas viejas apostar en cada duelo. Si pierdes el duelo, las pierdes."
+
+msgid "Minimum"
+msgstr "Mínimo"
+
+msgid "Maximum"
+msgstr "Máximo"
+
+msgid "Could not read the opponent's special effect"
+msgstr "No se pudo leer el efecto especial del rival"
+
+msgid "Could not set the duel wager"
+msgstr "No se pudo fijar la apuesta del duelo"
+
+msgid "{name} is already beaten on Hard and in a Duel"
+msgstr "{name} ya está vencido en Difícil y en duelo"
+
+msgid "{name} is beaten on Hard and in a Duel"
+msgstr "{name} vencido en Difícil y en duelo"
+
+msgid "lost {count} times in a row"
+msgstr "{count} derrotas seguidas"
+
+msgid "lost the Duel, which is not replayed because it costs Old Bottle Caps"
+msgstr "se perdió el duelo, que no se repite porque cuesta chapas viejas"
+
+msgid "found {name} instead of {wanted}"
+msgstr "se encontró a {name} en lugar de {wanted}"
+
+msgid "Hard then Duel stopped: {reason}. Open the challenge page to continue."
+msgstr "Difícil y luego duelo se detuvo: {reason}. Abre la página del desafío para continuar."
+
+msgid "Could not read the difficulty tabs"
+msgstr "No se pudieron leer los botones de dificultad"
+
+msgid "Duel"
+msgstr "Duelo"
+
+msgid "The last Duel against {name} was lost or interrupted. Open the challenge page again to wager once more."
+msgstr "El último duelo contra {name} se perdió o se interrumpió. Abre otra vez la página del desafío para volver a apostar."

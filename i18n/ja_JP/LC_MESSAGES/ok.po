@@ -2344,3 +2344,216 @@ msgid ""
 "Move past the obstacle toward the objective. Control will resume "
 "automatically."
 msgstr "障害物を避けて目標に近づいてください。自動操作を再開します。"
+
+msgid "🎲 Square Up: Game of Fate"
+msgstr "🎲 Square Up: Game of Fate(ダイス対決)"
+
+msgid "Walk up to an opponent and open the challenge page. The task equips a loadout, starts the match and plays it to the end. For game clients in Simplified Chinese or English."
+msgstr "対戦相手の前で挑戦詳細を開くと、装備の編成、対戦開始、決着までを自動で行います。ゲームの言語は簡体字中国語と英語に対応しています。"
+
+msgid "Difficulty"
+msgstr "難易度"
+
+msgid "Manual Start"
+msgstr "手動で開始"
+
+msgid "Easy"
+msgstr "イージー"
+
+msgid "Hard"
+msgstr "ハード"
+
+msgid "Selected and started once the challenge page is open. Ranked opponents have no difficulty and are started directly. A Duel wagers Old Bottle Caps as long as the opponent has any left; a lost Duel is not replayed."
+msgstr "挑戦詳細を開くと自動で選択して開始します。ランク戦の相手には難易度がなく、そのまま開始します。対決を選ぶと、相手に古い瓶のキャップが残っている限り賭けます。負けても再挑戦しません。"
+
+msgid "Auto Loadout"
+msgstr "自動編成"
+
+msgid "Equip unlocked dice that suit the opponent's rules. Uses a new preset and leaves yours unchanged. Do not switch presets in the game while this is on."
+msgstr "相手のルールに合わせ、解放済みのダイスで編成します。新しいプリセットを使い、自分のプリセットは変更しません。オンの間はゲーム内でプリセットを切り替えないでください。"
+
+msgid "Emblem"
+msgstr "エンブレム"
+
+msgid "Emblem used by Auto Loadout; Emblem of Fate is used if it is locked. If you equip your own loadout, choose the emblem you are wearing."
+msgstr "自動編成で使うエンブレム。未解放なら「運命」を使います。自分で編成する場合は、装備中のエンブレムを選んでください。"
+
+msgid "Emblem Level"
+msgstr "エンブレムのレベル"
+
+msgid "Filled in by Auto Loadout. If you equip your own loadout, enter the emblem level (1-3)."
+msgstr "自動編成では自動で入力されます。自分で編成する場合は、エンブレムのレベル(1~3)を入力してください。"
+
+msgid "Emblem of Bedrock"
+msgstr "岩盤のエンブレム"
+
+msgid "Emblem of Elixir"
+msgstr "霊薬のエンブレム"
+
+msgid "Emblem of Resound"
+msgstr "共鳴のエンブレム"
+
+msgid "Emblem of Ensemble"
+msgstr "合奏のエンブレム"
+
+msgid "Emblem of Flare"
+msgstr "火炎のエンブレム"
+
+msgid "Emblem of Everlight"
+msgstr "不夜のエンブレム"
+
+msgid "Emblem of Fate"
+msgstr "運命のエンブレム"
+
+msgid "Manfred Emblem Chain"
+msgstr "マンフレッド エンブレム連戦"
+
+msgid "Beat Manfred once with each of six emblems. Turn this on, walk up to him and open the challenge page; the rest is automatic. Turns itself off when finished."
+msgstr "6種類のエンブレムで1回ずつマンフレッドを倒します。オンにして彼の前で挑戦詳細を開くと、あとは自動です。終わると自動でオフになります。"
+
+msgid "Close Results Screen"
+msgstr "結果画面を閉じる"
+
+msgid "Switch to 2x Speed"
+msgstr "2倍速に切り替え"
+
+msgid "Switch to 2x speed when a match runs at 1x"
+msgstr "対戦が1倍速のとき2倍速に切り替えます"
+
+msgid "Special effect: {effect}"
+msgstr "特殊効果:{effect}"
+
+msgid "{problem}. Please play this hand yourself."
+msgstr "{problem}。この手は手動で操作してください。"
+
+msgid "No way to score {dice}; an emblem or the opponent may have changed the rules"
+msgstr "現在のルールでは {dice} で得点できません。エンブレムか相手がルールを変えた可能性があります"
+
+msgid "Could not select {dice}"
+msgstr "{dice} を選択できませんでした"
+
+msgid "reroll {count}"
+msgstr "{count}個を振り直し"
+
+msgid "bank"
+msgstr "確定"
+
+msgid "Opponent {health} | {dice} keep {kept} | {before}→{total} | {action}"
+msgstr "相手 {health} | {dice} から {kept} を残す | {before}→{total} | {action}"
+
+msgid "The button did not respond"
+msgstr "ボタンが反応しませんでした"
+
+msgid "could not read the opponent's name"
+msgstr "相手の名前を読み取れませんでした"
+
+msgid "found {name} instead of Manfred"
+msgstr "マンフレッドではなく {name} でした"
+
+msgid "this match was not started by the task and does not count"
+msgstr "この対戦はタスクが開始したものではないため数えません"
+
+msgid "lost {count} times in a row with {emblem}"
+msgstr "{emblem}で{count}回連続で負けました"
+
+msgid "Manfred Emblem Chain: {emblem} done, next is {following}"
+msgstr "マンフレッド連戦:{emblem}完了、次は{following}"
+
+msgid "Manfred Emblem Chain: all six emblems done"
+msgstr "マンフレッド連戦:6種類すべて完了"
+
+msgid "Manfred Emblem Chain stopped: {reason}. Open his challenge page to continue."
+msgstr "マンフレッド連戦を停止しました:{reason}。彼の挑戦詳細を開くと再開できます。"
+
+msgid "could not find him again"
+msgstr "彼を見つけ直せませんでした"
+
+msgid "Could not capture the game"
+msgstr "ゲーム画面を取得できませんでした"
+
+msgid "Could not find {text}"
+msgstr "「{text}」が見つかりませんでした"
+
+msgid "{text} did not appear"
+msgstr "「{text}」が表示されませんでした"
+
+msgid "Could not select {difficulty}; this opponent may not have it or it is still locked"
+msgstr "「{difficulty}」を選択できません。この相手にはないか、未解放です"
+
+msgid "The match did not start"
+msgstr "対戦が開始されませんでした"
+
+msgid "Could not switch the loadout tab"
+msgstr "編成画面のタブを切り替えられませんでした"
+
+msgid "Could not read which preset is in use"
+msgstr "使用中のプリセットを読み取れませんでした"
+
+msgid "The new preset was not activated"
+msgstr "新しいプリセットが有効になりませんでした"
+
+msgid "{emblem} is locked, so the chain cannot continue"
+msgstr "{emblem}が未解放のため、連戦を続けられません"
+
+msgid "Wrong dice equipped: wanted {wanted}, got {equipped}"
+msgstr "ダイスの装備が違います:予定 {wanted}、実際 {equipped}"
+
+msgid "Equipped {emblem} level {level}, dice {dice}, curios {curios}"
+msgstr "編成完了:{emblem} レベル{level}、ダイス {dice}、コレクション {curios}"
+
+msgid "Could not return to the challenge page"
+msgstr "挑戦詳細に戻れませんでした"
+
+msgid "{problem}. Please finish the setup and start the match yourself."
+msgstr "{problem}。準備と対戦開始は手動で行ってください。"
+
+msgid "Hard then Duel"
+msgstr "ハードと対決の連戦"
+
+msgid "Beat the opponent on Hard, then come back and beat them in a Duel, skipping what is already won. Opponents without Hard go straight to a Duel. Every Duel wagers Old Bottle Caps, which are gone if you lose. Hard is retried after a loss, up to 6 in a row; a Duel is not, and after a lost or interrupted one you have to open the page twice to wager again. Difficulty is ignored while this is on."
+msgstr "ハードに勝ったあと、自動で戻って対決に挑みます。勝利済みのものは飛ばします。ハードのない相手とはそのまま対決します。対決では毎回、古い瓶のキャップを賭け、負けると失います。ハードは負けても再挑戦しますが、6回連続で負けると停止します。対決は再挑戦せず、敗北や中断のあとは画面を2回開くまで再び賭けません。オンの間は難易度の設定を無視します。"
+
+msgid "Duel Wager"
+msgstr "対決の賭け数"
+
+msgid "How many Old Bottle Caps to wager in each Duel. A lost Duel costs them."
+msgstr "対決ごとに賭ける古い瓶のキャップの数です。負けると失います。"
+
+msgid "Minimum"
+msgstr "最小"
+
+msgid "Maximum"
+msgstr "最大"
+
+msgid "Could not read the opponent's special effect"
+msgstr "相手の特殊効果を読み取れませんでした"
+
+msgid "Could not set the duel wager"
+msgstr "対決の賭け数を設定できませんでした"
+
+msgid "{name} is already beaten on Hard and in a Duel"
+msgstr "{name}にはハードと対決の両方で勝利済みです"
+
+msgid "{name} is beaten on Hard and in a Duel"
+msgstr "{name}にハードと対決の両方で勝利しました"
+
+msgid "lost {count} times in a row"
+msgstr "{count}回連続で敗北しました"
+
+msgid "lost the Duel, which is not replayed because it costs Old Bottle Caps"
+msgstr "対決に敗北しました。古い瓶のキャップを賭けるため、自動では再挑戦しません"
+
+msgid "found {name} instead of {wanted}"
+msgstr "{wanted}ではなく{name}が見つかりました"
+
+msgid "Hard then Duel stopped: {reason}. Open the challenge page to continue."
+msgstr "ハードと対決の連戦を停止しました:{reason}。挑戦詳細を開くと再開します。"
+
+msgid "Could not read the difficulty tabs"
+msgstr "難易度のボタンを読み取れませんでした"
+
+msgid "Duel"
+msgstr "対決"
+
+msgid "The last Duel against {name} was lost or interrupted. Open the challenge page again to wager once more."
+msgstr "前回の{name}との対決は敗北または中断しました。もう一度挑戦詳細を開くと、再び賭けます。"

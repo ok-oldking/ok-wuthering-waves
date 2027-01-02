@@ -2348,3 +2348,216 @@ msgid ""
 "Move past the obstacle toward the objective. Control will resume "
 "automatically."
 msgstr "장애물을 피해 목표에 가까이 가면 자동 조작을 재개합니다."
+
+msgid "🎲 Square Up: Game of Fate"
+msgstr "🎲 Square Up: Game of Fate(주사위 대결)"
+
+msgid "Walk up to an opponent and open the challenge page. The task equips a loadout, starts the match and plays it to the end. For game clients in Simplified Chinese or English."
+msgstr "상대 앞에서 도전 상세 화면을 열면 장비 구성, 대전 시작, 끝까지 진행을 자동으로 합니다. 중국어 간체와 영어 클라이언트를 지원합니다."
+
+msgid "Difficulty"
+msgstr "난이도"
+
+msgid "Manual Start"
+msgstr "수동 시작"
+
+msgid "Easy"
+msgstr "쉬움"
+
+msgid "Hard"
+msgstr "어려움"
+
+msgid "Selected and started once the challenge page is open. Ranked opponents have no difficulty and are started directly. A Duel wagers Old Bottle Caps as long as the opponent has any left; a lost Duel is not replayed."
+msgstr "도전 상세 화면을 열면 자동으로 선택하고 시작합니다. 랭크 상대는 난이도가 없어 바로 시작합니다. 대결을 고르면 상대에게 낡은 병뚜껑이 남아 있는 한 판돈을 겁니다. 져도 다시 도전하지 않습니다."
+
+msgid "Auto Loadout"
+msgstr "자동 장비 구성"
+
+msgid "Equip unlocked dice that suit the opponent's rules. Uses a new preset and leaves yours unchanged. Do not switch presets in the game while this is on."
+msgstr "상대 규칙에 맞춰 해금한 주사위로 구성합니다. 새 프리셋을 사용하며 기존 프리셋은 바꾸지 않습니다. 켜 둔 동안에는 게임에서 프리셋을 바꾸지 마세요."
+
+msgid "Emblem"
+msgstr "엠블럼"
+
+msgid "Emblem used by Auto Loadout; Emblem of Fate is used if it is locked. If you equip your own loadout, choose the emblem you are wearing."
+msgstr "자동 장비 구성에 쓰는 엠블럼입니다. 잠겨 있으면 '운명'을 사용합니다. 직접 구성했다면 장착 중인 엠블럼을 고르세요."
+
+msgid "Emblem Level"
+msgstr "엠블럼 레벨"
+
+msgid "Filled in by Auto Loadout. If you equip your own loadout, enter the emblem level (1-3)."
+msgstr "자동 장비 구성 시 자동으로 채워집니다. 직접 구성했다면 엠블럼 레벨(1~3)을 입력하세요."
+
+msgid "Emblem of Bedrock"
+msgstr "암반의 엠블럼"
+
+msgid "Emblem of Elixir"
+msgstr "영약의 엠블럼"
+
+msgid "Emblem of Resound"
+msgstr "울림의 엠블럼"
+
+msgid "Emblem of Ensemble"
+msgstr "합주의 엠블럼"
+
+msgid "Emblem of Flare"
+msgstr "화염의 엠블럼"
+
+msgid "Emblem of Everlight"
+msgstr "불야의 엠블럼"
+
+msgid "Emblem of Fate"
+msgstr "운명의 엠블럼"
+
+msgid "Manfred Emblem Chain"
+msgstr "만프레드 엠블럼 연속 도전"
+
+msgid "Beat Manfred once with each of six emblems. Turn this on, walk up to him and open the challenge page; the rest is automatic. Turns itself off when finished."
+msgstr "여섯 엠블럼으로 만프레드를 한 번씩 이깁니다. 켠 뒤 그의 앞에서 도전 상세 화면을 열면 나머지는 자동입니다. 끝나면 자동으로 꺼집니다."
+
+msgid "Close Results Screen"
+msgstr "결과 화면 닫기"
+
+msgid "Switch to 2x Speed"
+msgstr "2배속으로 전환"
+
+msgid "Switch to 2x speed when a match runs at 1x"
+msgstr "대전이 1배속이면 2배속으로 바꿉니다"
+
+msgid "Special effect: {effect}"
+msgstr "특수 효과: {effect}"
+
+msgid "{problem}. Please play this hand yourself."
+msgstr "{problem}. 이번 차례는 직접 진행하세요."
+
+msgid "No way to score {dice}; an emblem or the opponent may have changed the rules"
+msgstr "현재 규칙으로는 {dice}(으)로 득점할 수 없습니다. 엠블럼이나 상대가 규칙을 바꿨을 수 있습니다"
+
+msgid "Could not select {dice}"
+msgstr "{dice}을(를) 선택하지 못했습니다"
+
+msgid "reroll {count}"
+msgstr "{count}개 다시 굴리기"
+
+msgid "bank"
+msgstr "확정"
+
+msgid "Opponent {health} | {dice} keep {kept} | {before}→{total} | {action}"
+msgstr "상대 {health} | {dice} 중 {kept} 유지 | {before}→{total} | {action}"
+
+msgid "The button did not respond"
+msgstr "버튼이 반응하지 않았습니다"
+
+msgid "could not read the opponent's name"
+msgstr "상대 이름을 읽지 못했습니다"
+
+msgid "found {name} instead of Manfred"
+msgstr "만프레드가 아니라 {name}입니다"
+
+msgid "this match was not started by the task and does not count"
+msgstr "작업이 시작한 대전이 아니어서 집계하지 않습니다"
+
+msgid "lost {count} times in a row with {emblem}"
+msgstr "{emblem}(으)로 {count}번 연속 졌습니다"
+
+msgid "Manfred Emblem Chain: {emblem} done, next is {following}"
+msgstr "만프레드 연속 도전: {emblem} 완료, 다음은 {following}"
+
+msgid "Manfred Emblem Chain: all six emblems done"
+msgstr "만프레드 연속 도전: 여섯 엠블럼 모두 완료"
+
+msgid "Manfred Emblem Chain stopped: {reason}. Open his challenge page to continue."
+msgstr "만프레드 연속 도전이 멈췄습니다: {reason}. 그의 도전 상세 화면을 열면 이어집니다."
+
+msgid "could not find him again"
+msgstr "그를 다시 찾지 못했습니다"
+
+msgid "Could not capture the game"
+msgstr "게임 화면을 캡처하지 못했습니다"
+
+msgid "Could not find {text}"
+msgstr "'{text}'을(를) 찾지 못했습니다"
+
+msgid "{text} did not appear"
+msgstr "'{text}'이(가) 나타나지 않았습니다"
+
+msgid "Could not select {difficulty}; this opponent may not have it or it is still locked"
+msgstr "'{difficulty}'을(를) 선택할 수 없습니다. 이 상대에게 없거나 아직 잠겨 있습니다"
+
+msgid "The match did not start"
+msgstr "대전이 시작되지 않았습니다"
+
+msgid "Could not switch the loadout tab"
+msgstr "장비 화면의 탭을 바꾸지 못했습니다"
+
+msgid "Could not read which preset is in use"
+msgstr "사용 중인 프리셋을 읽지 못했습니다"
+
+msgid "The new preset was not activated"
+msgstr "새 프리셋이 적용되지 않았습니다"
+
+msgid "{emblem} is locked, so the chain cannot continue"
+msgstr "{emblem}이(가) 잠겨 있어 연속 도전을 계속할 수 없습니다"
+
+msgid "Wrong dice equipped: wanted {wanted}, got {equipped}"
+msgstr "주사위 장착이 잘못되었습니다: 목표 {wanted}, 실제 {equipped}"
+
+msgid "Equipped {emblem} level {level}, dice {dice}, curios {curios}"
+msgstr "장비 구성 완료: {emblem} 레벨 {level}, 주사위 {dice}, 수집품 {curios}"
+
+msgid "Could not return to the challenge page"
+msgstr "도전 상세 화면으로 돌아가지 못했습니다"
+
+msgid "{problem}. Please finish the setup and start the match yourself."
+msgstr "{problem}. 준비를 마치고 직접 대전을 시작하세요."
+
+msgid "Hard then Duel"
+msgstr "어려움과 대결 연속 도전"
+
+msgid "Beat the opponent on Hard, then come back and beat them in a Duel, skipping what is already won. Opponents without Hard go straight to a Duel. Every Duel wagers Old Bottle Caps, which are gone if you lose. Hard is retried after a loss, up to 6 in a row; a Duel is not, and after a lost or interrupted one you have to open the page twice to wager again. Difficulty is ignored while this is on."
+msgstr "어려움에서 이긴 뒤 자동으로 돌아가 대결을 합니다. 이미 이긴 것은 건너뜁니다. 어려움이 없는 상대와는 바로 대결합니다. 대결마다 낡은 병뚜껑을 걸며 지면 잃습니다. 어려움은 져도 다시 도전하며 6번 연속으로 지면 멈춥니다. 대결은 다시 하지 않으며, 지거나 중단된 뒤에는 화면을 두 번 열어야 다시 겁니다. 켜 둔 동안에는 난이도 설정을 무시합니다."
+
+msgid "Duel Wager"
+msgstr "대결 판돈"
+
+msgid "How many Old Bottle Caps to wager in each Duel. A lost Duel costs them."
+msgstr "대결마다 거는 낡은 병뚜껑 수입니다. 지면 잃습니다."
+
+msgid "Minimum"
+msgstr "최소"
+
+msgid "Maximum"
+msgstr "최대"
+
+msgid "Could not read the opponent's special effect"
+msgstr "상대의 특수 효과를 읽지 못했습니다"
+
+msgid "Could not set the duel wager"
+msgstr "대결 판돈을 설정하지 못했습니다"
+
+msgid "{name} is already beaten on Hard and in a Duel"
+msgstr "{name}을(를) 어려움과 대결에서 이미 모두 이겼습니다"
+
+msgid "{name} is beaten on Hard and in a Duel"
+msgstr "{name}을(를) 어려움과 대결에서 모두 이겼습니다"
+
+msgid "lost {count} times in a row"
+msgstr "{count}번 연속으로 졌습니다"
+
+msgid "lost the Duel, which is not replayed because it costs Old Bottle Caps"
+msgstr "대결에서 졌습니다. 낡은 병뚜껑이 들기 때문에 자동으로 다시 하지 않습니다"
+
+msgid "found {name} instead of {wanted}"
+msgstr "{wanted}이(가) 아니라 {name}을(를) 찾았습니다"
+
+msgid "Hard then Duel stopped: {reason}. Open the challenge page to continue."
+msgstr "어려움과 대결 연속 도전을 멈췄습니다: {reason}. 도전 상세 화면을 열면 계속합니다."
+
+msgid "Could not read the difficulty tabs"
+msgstr "난이도 버튼을 읽지 못했습니다"
+
+msgid "Duel"
+msgstr "대결"
+
+msgid "The last Duel against {name} was lost or interrupted. Open the challenge page again to wager once more."
+msgstr "지난번 {name}와(과)의 대결에서 졌거나 중단되었습니다. 도전 상세 화면을 다시 열면 다시 겁니다."

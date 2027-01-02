@@ -2408,3 +2408,216 @@ msgid ""
 "Move past the obstacle toward the objective. Control will resume "
 "automatically."
 msgstr "主线寻路卡住，请手动绕过障碍并靠近目标。脱困后将自动接管。"
+
+msgid "🎲 Square Up: Game of Fate"
+msgstr "🎲 方块对决·命运博弈"
+
+msgid "Walk up to an opponent and open the challenge page. The task equips a loadout, starts the match and plays it to the end. For game clients in Simplified Chinese or English."
+msgstr "走到对手面前打开「挑战详情」，自动配装、开始并打完整局。支持简体中文和英文的游戏客户端。"
+
+msgid "Difficulty"
+msgstr "挑战难度"
+
+msgid "Manual Start"
+msgstr "手动开始"
+
+msgid "Easy"
+msgstr "简单"
+
+msgid "Hard"
+msgstr "困难"
+
+msgid "Selected and started once the challenge page is open. Ranked opponents have no difficulty and are started directly. A Duel wagers Old Bottle Caps as long as the opponent has any left; a lost Duel is not replayed."
+msgstr "打开挑战详情后自动选择并开始。排位对手没有难度，会直接开始。选「对决」时，只要对手还有旧瓶盖就会押注；输了不会重试。"
+
+msgid "Auto Loadout"
+msgstr "自动配装"
+
+msgid "Equip unlocked dice that suit the opponent's rules. Uses a new preset and leaves yours unchanged. Do not switch presets in the game while this is on."
+msgstr "按对手的规则，用已解锁的方块配一套。会新建一套方案，不改你自己的方案。开启时请不要在游戏里切换方案。"
+
+msgid "Emblem"
+msgstr "徽记"
+
+msgid "Emblem used by Auto Loadout; Emblem of Fate is used if it is locked. If you equip your own loadout, choose the emblem you are wearing."
+msgstr "自动配装时使用的徽记，没解锁则用命运徽记。自己配装时，请选你装备的那个。"
+
+msgid "Emblem Level"
+msgstr "徽记等级"
+
+msgid "Filled in by Auto Loadout. If you equip your own loadout, enter the emblem level (1-3)."
+msgstr "自动配装时会自动填写。自己配装时，填徽记的等级（1-3）。"
+
+msgid "Emblem of Bedrock"
+msgstr "深岩徽记"
+
+msgid "Emblem of Elixir"
+msgstr "灵药徽记"
+
+msgid "Emblem of Resound"
+msgstr "聚响徽记"
+
+msgid "Emblem of Ensemble"
+msgstr "共舞徽记"
+
+msgid "Emblem of Flare"
+msgstr "热焰徽记"
+
+msgid "Emblem of Everlight"
+msgstr "不夜徽记"
+
+msgid "Emblem of Fate"
+msgstr "命运徽记"
+
+msgid "Manfred Emblem Chain"
+msgstr "曼弗雷德徽记连打"
+
+msgid "Beat Manfred once with each of six emblems. Turn this on, walk up to him and open the challenge page; the rest is automatic. Turns itself off when finished."
+msgstr "依次带六个徽记各击败曼弗雷德一次。打开后走到他面前打开挑战详情，之后全自动，打完自动关闭。"
+
+msgid "Close Results Screen"
+msgstr "自动关闭结算界面"
+
+msgid "Switch to 2x Speed"
+msgstr "自动加速"
+
+msgid "Switch to 2x speed when a match runs at 1x"
+msgstr "对局是 1 倍速时自动切到 2 倍速"
+
+msgid "Special effect: {effect}"
+msgstr "特殊效果：{effect}"
+
+msgid "{problem}. Please play this hand yourself."
+msgstr "{problem}，这一手请手动操作。"
+
+msgid "No way to score {dice}; an emblem or the opponent may have changed the rules"
+msgstr "按当前规则 {dice} 不能得分，可能是徽记或对手改变了规则"
+
+msgid "Could not select {dice}"
+msgstr "没能选中 {dice}"
+
+msgid "reroll {count}"
+msgstr "重投 {count} 个"
+
+msgid "bank"
+msgstr "结算"
+
+msgid "Opponent {health} | {dice} keep {kept} | {before}→{total} | {action}"
+msgstr "对手 {health}｜{dice} 保留 {kept}｜{before}→{total}｜{action}"
+
+msgid "The button did not respond"
+msgstr "按钮没有反应"
+
+msgid "could not read the opponent's name"
+msgstr "没认出对手的名字"
+
+msgid "found {name} instead of Manfred"
+msgstr "找到的是「{name}」，不是曼弗雷德"
+
+msgid "this match was not started by the task and does not count"
+msgstr "这一局不是自动开始的，没有计入"
+
+msgid "lost {count} times in a row with {emblem}"
+msgstr "带{emblem}连输了 {count} 次"
+
+msgid "Manfred Emblem Chain: {emblem} done, next is {following}"
+msgstr "曼弗雷德连打：{emblem}完成，下一个{following}"
+
+msgid "Manfred Emblem Chain: all six emblems done"
+msgstr "曼弗雷德连打：六个徽记全部完成"
+
+msgid "Manfred Emblem Chain stopped: {reason}. Open his challenge page to continue."
+msgstr "曼弗雷德连打停下了：{reason}。走到他面前打开挑战详情可以继续。"
+
+msgid "could not find him again"
+msgstr "没能重新找到他"
+
+msgid "Could not capture the game"
+msgstr "截不到游戏画面"
+
+msgid "Could not find {text}"
+msgstr "找不到「{text}」"
+
+msgid "{text} did not appear"
+msgstr "没等到「{text}」"
+
+msgid "Could not select {difficulty}; this opponent may not have it or it is still locked"
+msgstr "选不了「{difficulty}」，这个对手没有或还没解锁"
+
+msgid "The match did not start"
+msgstr "点了开始挑战没有反应"
+
+msgid "Could not switch the loadout tab"
+msgstr "切换不了装备页的标签"
+
+msgid "Could not read which preset is in use"
+msgstr "认不出当前使用的是第几套方案"
+
+msgid "The new preset was not activated"
+msgstr "新方案没有启用"
+
+msgid "{emblem} is locked, so the chain cannot continue"
+msgstr "还没解锁{emblem}，连打不了"
+
+msgid "Wrong dice equipped: wanted {wanted}, got {equipped}"
+msgstr "方块没装好：想要 {wanted}，实际 {equipped}"
+
+msgid "Equipped {emblem} level {level}, dice {dice}, curios {curios}"
+msgstr "已配装：{emblem} {level} 级，{dice}，收藏品 {curios}"
+
+msgid "Could not return to the challenge page"
+msgstr "没能回到挑战详情"
+
+msgid "{problem}. Please finish the setup and start the match yourself."
+msgstr "{problem}，请手动完成准备并开始挑战。"
+
+msgid "Hard then Duel"
+msgstr "困难对决连打"
+
+msgid "Beat the opponent on Hard, then come back and beat them in a Duel, skipping what is already won. Opponents without Hard go straight to a Duel. Every Duel wagers Old Bottle Caps, which are gone if you lose. Hard is retried after a loss, up to 6 in a row; a Duel is not, and after a lost or interrupted one you have to open the page twice to wager again. Difficulty is ignored while this is on."
+msgstr "先打赢「困难」，再自动回去打「对决」，已经打赢过的会跳过。没有困难的对手会直接打对决。每次对决都会押旧瓶盖，输了就没了。困难输了会重试，连输 6 次就停下；对决输了不会重试，输掉或中断后，要打开两次页面才会再次押注。开启时不看「挑战难度」。"
+
+msgid "Duel Wager"
+msgstr "对决押注"
+
+msgid "How many Old Bottle Caps to wager in each Duel. A lost Duel costs them."
+msgstr "每次对决押多少旧瓶盖，输了会扣掉。"
+
+msgid "Minimum"
+msgstr "最低"
+
+msgid "Maximum"
+msgstr "最高"
+
+msgid "Could not read the opponent's special effect"
+msgstr "读不出对手的特殊效果"
+
+msgid "Could not set the duel wager"
+msgstr "没能设好对决的押注"
+
+msgid "{name} is already beaten on Hard and in a Duel"
+msgstr "{name}的困难和对决都已经打赢过"
+
+msgid "{name} is beaten on Hard and in a Duel"
+msgstr "{name}的困难和对决都打赢了"
+
+msgid "lost {count} times in a row"
+msgstr "连输了 {count} 次"
+
+msgid "lost the Duel, which is not replayed because it costs Old Bottle Caps"
+msgstr "对决输了，因为要押旧瓶盖，不自动重打"
+
+msgid "found {name} instead of {wanted}"
+msgstr "遇到的是{name}，不是{wanted}"
+
+msgid "Hard then Duel stopped: {reason}. Open the challenge page to continue."
+msgstr "困难对决连打已停下：{reason}。重新打开挑战详情可以继续。"
+
+msgid "Could not read the difficulty tabs"
+msgstr "认不全难度按钮"
+
+msgid "Duel"
+msgstr "对决"
+
+msgid "The last Duel against {name} was lost or interrupted. Open the challenge page again to wager once more."
+msgstr "上次和{name}的对决输了或中断了。再打开一次挑战详情，才会重新押注。"
